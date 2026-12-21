@@ -1,0 +1,44 @@
+<div class="caixa">
+  <div class="row between topo">
+    <div class="row">
+      <app-marca [nome]="empresa()?.nome ?? 'Plataforma'" [logoUrl]="empresa()?.logoUrl" />
+      <div>
+        <strong>{{ empresa()?.nome ?? 'Plataforma de correção' }}</strong>
+        <small>Olá, {{ nomeUsuario() }}. Escolha o cliente para esta sessão.</small>
+      </div>
+    </div>
+    <div class="row">
+      @if (podeContinuar()) {
+        <button type="button" class="btn btn-secondary btn-sm" (click)="continuar.emit()">Voltar ao painel</button>
+      }
+      <button type="button" class="btn btn-ghost btn-sm" (click)="sair.emit()">Sair</button>
+    </div>
+  </div>
+
+  @if (clientes().length) {
+    <div class="alert alert-info">
+      O cliente escolhido entra na sua sessão: telas, relatórios e exportações ficam restritos a ele. A troca pode ser
+      feita a qualquer momento no menu lateral.
+    </div>
+    <div class="cards">
+      @for (cliente of clientes(); track cliente.id) {
+        <button type="button" class="card cliente" [disabled]="ocupado()" (click)="escolher.emit(cliente.id)">
+          <app-marca [nome]="cliente.nome" [logoUrl]="cliente.logoUrl" />
+          <strong>{{ cliente.nome }}</strong>
+          <span class="row">
+            @if (cliente.id === ativoId()) {
+              <span class="pill pill-success">Cliente ativo</span>
+            }
+            @if (cliente.unidadeId) {
+              <span class="pill pill-neutral">Acesso a uma unidade</span>
+            }
+          </span>
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="alert alert-warning" data-teste="sem-clientes">
+      Você não tem clientes atribuídos. Peça acesso ao administrador.
+    </div>
+  }
+</div>
