@@ -20,3 +20,8 @@ export function gerarSlug(nome: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 50);
 }
+
+/** Contrato 1.2: string vazia equivale a `null` em campo opcional. */
+export function vazioNulo(valor: string | null | undefined): string | null {
+  return valor?.trim() || null;
+}

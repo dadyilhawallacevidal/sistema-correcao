@@ -1,0 +1,14 @@
+<app-page-header titulo="Empresas e clientes" descricao="Empresas fornecedoras e, dentro de cada uma, as redes de ensino atendidas.">
+  @if (plataforma()) {
+    <a class="btn btn-primary" routerLink="/admin/empresas/nova">+ Nova empresa</a>
+  }
+</app-page-header>
+<app-abas [abas]="abas" />
+<app-consulta
+  [colunas]="colunas"
+  [buscar]="buscar"
+  [acoes]="acoes"
+  [filtros]="filtros"
+  rotuloBusca="Buscar por nome, slug ou domínio"
+  vazio="Nenhuma empresa encontrada."
+/>

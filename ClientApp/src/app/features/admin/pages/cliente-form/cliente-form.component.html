@@ -1,0 +1,21 @@
+<app-page-header [titulo]="titulo()" descricao="Identidade visual e domínio do cliente (tenant)." />
+@if (envio.erros()) {
+  <app-aviso tipo="danger">{{ envio.erros() }}</app-aviso>
+}
+<form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+  <app-form-secao titulo="Dados do cliente">
+    <app-dynamic-form [formulario]="form" [campos]="campos()" />
+  </app-form-secao>
+  <app-form-secao titulo="Cores do tema">
+    <app-tema-campos [formulario]="form.controls.tema" [base]="temaBase()" rotuloHeranca="Herdar da empresa" />
+  </app-form-secao>
+  @if (id()) {
+    <app-form-secao titulo="Logo do cliente">
+      <app-logo-upload [nome]="nome()" [logoUrl]="logoUrl()" (enviar)="enviarLogo($event)" (remover)="removerLogo()" />
+    </app-form-secao>
+  }
+  <app-form-acoes>
+    <a class="btn btn-secondary" routerLink="/admin/clientes">Voltar</a>
+    <button type="submit" class="btn btn-primary" [disabled]="envio.salvando()">Salvar</button>
+  </app-form-acoes>
+</form>

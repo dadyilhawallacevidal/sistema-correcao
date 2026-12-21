@@ -1,0 +1,12 @@
+<app-page-header titulo="Empresas e clientes" descricao="Redes de ensino atendidas: identidade visual e domínio de cada tenant.">
+  <a class="btn btn-primary" routerLink="/admin/clientes/novo">+ Novo cliente</a>
+</app-page-header>
+<app-abas [abas]="abas" />
+<app-consulta
+  [colunas]="colunas"
+  [buscar]="buscar"
+  [acoes]="acoes"
+  [filtros]="filtros"
+  rotuloBusca="Buscar por nome, slug ou domínio"
+  vazio="Nenhum cliente encontrado."
+/>

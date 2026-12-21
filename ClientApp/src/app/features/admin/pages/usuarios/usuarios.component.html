@@ -1,0 +1,11 @@
+<app-page-header titulo="Usuários e perfis" descricao="Plataforma, empresa e cliente. A permissão é validada no servidor.">
+  <a class="btn btn-primary" routerLink="/admin/usuarios/novo">+ Novo usuário</a>
+</app-page-header>
+<app-consulta
+  [colunas]="colunas"
+  [buscar]="buscar"
+  [acoes]="acoes"
+  [filtros]="filtros"
+  rotuloBusca="Buscar por nome ou e-mail"
+  vazio="Nenhum usuário encontrado."
+/>

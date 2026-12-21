@@ -1,0 +1,19 @@
+<app-page-header titulo="Unidades" [descricao]="clienteAtivo() ? 'Escolas e demais unidades de ' + clienteAtivo()!.nome + '.' : ''">
+  @if (clienteAtivo() && podeEditar()) {
+    <a class="btn btn-primary" routerLink="/admin/unidades/nova">+ Nova unidade</a>
+  }
+</app-page-header>
+@if (!clienteAtivo()) {
+  <app-aviso tipo="warning">
+    Unidades pertencem a um cliente. <a routerLink="/selecionar-cliente">Selecione o cliente ativo</a> para continuar.
+  </app-aviso>
+} @else if (filtros()) {
+  <app-consulta
+    [colunas]="colunas"
+    [buscar]="buscar"
+    [acoes]="acoes"
+    [filtros]="filtros()!"
+    rotuloBusca="Buscar por nome ou INEP"
+    vazio="Nenhuma unidade encontrada."
+  />
+}

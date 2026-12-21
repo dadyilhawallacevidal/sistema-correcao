@@ -15,6 +15,9 @@ export const autenticadoGuard: CanActivateFn = (_rota, estado) => {
 export const anonimoGuard: CanActivateFn = () =>
   inject(AuthService).autenticado() ? inject(Router).createUrlTree(['/dashboard']) : true;
 
+export const senhaDefinitivaGuard: CanActivateFn = () =>
+  inject(AuthService).trocaPendente() ? inject(Router).createUrlTree(['/trocar-senha']) : true;
+
 /** Área principal: exige senha definitiva e, quando obrigatório, cliente ativo. */
 export const sessaoProntaGuard: CanActivateFn = () => {
   const auth = inject(AuthService);

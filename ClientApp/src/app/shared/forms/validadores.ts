@@ -12,7 +12,11 @@ export const validadoresSlug = [
   Validators.maxLength(50),
   Validators.pattern(SLUG_REGEX),
 ];
-export const validadoresDominio = [Validators.pattern(DOMINIO_REGEX)];
+/** O envio normaliza para minúsculas, então a comparação também normaliza. */
+export const dominioValido: ValidatorFn = (c) => {
+  const v = ((c.value as string | null) ?? '').trim().toLowerCase();
+  return !v || DOMINIO_REGEX.test(v) ? null : { pattern: true };
+};
 
 /** `#RRGGBB` com contraste ≥ 4,5:1 sobre branco (cor do menu, texto claro). */
 export const corPrimariaValida: ValidatorFn = (c: AbstractControl): ValidationErrors | null => {
