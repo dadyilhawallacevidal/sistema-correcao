@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Modulos\Identidade\SistemaCorrecao.Identidade.Application\SistemaCorrecao.Identidade.Application.csproj" />
     <ProjectReference Include="..\..\src\Modulos\Identidade\SistemaCorrecao.Identidade.Infra\SistemaCorrecao.Identidade.Infra.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Tenancy\SistemaCorrecao.Tenancy.Domain\SistemaCorrecao.Tenancy.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modulos\Tenancy\SistemaCorrecao.Tenancy.Application\SistemaCorrecao.Tenancy.Application.csproj" />
     <ProjectReference Include="..\..\src\SistemaCorrecao.Infra.Arquivos\SistemaCorrecao.Infra.Arquivos.csproj" />
   </ItemGroup>
