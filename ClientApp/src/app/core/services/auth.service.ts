@@ -40,11 +40,12 @@ export class AuthService {
   });
 
   constructor() {
-    // Outra aba trocou de cliente ou saiu: recarrega para não misturar tenants.
+    // Outra aba trocou de usuário ou cliente, ou saiu: recarrega para não misturar tenants.
     window.addEventListener('storage', (evento) => {
-      if (evento.key !== CHAVE_SESSAO || !this.me()) return;
+      const me = this.me();
+      if (evento.key !== CHAVE_SESSAO || !me) return;
       const nova = this.armazenamento.ler();
-      if (!nova || nova.clienteId !== (this.me()?.clienteAtivo?.id ?? null)) {
+      if (!nova || nova.usuarioId !== me.usuario.id || nova.clienteId !== (me.clienteAtivo?.id ?? null)) {
         window.location.reload();
       }
     });

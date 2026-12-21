@@ -6,7 +6,7 @@ import { ToastService } from '@shared/services/toast.service';
   template: `
     <div class="pilha" aria-live="polite">
       @for (t of toasts.toasts(); track t.id) {
-        <div class="alert alert-{{ t.tipo === 'success' ? 'info' : t.tipo }}" role="status">
+        <div class="alert alert-{{ t.tipo }}" role="status">
           <span>{{ t.mensagem }}</span>
           <button type="button" aria-label="Fechar aviso" (click)="toasts.fechar(t.id)">×</button>
         </div>

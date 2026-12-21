@@ -22,7 +22,7 @@ import { ToastService } from '@shared/services/toast.service';
             <span></span>
             <div class="row">
               @if (d.cancelar) {
-                <button type="button" class="btn btn-secondary" (click)="d.responder(false)">{{ d.cancelar }}</button>
+                <button #secundario type="button" class="btn btn-secondary" (click)="d.responder(false)">{{ d.cancelar }}</button>
               }
               <button #principal type="button" class="btn" [class.btn-danger]="d.perigo" [class.btn-primary]="!d.perigo" (click)="d.responder(true)">
                 {{ d.confirmar }}
@@ -61,8 +61,14 @@ export class DialogoComponent {
   private readonly toast = inject(ToastService);
   private readonly principal = viewChild<ElementRef<HTMLButtonElement>>('principal');
 
+  private readonly secundario = viewChild<ElementRef<HTMLButtonElement>>('secundario');
+
   constructor() {
-    effect(() => this.principal()?.nativeElement.focus());
+    // Em ação destrutiva o foco começa em "Cancelar": Enter não apaga nada.
+    effect(() => {
+      const alvo = this.dialogos.atual()?.perigo ? this.secundario() : this.principal();
+      alvo?.nativeElement.focus();
+    });
   }
 
   protected copiar(texto: string): void {

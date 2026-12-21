@@ -253,6 +253,11 @@ small,
   border-color: var(--warning-border);
   color: #6b4c00;
 }
+.alert-success {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
+}
 .alert-danger {
   background: var(--danger-bg);
   border-color: var(--danger-border);

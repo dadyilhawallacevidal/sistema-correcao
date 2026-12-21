@@ -10,6 +10,9 @@ import { INDICADORES_PROVISORIOS } from '../../models/indicadores';
   imports: [PageHeaderComponent, AvisoComponent, IndicadoresComponent],
   template: `
     <app-page-header [titulo]="saudacao()" [descricao]="descricao()" />
+    @if (semClientes()) {
+      <app-aviso tipo="danger">Você não tem clientes atribuídos. Peça acesso ao administrador.</app-aviso>
+    }
     <app-aviso tipo="warning">
       <strong>Painel provisório.</strong> Os números abaixo são fictícios, apenas para mostrar o layout; os indicadores
       reais chegam com os módulos de avaliação e correção.
@@ -20,6 +23,8 @@ import { INDICADORES_PROVISORIOS } from '../../models/indicadores';
 export class DashboardComponent {
   private readonly auth = inject(AuthService);
   protected readonly indicadores = INDICADORES_PROVISORIOS;
+
+  protected readonly semClientes = computed(() => this.auth.me()?.clientesDisponiveis.length === 0);
 
   protected readonly saudacao = computed(() => {
     const hora = new Date().getHours();
