@@ -1,0 +1,95 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Testcontainers.MySql;
+
+namespace SistemaCorrecao.Testes.Integracao.Apoio;
+
+/// <summary>Um MySQL 8 em container e a API inteira em memória, compartilhados pela suíte.</summary>
+public sealed class ApiFixture : IAsyncLifetime
+{
+    public const string EmailAdmin = "admin@plataforma.test";
+    public const string SenhaAdmin = "Senha-Plataforma-2";
+    public const string ChaveJwt = "chave-exclusiva-dos-testes-de-integracao-0123456789";
+    private const string SenhaSemeada = "Senha-Plataforma-1";
+
+    // Banco descartável: sem fsync por transação, a suíte roda muito mais rápido.
+    private readonly MySqlContainer _banco = new MySqlBuilder("mysql:8.0.36")
+        .WithCommand("--innodb-flush-log-at-trx-commit=0", "--skip-log-bin", "--innodb-doublewrite=0")
+        .Build();
+    private WebApplicationFactory<Program>? _fabrica;
+
+    public string PastaDeArquivos { get; } = Path.Combine(Path.GetTempPath(), $"sc-integracao-{Guid.NewGuid():N}");
+
+    public WebApplicationFactory<Program> Fabrica => _fabrica ?? throw new InvalidOperationException("Fixture não iniciada.");
+
+    public async ValueTask InitializeAsync()
+    {
+        await _banco.StartAsync();
+        _fabrica = CriarFabrica();
+
+        var login = await Anonimo()
+            .Enviar("POST", "/auth/login", new { email = EmailAdmin, senha = SenhaSemeada })
+            .Json(200);
+        await ComToken(login.Texto("accessToken"))
+            .Enviar("POST", "/auth/trocar-senha", new { senhaAtual = SenhaSemeada, novaSenha = SenhaAdmin })
+            .Json(200);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_fabrica is not null)
+        {
+            await _fabrica.DisposeAsync();
+        }
+
+        await _banco.DisposeAsync();
+        if (Directory.Exists(PastaDeArquivos))
+        {
+            Directory.Delete(PastaDeArquivos, recursive: true);
+        }
+    }
+
+    public WebApplicationFactory<Program> CriarFabrica(
+        Dictionary<string, string?>? ajustes = null,
+        string ambiente = "Testing")
+    {
+        var configuracao = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Principal"] = _banco.GetConnectionString(),
+            ["Banco:MigrarNaInicializacao"] = "true",
+            ["Jwt:Chave"] = ChaveJwt,
+            ["Seguranca:IteracoesHash"] = "1000",
+            ["Armazenamento:Caminho"] = PastaDeArquivos,
+            ["AdminGeral:Email"] = EmailAdmin,
+            ["AdminGeral:Senha"] = SenhaSemeada,
+        };
+        foreach (var (chave, valor) in ajustes ?? [])
+        {
+            configuracao[chave] = valor;
+        }
+
+        return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment(ambiente);
+            foreach (var (chave, valor) in configuracao)
+            {
+                builder.UseSetting(chave, valor);
+            }
+        });
+    }
+
+    public HttpClient Anonimo() => Fabrica.CreateClient();
+
+    public HttpClient ComToken(string accessToken)
+    {
+        var http = Fabrica.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", accessToken);
+        return http;
+    }
+}
+
+[CollectionDefinition(Nome)]
+public sealed class ColecaoApi : ICollectionFixture<ApiFixture>
+{
+    public const string Nome = "Api";
+}

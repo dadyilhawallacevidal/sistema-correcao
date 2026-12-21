@@ -16,4 +16,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SistemaCorrecao.Api\SistemaCorrecao.Api.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Geradores de PNG/JPEG compartilhados com os testes de unidade. -->
+    <Compile Include="..\SistemaCorrecao.Testes.Unidade\Apoio\Imagens.cs" Link="Apoio\Imagens.cs" />
+  </ItemGroup>
 </Project>
