@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SistemaCorrecao.Identidade.Application</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SistemaCorrecao.Identidade.Contracts/SistemaCorrecao.Identidade.Contracts.csproj" />
+    <ProjectReference Include="../SistemaCorrecao.Identidade.Domain/SistemaCorrecao.Identidade.Domain.csproj" />
+    <ProjectReference Include="../../Tenancy/SistemaCorrecao.Tenancy.Domain/SistemaCorrecao.Tenancy.Domain.csproj" />
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+</Project>

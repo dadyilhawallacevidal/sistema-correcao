@@ -1,0 +1,24 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SistemaCorrecao.Api/SistemaCorrecao.Api.csproj" />
+    <Project Path="src/SistemaCorrecao.Compartilhado/SistemaCorrecao.Compartilhado.csproj" />
+    <Project Path="src/SistemaCorrecao.Infra.Dados/SistemaCorrecao.Infra.Dados.csproj" />
+    <Project Path="src/SistemaCorrecao.Infra.Arquivos/SistemaCorrecao.Infra.Arquivos.csproj" />
+  </Folder>
+  <Folder Name="/src/Modulos/Identidade/">
+    <Project Path="src/Modulos/Identidade/SistemaCorrecao.Identidade.Contracts/SistemaCorrecao.Identidade.Contracts.csproj" />
+    <Project Path="src/Modulos/Identidade/SistemaCorrecao.Identidade.Domain/SistemaCorrecao.Identidade.Domain.csproj" />
+    <Project Path="src/Modulos/Identidade/SistemaCorrecao.Identidade.Application/SistemaCorrecao.Identidade.Application.csproj" />
+    <Project Path="src/Modulos/Identidade/SistemaCorrecao.Identidade.Infra/SistemaCorrecao.Identidade.Infra.csproj" />
+  </Folder>
+  <Folder Name="/src/Modulos/Tenancy/">
+    <Project Path="src/Modulos/Tenancy/SistemaCorrecao.Tenancy.Contracts/SistemaCorrecao.Tenancy.Contracts.csproj" />
+    <Project Path="src/Modulos/Tenancy/SistemaCorrecao.Tenancy.Domain/SistemaCorrecao.Tenancy.Domain.csproj" />
+    <Project Path="src/Modulos/Tenancy/SistemaCorrecao.Tenancy.Application/SistemaCorrecao.Tenancy.Application.csproj" />
+    <Project Path="src/Modulos/Tenancy/SistemaCorrecao.Tenancy.Infra/SistemaCorrecao.Tenancy.Infra.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SistemaCorrecao.Testes.Unidade/SistemaCorrecao.Testes.Unidade.csproj" />
+    <Project Path="tests/SistemaCorrecao.Testes.Integracao/SistemaCorrecao.Testes.Integracao.csproj" />
+  </Folder>
+</Solution>

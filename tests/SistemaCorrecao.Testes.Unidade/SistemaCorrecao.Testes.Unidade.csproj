@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>SistemaCorrecao.Testes.Unidade</RootNamespace>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="NSubstitute" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modulos\Identidade\SistemaCorrecao.Identidade.Application\SistemaCorrecao.Identidade.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Identidade\SistemaCorrecao.Identidade.Infra\SistemaCorrecao.Identidade.Infra.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Tenancy\SistemaCorrecao.Tenancy.Application\SistemaCorrecao.Tenancy.Application.csproj" />
+    <ProjectReference Include="..\..\src\SistemaCorrecao.Infra.Arquivos\SistemaCorrecao.Infra.Arquivos.csproj" />
+  </ItemGroup>
+</Project>

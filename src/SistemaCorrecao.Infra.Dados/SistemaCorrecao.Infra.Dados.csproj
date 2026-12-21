@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SistemaCorrecao.Infra.Dados</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SistemaCorrecao.Compartilhado/SistemaCorrecao.Compartilhado.csproj" />
+    <ProjectReference Include="../Modulos/Identidade/SistemaCorrecao.Identidade.Domain/SistemaCorrecao.Identidade.Domain.csproj" />
+    <ProjectReference Include="../Modulos/Tenancy/SistemaCorrecao.Tenancy.Domain/SistemaCorrecao.Tenancy.Domain.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" />
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" />
+  </ItemGroup>
+</Project>

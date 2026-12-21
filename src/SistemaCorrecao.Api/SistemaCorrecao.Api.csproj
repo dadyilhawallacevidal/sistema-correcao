@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>SistemaCorrecao.Api</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Modulos/Identidade/SistemaCorrecao.Identidade.Infra/SistemaCorrecao.Identidade.Infra.csproj" />
+    <ProjectReference Include="../Modulos/Tenancy/SistemaCorrecao.Tenancy.Infra/SistemaCorrecao.Tenancy.Infra.csproj" />
+    <ProjectReference Include="../SistemaCorrecao.Infra.Arquivos/SistemaCorrecao.Infra.Arquivos.csproj" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+</Project>

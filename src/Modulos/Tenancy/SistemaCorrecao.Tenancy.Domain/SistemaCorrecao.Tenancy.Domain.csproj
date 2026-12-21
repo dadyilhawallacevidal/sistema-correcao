@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SistemaCorrecao.Tenancy.Domain</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../SistemaCorrecao.Compartilhado/SistemaCorrecao.Compartilhado.csproj" />
+  </ItemGroup>
+</Project>
