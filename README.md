@@ -1,4 +1,94 @@
 # SistemaCorrecao (sistema único)
 
-Backend .NET 10 (`src/`) e frontend Angular (`ClientApp/`) do sistema único de correção de provas.
-Documentação completa de execução na seção "Como rodar" (a ser preenchida ao final da fase 2).
+Sistema único de correção de provas. Backend .NET 10 (`src/`) e frontend Angular (`ClientApp/`, com README próprio).
+
+A fase 2 entrega identidade e tenancy: empresas, clientes (tenants), unidades, usuários, vínculos, login, logos e identidade visual por domínio. O contrato da API está em `docs/contratos/api-v1-identidade-tenancy.md` (repositório SistemaCorrecao).
+
+## Requisitos
+
+- SDK do .NET 10
+- Docker (MySQL 8 de desenvolvimento e testes de integração)
+- Node 24 e npm 11, só para o `ClientApp`
+
+## Como rodar
+
+```bash
+docker compose up -d --wait                  # MySQL 8 em 127.0.0.1:3306
+dotnet run --project src/SistemaCorrecao.Api # http://localhost:5000
+```
+
+Em `Development` a API aplica as migrações sozinha e, se `AdminGeral__Email`/`AdminGeral__Senha` não estiverem definidos, cria `admin@sistema.local` com uma senha temporária que aparece **uma vez** no log (nível `WRN`). O primeiro login exige trocar a senha.
+
+Para escolher as credenciais antes da primeira subida:
+
+```bash
+AdminGeral__Email=eu@exemplo.test AdminGeral__Senha='Uma-Senha-Forte-1' dotnet run --project src/SistemaCorrecao.Api
+```
+
+O administrador só é semeado quando ainda não existe nenhum `AdminGeral`.
+
+- Swagger (só em Development): <http://localhost:5000/swagger>
+- Saúde: `GET /api/v1/health` (processo) e `GET /api/v1/health/ready` (banco e armazenamento)
+
+### Login e domínio
+
+Todo usuário, exceto o `AdminGeral`, só entra pelo domínio da própria empresa ou de um cliente em que tem vínculo. Em desenvolvimento, cadastre o `dominio` da empresa ou do cliente e informe o mesmo valor no login (no Angular, `?dominio=<domínio>` na URL). Para usar `localhost` direto, cadastre `localhost` como domínio.
+
+### Frontend
+
+```bash
+cd ClientApp && npm ci && npm start          # http://localhost:4200, com proxy de /api para a porta 5000
+```
+
+## Variáveis de ambiente
+
+`.env.example` traz a lista pronta. O `docker compose` lê o arquivo `.env`; a API **não** lê `.env`: exporte as variáveis no shell ou configure-as no serviço.
+
+| Variável | Obrigatória | Padrão | Para que serve |
+|---|---|---|---|
+| `ConnectionStrings__Principal` | sim (fora de Development) | banco do compose em Development | Conexão MySQL |
+| `Jwt__Chave` | sim (fora de Development) | chave de dev, marcada `APENAS-DESENVOLVIMENTO` | Assinatura HS256; mínimo 32 bytes. A chave de dev impede a subida fora de Development |
+| `Jwt__Emissor` / `Jwt__Audiencia` | não | `sistema-correcao` / `sistema-correcao-web` | Claims `iss` e `aud` |
+| `AdminGeral__Email` / `__Senha` / `__Nome` | no primeiro uso | gerados em Development | Primeiro administrador da plataforma |
+| `Armazenamento__Caminho` | sim (fora de Development) | `armazenamento-dev` em Development | Pasta das logos; relativa à pasta da aplicação |
+| `Banco__MigrarNaInicializacao` | não | `true` em Development, `false` fora | Aplica as migrações ao subir |
+| `Cors__Origens__0` | não | `http://localhost:4200` | Origens liberadas (`__1`, `__2`… para mais) |
+| `Seguranca__IteracoesHash` | não | `600000` | Iterações do PBKDF2 |
+| `ASPNETCORE_ENVIRONMENT` | não | `Production` | `Development` liga Swagger, chave e senha de dev |
+
+A API não termina TLS: em produção, publique-a atrás de um proxy com HTTPS, na mesma origem do Angular.
+
+## Migrações
+
+```bash
+dotnet tool restore
+dotnet ef migrations add NomeDaMudanca --project src/SistemaCorrecao.Infra.Dados --output-dir Migracoes
+dotnet ef database update --project src/SistemaCorrecao.Infra.Dados   # usa ConnectionStrings__Principal
+```
+
+A migração inicial tem um trecho escrito à mão: a chave estrangeira composta `fk_vinculo_unidade_do_mesmo_cliente`, que impede um vínculo apontar para unidade de outro cliente. O modelo do EF não a conhece; não a perca ao recriar migrações.
+
+## Testes
+
+```bash
+dotnet test --project tests/SistemaCorrecao.Testes.Unidade     # domínio, aplicação e arquivos, sem I/O externo
+dotnet test --project tests/SistemaCorrecao.Testes.Integracao  # API completa sobre MySQL 8 em container
+```
+
+A integração inclui a bateria de isolamento (`IsolamentoTestes`). Ela falha se surgir uma rota que ninguém classificou: ao criar um endpoint, acrescente o ataque correspondente.
+
+## Organização
+
+```text
+src/
+  SistemaCorrecao.Api/             host, controllers, autenticação, ProblemDetails, health
+  SistemaCorrecao.Compartilhado/   tipos base, erros, paginação, contexto de tenant
+  SistemaCorrecao.Infra.Dados/     DbContext MySQL, migrações, filtro de tenant, auditoria
+  SistemaCorrecao.Infra.Arquivos/  logos em disco, validação de imagem, sanitização de SVG
+  Modulos/{Identidade,Tenancy}/    Contracts, Domain, Application, Infra
+tests/
+  SistemaCorrecao.Testes.Unidade/
+  SistemaCorrecao.Testes.Integracao/
+```
+
+As decisões tomadas fora do contrato estão em [`docs/decisoes-backend.md`](docs/decisoes-backend.md).
