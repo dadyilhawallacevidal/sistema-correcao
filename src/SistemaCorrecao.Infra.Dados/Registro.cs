@@ -18,6 +18,7 @@ public static class RegistroDados
         services.AddDbContext<AppDbContext>((provedor, opcoes) => Configurar(opcoes, stringDeConexao(provedor))
             .AddInterceptors(provedor.GetRequiredService<InterceptorTenantEAuditoria>()));
         services.AddScoped<IUnidadeDeTrabalho, UnidadeDeTrabalho>();
+        services.AddScoped<IVerificadorDeBanco, VerificadorDeBanco>();
         services.AddSingleton<IRegistroAuditoria, RegistroAuditoria>();
         return services;
     }

@@ -92,6 +92,15 @@ public static class Erro
     public static ErroAplicacaoException TipoNaoSuportado()
         => new(415, "tipo-nao-suportado", "Tipo de arquivo não suportado. Envie PNG, JPEG ou SVG.");
 
+    public static ErroAplicacaoException ConteudoNaoSuportado()
+        => new(415, "tipo-nao-suportado", "Tipo de conteúdo não suportado.");
+
+    public static ErroAplicacaoException MetodoNaoPermitido()
+        => new(405, "requisicao-invalida", "Método não permitido.");
+
+    public static ErroAplicacaoException Interno()
+        => new(500, "erro-interno", "Erro interno.", "Tente novamente; se persistir, informe o traceId ao suporte.");
+
     public static ErroAplicacaoException MuitasTentativas(TimeSpan tentarNovamenteEm)
         => new(429, "muitas-tentativas", "Muitas tentativas. Aguarde para tentar novamente.", tentarNovamenteEm: tentarNovamenteEm);
 }

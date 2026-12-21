@@ -1,6 +1,137 @@
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Options;
+using Microsoft.OpenApi;
+using Serilog;
+using Serilog.Events;
+using SistemaCorrecao.Api.Http;
+using SistemaCorrecao.Api.Inicializacao;
+using SistemaCorrecao.Api.Seguranca;
+using SistemaCorrecao.Compartilhado.Arquivos;
+using SistemaCorrecao.Compartilhado.Contexto;
+using SistemaCorrecao.Compartilhado.Erros;
+using SistemaCorrecao.Identidade.Infra;
+using SistemaCorrecao.Infra.Arquivos;
+using SistemaCorrecao.Infra.Dados;
+using SistemaCorrecao.Tenancy.Infra;
+
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((_, logger) => logger
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+    .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+    .Enrich.FromLogContext()
+    .WriteTo.Console(outputTemplate:
+        "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj} {CorrelationId}{NewLine}{Exception}"));
+
+var services = builder.Services;
+
+services.AddSingleton(TimeProvider.System);
+services.AddScoped<ContextoAtual>();
+services.AddScoped<IContextoAtual>(p => p.GetRequiredService<ContextoAtual>());
+services.AddScoped<ITenantAtual>(p => p.GetRequiredService<ContextoAtual>());
+
+services.AdicionarDados(p => p.GetRequiredService<IConfiguration>().GetConnectionString("Principal")
+    ?? throw new InvalidOperationException("Defina ConnectionStrings__Principal."));
+services.AdicionarModuloIdentidade();
+services.AdicionarModuloTenancy();
+services.AdicionarSeguranca(builder.Configuration);
+services.AdicionarTarefasEmSegundoPlano();
+
+services.Configure<OpcoesArmazenamento>(builder.Configuration.GetSection(OpcoesArmazenamento.Secao));
+services.AddSingleton<IPostConfigureOptions<OpcoesArmazenamento>>(p =>
+    new PostConfigureOptions<OpcoesArmazenamento>(Options.DefaultName, opcoes =>
+    {
+        if (!string.IsNullOrWhiteSpace(opcoes.Caminho))
+        {
+            // Caminho relativo vale a partir da pasta da aplicação, não do diretório corrente.
+            opcoes.Caminho = Path.GetFullPath(opcoes.Caminho, p.GetRequiredService<IHostEnvironment>().ContentRootPath);
+        }
+    }));
+services.AddSingleton<IArmazenamentoArquivos, ArmazenamentoEmDisco>();
+services.AddSingleton<IProcessadorLogo, ProcessadorLogo>();
+
+services.AddControllers(o =>
+    {
+        o.Filters.Add<FiltroDeValidacao>();
+        o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+    })
+    .ConfigureApiBehaviorOptions(o =>
+    {
+        o.InvalidModelStateResponseFactory = FiltroDeValidacao.RequisicaoInvalida;
+        o.SuppressMapClientErrors = true;
+    })
+    .AddJsonOptions(o =>
+    {
+        o.JsonSerializerOptions.Converters.Add(new ConversorTrim());
+        o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+    });
+
+services.AddExceptionHandler<TratadorDeExcecoes>();
+services.AddProblemDetails();
+
+var origens = builder.Configuration.GetSection("Cors:Origens").Get<string[]>() is { Length: > 0 } configuradas
+    ? configuradas
+    : ["http://localhost:4200"];
+services.AddCors(o => o.AddDefaultPolicy(p => p
+    .WithOrigins(origens)
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .WithExposedHeaders(CorrelacaoMiddleware.Cabecalho, "Retry-After", "Location", "ETag")));
+
+services.AddEndpointsApiExplorer();
+services.AddSwaggerGen(o =>
+{
+    o.SwaggerDoc("v1", new OpenApiInfo { Title = "Sistema de correção de provas", Version = "v1" });
+    o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+    });
+    o.AddSecurityRequirement(documento => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", documento)] = [],
+    });
+});
+
 var app = builder.Build();
-app.MapGet("/", () => "ok");
-app.Run();
+
+app.UseMiddleware<CorrelacaoMiddleware>();
+// Por fora do tratador de exceções: assim o log vê o status final, não um 500 antes da tradução.
+app.UseSerilogRequestLogging();
+app.UseExceptionHandler();
+app.UseStatusCodePages(async contexto =>
+{
+    var http = contexto.HttpContext;
+    var erro = http.Response.StatusCode switch
+    {
+        StatusCodes.Status404NotFound => Erro.NaoEncontrado(),
+        StatusCodes.Status415UnsupportedMediaType => Erro.ConteudoNaoSuportado(),
+        StatusCodes.Status405MethodNotAllowed => Erro.MetodoNaoPermitido(),
+        _ => null,
+    };
+
+    if (erro is not null)
+    {
+        await ProblemaHttp.EscreverAsync(http, erro);
+    }
+});
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseRouting();
+app.UseCors();
+app.UseAuthentication();
+app.UseMiddleware<ContextoMiddleware>();
+app.UseAuthorization();
+app.MapControllers();
+
+await PreparacaoDoBanco.PrepararAsync(app);
+await app.RunAsync();
 
 public partial class Program;

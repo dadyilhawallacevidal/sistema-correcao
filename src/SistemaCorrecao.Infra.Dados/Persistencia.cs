@@ -57,3 +57,20 @@ public sealed class RegistroAuditoria(IServiceScopeFactory escopos, TimeProvider
         await db.SaveChangesAsync(ct);
     }
 }
+
+/// <summary>Consulta simples usada pela prontidão; não expõe o motivo da falha.</summary>
+public sealed class VerificadorDeBanco(AppDbContext db) : IVerificadorDeBanco
+{
+    public async Task<bool> EstaDisponivelAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("SELECT 1", ct);
+            return true;
+        }
+        catch (Exception erro) when (erro is not OperationCanceledException)
+        {
+            return false;
+        }
+    }
+}
