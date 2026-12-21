@@ -2,11 +2,11 @@ import { AbstractControl, FormControl, FormGroup, ValidationErrors, ValidatorFn,
 import { TrocarSenhaRequest } from '@core/models/auth.model';
 import { politicaSenha } from '@shared/forms/validadores';
 
-interface TrocarSenhaControls {
+type TrocarSenhaControls = {
   senhaAtual: FormControl<string>;
   novaSenha: FormControl<string>;
   confirmacao: FormControl<string>;
-}
+};
 
 export class TrocarSenhaForm extends FormGroup<TrocarSenhaControls> {
   constructor() {
