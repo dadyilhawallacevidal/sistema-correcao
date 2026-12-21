@@ -42,3 +42,8 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Cache do Angular e temporários locais
+/.angular
+/.tmp
+/dist
