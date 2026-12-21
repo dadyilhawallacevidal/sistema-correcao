@@ -2,4 +2,7 @@
   <PropertyGroup>
     <RootNamespace>SistemaCorrecao.Compartilhado</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
 </Project>

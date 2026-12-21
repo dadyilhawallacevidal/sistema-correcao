@@ -2,6 +2,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+    <!-- Os matchers do NSubstitute (Arg.Any) disparam o analisador sem motivo. -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
     <RootNamespace>SistemaCorrecao.Testes.Integracao</RootNamespace>
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
