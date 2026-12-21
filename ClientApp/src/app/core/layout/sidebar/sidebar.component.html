@@ -1,0 +1,42 @@
+<div class="brand">
+  <app-marca class="empresa" [nome]="me()?.empresa?.nome ?? 'Plataforma'" [logoUrl]="me()?.empresa?.logoUrl" />
+  <div class="texto">
+    <strong data-teste="empresa">{{ me()?.empresa?.nome ?? 'Plataforma' }}</strong>
+    <span>Correção de avaliações</span>
+  </div>
+</div>
+
+<div class="cliente">
+  <app-marca
+    class="logo-cliente"
+    [nome]="me()?.clienteAtivo?.nome ?? '—'"
+    [logoUrl]="me()?.clienteAtivo?.logoUrl"
+  />
+  <div class="texto">
+    <strong data-teste="cliente">{{ me()?.clienteAtivo?.nome ?? 'Nenhum cliente' }}</strong>
+    <span>{{ me()?.unidadeAtiva?.nome ?? 'Cliente ativo' }}</span>
+  </div>
+  @if (podeTrocar()) {
+    <a class="trocar" routerLink="/selecionar-cliente" (click)="navegou.emit()">trocar</a>
+  }
+</div>
+
+<nav aria-label="Menu principal">
+  @for (grupo of grupos(); track grupo.titulo) {
+    <div class="grupo">{{ grupo.titulo }}</div>
+    @for (item of grupo.itens; track item.rotulo) {
+      @if (item.rota) {
+        <a class="item" [routerLink]="item.rota" [class.ativo]="ativo(item)" [attr.aria-current]="ativo(item) ? 'page' : null" (click)="navegou.emit()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icone" /></svg>
+          <span>{{ item.rotulo }}</span>
+        </a>
+      } @else {
+        <span class="item breve" aria-disabled="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icone" /></svg>
+          <span>{{ item.rotulo }}</span>
+          <small>em breve</small>
+        </span>
+      }
+    }
+  }
+</nav>

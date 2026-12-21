@@ -1,0 +1,8 @@
+<app-sidebar [class.aberta]="gaveta()" [urlAtual]="pagina().url" (navegou)="gaveta.set(false)" />
+@if (gaveta()) {
+  <button type="button" class="fundo" aria-label="Fechar menu" (click)="gaveta.set(false)"></button>
+}
+<div class="area">
+  <app-header [titulo]="pagina().titulo" [trilha]="pagina().trilha" (alternarMenu)="gaveta.set(!gaveta())" />
+  <main><router-outlet /></main>
+</div>

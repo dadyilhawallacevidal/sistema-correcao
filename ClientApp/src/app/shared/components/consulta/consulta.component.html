@@ -1,0 +1,106 @@
+<div class="card">
+  <form class="filtros" [formGroup]="form" (ngSubmit)="irPara(1)" role="search">
+    <div class="campo busca">
+      <label for="consulta-busca">{{ rotuloBusca() }}</label>
+      <input id="consulta-busca" type="search" formControlName="busca" autocomplete="off" />
+    </div>
+    @for (filtro of filtros(); track filtro.nome) {
+      <div class="campo">
+        <label [for]="'filtro-' + filtro.nome">{{ filtro.rotulo }}</label>
+        <select [id]="'filtro-' + filtro.nome" [formControlName]="filtro.nome">
+          @for (o of filtro.opcoes; track o.valor) {
+            <option [value]="o.valor">{{ o.rotulo }}</option>
+          }
+        </select>
+      </div>
+    }
+  </form>
+
+  <div class="table-wrap" [attr.aria-busy]="carregando()">
+    <table class="tbl">
+      <thead>
+        <tr>
+          @for (coluna of colunas(); track coluna.titulo) {
+            <th>{{ coluna.titulo }}</th>
+          }
+          @if (acoes().length) {
+            <th><span class="sr">Ações</span></th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of resultado()?.itens; track item.id) {
+          <tr>
+            @for (coluna of colunas(); track coluna.titulo) {
+              <td>
+                <div class="celula">
+                  @if (coluna.marca) {
+                    <app-marca
+                      [nome]="coluna.marca(item).nome"
+                      [logoUrl]="coluna.marca(item).logoUrl"
+                      [style.--marca-tamanho]="'30px'"
+                      [style.--marca-fundo]="coluna.marca(item).cor"
+                      [style.--marca-cor]="coluna.marca(item).cor ? '#fff' : null"
+                    />
+                  }
+                  <div>
+                    @if (coluna.pill) {
+                      <span class="pill" [class]="'pill ' + coluna.pill(item)">{{ coluna.texto(item) }}</span>
+                    } @else {
+                      {{ coluna.texto(item) }}
+                    }
+                    @if (coluna.detalhe) {
+                      <br /><small>{{ coluna.detalhe(item) }}</small>
+                    }
+                  </div>
+                </div>
+              </td>
+            }
+            @if (acoes().length) {
+              <td class="acao">
+                @for (acao of acoes(); track $index) {
+                  @if (!acao.visivel || acao.visivel(item)) {
+                    <button type="button" class="btn btn-sm btn-ghost" (click)="acao.executar(item)">
+                      {{ rotulo(acao, item) }}
+                    </button>
+                  }
+                }
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td class="estado" [attr.colspan]="colunas().length + 1">
+              @if (carregando()) {
+                Carregando…
+              } @else if (falhou()) {
+                Não foi possível carregar.
+                <button type="button" class="btn btn-sm btn-secondary" (click)="recarregar()">Tentar novamente</button>
+              } @else {
+                {{ vazio() }}
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card-foot">
+    <span data-teste="intervalo">{{ intervalo() }}</span>
+    <div class="row">
+      <button type="button" class="btn btn-sm btn-secondary" [disabled]="pagina() <= 1" (click)="irPara(pagina() - 1)">
+        Anterior
+      </button>
+      <span>Página {{ pagina() }} de {{ totalPaginas() }}</span>
+      <button
+        type="button"
+        class="btn btn-sm btn-secondary"
+        [disabled]="pagina() >= totalPaginas()"
+        (click)="irPara(pagina() + 1)"
+      >
+        Próxima
+      </button>
+    </div>
+  </div>
+</div>

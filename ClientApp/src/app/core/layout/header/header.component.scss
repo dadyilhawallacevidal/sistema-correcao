@@ -1,0 +1,106 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: var(--layout-header-h);
+  padding: 0 1.5rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.menu {
+  display: none;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+}
+.titulos {
+  flex: 1;
+  min-width: 0;
+}
+.titulo {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: var(--fs-md);
+}
+.titulo,
+.trilha {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trilha {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.perfil {
+  position: relative;
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--border);
+}
+.quem {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+}
+app-marca {
+  --marca-tamanho: 34px;
+  --marca-raio: 50%;
+}
+.nome {
+  line-height: 1.15;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.nome small {
+  display: block;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.menu-perfil {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  padding: 0.375rem;
+  box-shadow: var(--shadow-md);
+}
+.menu-perfil a,
+.menu-perfil button {
+  text-align: left;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.menu-perfil a:hover,
+.menu-perfil button:hover {
+  background: var(--surface-subtle);
+  text-decoration: none;
+}
+@media (max-width: 820px) {
+  :host {
+    padding: 0 1rem;
+  }
+  .menu {
+    display: block;
+  }
+  .nome {
+    display: none;
+  }
+}

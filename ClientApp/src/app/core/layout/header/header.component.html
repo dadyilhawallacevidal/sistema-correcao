@@ -1,0 +1,23 @@
+<button type="button" class="menu" aria-label="Abrir menu" (click)="alternarMenu.emit()">☰</button>
+<div class="titulos">
+  <div class="titulo">{{ titulo() }}</div>
+  @if (trilha()) {
+    <div class="trilha">{{ trilha() }}</div>
+  }
+</div>
+<div class="perfil">
+  <button type="button" class="quem" aria-haspopup="true" [attr.aria-expanded]="aberto()" (click)="aberto.set(!aberto())">
+    <app-marca [nome]="me()?.usuario?.nome ?? ''" />
+    <span class="nome">
+      {{ me()?.usuario?.nome }}
+      <small>{{ perfil() }}</small>
+    </span>
+    <span aria-hidden="true">▾</span>
+  </button>
+  @if (aberto()) {
+    <div class="card menu-perfil">
+      <a routerLink="/trocar-senha">Trocar senha</a>
+      <button type="button" data-teste="sair" (click)="sair()">Sair</button>
+    </div>
+  }
+</div>

@@ -1,0 +1,29 @@
+.filtros {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.busca {
+  flex: 1;
+  min-width: 200px;
+}
+.celula {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+.estado {
+  text-align: center;
+  color: var(--text-2);
+  padding: 2rem 1rem;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

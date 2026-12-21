@@ -1,0 +1,54 @@
+<div class="grade" [formGroup]="formulario()">
+  <div class="stack">
+    @for (cor of cores; track cor.nome) {
+      <div class="campo">
+        <label [for]="'tema-' + cor.nome">{{ cor.rotulo }}</label>
+        <div class="row linha">
+          <input
+            type="color"
+            [value]="efetiva(cor.nome)"
+            [disabled]="!controle(cor.nome).value"
+            (input)="escolher(cor.nome, $event)"
+            [attr.aria-label]="'Seletor de cor: ' + cor.rotulo"
+          />
+          <input
+            type="text"
+            [id]="'tema-' + cor.nome"
+            [formControl]="controle(cor.nome)"
+            [placeholder]="base()[cor.nome]"
+            maxlength="7"
+            [attr.aria-invalid]="!!erro(cor.nome)"
+          />
+        </div>
+        <label class="check">
+          <input
+            type="checkbox"
+            [checked]="!controle(cor.nome).value"
+            (change)="herdar(cor.nome, $any($event.target).checked)"
+          />
+          {{ rotuloHeranca() }}
+        </label>
+        @if (erro(cor.nome); as mensagem) {
+          <span class="erro">{{ mensagem }}</span>
+        }
+      </div>
+    }
+    <div class="alert" [class.alert-info]="contrasteOk" [class.alert-danger]="!contrasteOk">
+      Contraste do texto branco sobre a primária: {{ razao }}:1
+      {{ contrasteOk ? '(WCAG AA ok)' : '(mínimo 4,5:1)' }}
+    </div>
+  </div>
+
+  <div>
+    <small>Pré-visualização</small>
+    <div class="previa" [style]="previa">
+      <div class="lado">
+        <b></b>
+        <i></i><i></i><i></i><i></i>
+      </div>
+      <div class="corpo">
+        <span></span><span></span><span class="botao"></span>
+      </div>
+    </div>
+  </div>
+</div>
