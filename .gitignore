@@ -1,0 +1,21 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+TestResults/
+*.log
+publish/
+# Node
+node_modules/
+dist/
+.angular/
+# Segredos e dados locais
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+/armazenamento/
+**/armazenamento-dev/
