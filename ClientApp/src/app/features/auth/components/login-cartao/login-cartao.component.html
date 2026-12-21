@@ -1,0 +1,24 @@
+<form class="card cartao" [formGroup]="formulario()" (ngSubmit)="entrar.emit()" novalidate>
+  <div class="identidade">
+    <app-marca
+      [nome]="identidade()?.cliente?.nome ?? identidade()?.empresa?.nome ?? 'Plataforma'"
+      [logoUrl]="identidade()?.cliente?.logoUrl ?? identidade()?.empresa?.logoUrl"
+    />
+    <div>
+      <h2 data-teste="cliente">{{ identidade()?.cliente?.nome ?? identidade()?.empresa?.nome ?? 'Entrar' }}</h2>
+      <small>{{ dominio() }}</small>
+    </div>
+  </div>
+
+  @if (erro()) {
+    <div class="alert alert-danger" role="alert">{{ erro() }}</div>
+  }
+
+  <app-dynamic-form [formulario]="formulario()" [campos]="campos" [colunas]="1" />
+
+  <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="enviando()">
+    {{ enviando() ? 'Entrando…' : 'Entrar' }}
+  </button>
+
+  <small class="rodape">A logo e as cores desta tela são resolvidas pelo domínio de acesso.</small>
+</form>
