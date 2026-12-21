@@ -1,59 +1,65 @@
-# ClientApp
+# ClientApp · Sistema de correção de avaliações
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.2.
+Frontend Angular 22 (standalone, SCSS, sem SSR) da fase 2: identidade e tenancy. Fala com a API pelo contrato `docs/contratos/api-v1-identidade-tenancy.md` (repositório SistemaCorrecao).
 
-## Development server
-
-To start a local development server, run:
+Requisitos: Node 24 e npm 11.
 
 ```bash
-ng serve
+npm ci
+npm run start:mock   # sem backend, http://localhost:4200
+npm start            # contra a API, via proxy.conf.json
+npm test             # vitest (jsdom), execução única
+npm run build        # produção em dist/ClientApp/browser
+npm run build:mock   # build estático com a API mock (demonstração)
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Modo mock
 
-## Code scaffolding
+A configuração `mock` troca `environment.ts` por `environment.mock.ts`, que liga o interceptor de `src/app/mock/`. O mock implementa as rotas do contrato em memória (guardada no `localStorage`, chave `sc.mock.v1`; apague-a para recomeçar). Ele existe para desenvolver e testar a tela: **não** é referência de segurança, e o build de produção não o inclui.
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Senha de todos os usuários fictícios: `Senha-Forte-2026`.
 
-```bash
-ng generate component component-name
+| E-mail | Perfil | Serve para ver |
+|---|---|---|
+| `admin@plataforma.exemplo` | AdminGeral | criação de empresas |
+| `marina.costa@exemplo.gov.br` | AdminEmpresa | clientes, seleção de cliente |
+| `gestor@manaus.exemplo` | AdminCliente | unidades e usuários do cliente |
+| `pedro.albuquerque@inove.exemplo` | Operador | troca entre dois clientes |
+| `leitor@manaus.exemplo` | Leitor | escopo de uma unidade (só leitura) |
+| `novo@manaus.exemplo` | AdminCliente | troca de senha obrigatória |
+| `admin@educamais.exemplo` | AdminEmpresa | outra empresa e outro tema (use o domínio dela) |
+
+O domínio simulado é `manaus.correcao.inove.app` (entra direto na SEMED Manaus). Para testar outras identidades, abra com `?dominio=`:
+
+- `/?dominio=inoveideiasesolucoes.com.br`: identidade da empresa; a Marina cai na seleção de cliente;
+- `/?dominio=saquarema.educamais.app`: tema Educa+.
+
+O valor fica na aba até ela ser fechada.
+
+## Contra a API
+
+`npm start` usa `proxy.conf.json`: `/api` vai para `http://localhost:5000`. Se a API subir em outra porta, altere `target` no arquivo. A porta do frontend muda com `npm start -- --port 4300`.
+
+A identidade e o login usam o domínio do navegador. Em `localhost` ele não está cadastrado (404 `dominio-desconhecido`, e só o AdminGeral consegue entrar): abra com `?dominio=<domínio cadastrado>` ou fixe `dominio` em `src/environments/environment.development.ts`.
+
+Em produção o app espera a API na mesma origem (`/api/v1`). Para outra origem, altere `apiUrl` em `environment.ts` e libere a origem no CORS da API.
+
+## Estrutura
+
+```
+src/app/
+  core/       sessão, interceptores, guards, tema e shell (menu, cabeçalho)
+  shared/     componentes e utilitários sem regra de negócio
+  features/   auth, dashboard, admin (forms, models, components, pages)
+  mock/       API em memória, só no modo mock e nos testes
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+`shared` não importa de `features`. Cada formulário é uma classe que herda de `FormGroup`. Cores e medidas são variáveis CSS em `src/styles.scss`; o `TemaService` sobrescreve as de marca com as duas cores do contrato.
 
-```bash
-ng generate --help
-```
+## Sessão
 
-## Building
+- Access token só em memória; refresh token em `sessionStorage`, ou `localStorage` com "Manter conectado".
+- Em 401 o interceptor renova uma vez e repete a chamada. A renovação é única por aba e serializada entre abas (Web Locks), porque reusar um refresh revoga a sessão.
+- Guards e menu são conveniência: a autorização é do servidor.
 
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Limite conhecido: **duplicar** uma aba sem "Manter conectado" copia o refresh token; quando as duas renovarem, o servidor detecta o reuso e encerra a sessão.
