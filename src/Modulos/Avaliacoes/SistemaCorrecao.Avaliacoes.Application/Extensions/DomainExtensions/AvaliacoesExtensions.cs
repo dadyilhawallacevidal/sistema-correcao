@@ -42,7 +42,10 @@ public static class AvaliacoesExtensions
         desatualizado);
 
     public static SimuladoRef ToRef(this Simulado s)
-        => new(s.Id, s.PublicId, s.Codigo, s.Nome, s.AnoLetivo, s.Situacao, s.Ativo);
+        => new(s.Id, s.PublicId, s.Codigo, s.Nome, s.AnoLetivo, s.Situacao, s.Ativo)
+        {
+            UnidadeIds = [.. s.Turmas.Select(t => t.UnidadeId).Distinct()],
+        };
 
     public static ProvaRef ToRef(this Prova p) => new(
         p.SimuladoId,

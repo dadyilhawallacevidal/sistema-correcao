@@ -218,6 +218,17 @@ public sealed class SimuladosTestes(ApiFixture api) : TesteDeApi(api)
     }
 
     [Fact]
+    public async Task Resumo_sem_participantes_abre_para_a_unidade_que_tem_turma_no_simulado()
+    {
+        await using var c = await Cenario.CriarAsync(Api, M);
+        var daUnidade = await c.CriarSimuladoAsync("Com turma da unidade", c.TurmaA, c.TurmaB);
+        var deOutra = await c.CriarSimuladoAsync("Só da outra unidade", c.TurmaB);
+
+        await c.Restrito.Enviar("GET", $"/simulados/{daUnidade}/resumo").Json(200);
+        await c.Restrito.Enviar("GET", $"/simulados/{deOutra}/resumo").Json(404);
+    }
+
+    [Fact]
     public async Task Turma_sem_aluno_elegivel_nao_deixa_aplicar()
     {
         await using var c = await Cenario.CriarAsync(Api, M);
