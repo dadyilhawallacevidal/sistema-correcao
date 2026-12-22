@@ -605,8 +605,14 @@ export class MockApi {
     return usuario;
   }
 
-  private criarUsuario(p: Pedido) {
+  private escritaDeConta(p: Pedido): Ator {
     const ator = this.exigir(p, 'AdminCliente');
+    if (ator.unidade_id) throw negado();
+    return ator;
+  }
+
+  private criarUsuario(p: Pedido) {
+    const ator = this.escritaDeConta(p);
     const c = p.corpo;
     this.validarPerfil(ator, c.perfil);
     const email = String(c.email ?? '').toLowerCase();
@@ -627,14 +633,15 @@ export class MockApi {
   }
 
   private outroUsuario(p: Pedido): UsuarioMock {
+    this.escritaDeConta(p);
     const usuario = this.usuarioDoAtor(p);
     if (usuario.id === this.ator(p).sub) throw negado();
     return usuario;
   }
 
   private atualizarUsuario(p: Pedido) {
+    const ator = this.escritaDeConta(p);
     const usuario = this.usuarioDoAtor(p);
-    const ator = this.ator(p);
     const c = p.corpo;
     const email = String(c.email ?? '').toLowerCase();
     const ativo = c.ativo ?? true;

@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, input, signal } from '@angular/cor
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Perfil, aceitaVinculos } from '@core/models/perfil.model';
+import { AVISO_RESTRITO_A_UNIDADE, Perfil, aceitaVinculos } from '@core/models/perfil.model';
 import { AuthService } from '@core/services/auth.service';
 import { switchMap } from 'rxjs';
 import { AvisoComponent } from '@shared/components/aviso';
@@ -59,6 +59,8 @@ export class UsuarioFormComponent implements OnInit {
   );
   private readonly perfilEscolhido = toSignal(this.form.controls.perfil.valueChanges, { initialValue: '' as Perfil | '' });
 
+  protected readonly restrito = this.auth.restritoAUnidade;
+  protected readonly aviso = AVISO_RESTRITO_A_UNIDADE;
   protected readonly plataforma = computed(() => this.auth.perfil() === 'AdminGeral');
   protected readonly proprio = computed(() => this.id() === this.auth.me()?.usuario.id);
   protected readonly titulo = computed(() => (this.id() ? (this.usuario()?.nome ?? 'Usuário') : 'Novo usuário'));
@@ -111,11 +113,13 @@ export class UsuarioFormComponent implements OnInit {
   ]);
 
   ngOnInit(): void {
+    if (this.restrito()) this.form.disable();
     this.usuarios.perfis().subscribe((p) => this.perfis.set(p));
     const id = this.id();
     if (id) {
       this.usuarios.obter(id).subscribe((u) => {
         this.form.carregar(u, this.proprio());
+        if (this.restrito()) this.form.disable();
         this.usuario.set(u);
       });
       return;

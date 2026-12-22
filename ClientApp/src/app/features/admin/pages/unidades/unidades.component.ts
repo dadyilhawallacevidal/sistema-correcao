@@ -1,7 +1,7 @@
 import { Observable } from 'rxjs';
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { temPerfilMinimo } from '@core/models/perfil.model';
+import { AVISO_RESTRITO_A_UNIDADE, temPerfilMinimo } from '@core/models/perfil.model';
 import { AuthService } from '@core/services/auth.service';
 import { AvisoComponent } from '@shared/components/aviso';
 import { ConsultaComponent } from '@shared/components/consulta';
@@ -29,9 +29,11 @@ export class UnidadesComponent implements OnInit {
 
   protected readonly clienteAtivo = computed(() => this.auth.me()?.clienteAtivo ?? null);
   /** Token restrito a uma unidade só lê (contrato 4). */
-  protected readonly podeEditar = computed(
-    () => temPerfilMinimo(this.auth.perfil(), 'AdminCliente') && !this.auth.me()?.unidadeAtiva,
-  );
+  private readonly gestor = computed(() => temPerfilMinimo(this.auth.perfil(), 'AdminCliente'));
+  protected readonly podeEditar = computed(() => this.gestor() && !this.auth.restritoAUnidade());
+  /** Gestor restrito vê o botão desabilitado, com o motivo. */
+  protected readonly bloqueado = computed(() => this.gestor() && this.auth.restritoAUnidade());
+  protected readonly aviso = AVISO_RESTRITO_A_UNIDADE;
   /** A consulta só nasce depois dos distritos, que alimentam o filtro. */
   protected readonly filtros = signal<FiltroSelect[] | null>(null);
   protected readonly buscar = (p: ParametrosListagem) => this.unidades.listar(p);

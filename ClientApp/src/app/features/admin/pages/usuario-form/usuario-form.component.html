@@ -1,4 +1,7 @@
 <app-page-header [titulo]="titulo()" descricao="A senha temporária aparece uma única vez, na criação ou redefinição." />
+@if (restrito()) {
+  <app-aviso tipo="info">{{ aviso }}</app-aviso>
+}
 @if (envio.erros()) {
   <app-aviso tipo="danger">{{ envio.erros() }}</app-aviso>
 }
@@ -6,18 +9,20 @@
   <app-form-secao titulo="Dados do usuário">
     <app-dynamic-form [formulario]="form" [campos]="campos()" />
   </app-form-secao>
-  @if (!id() && comVinculos()) {
+  @if (!id() && comVinculos() && !restrito()) {
     <app-form-secao titulo="Acesso inicial">
       <app-dynamic-form [formulario]="vinculo" [campos]="camposVinculo()" />
     </app-form-secao>
   }
   <app-form-acoes>
     <a class="btn btn-secondary" routerLink="/admin/usuarios">Voltar</a>
-    <button type="submit" class="btn btn-primary" [disabled]="envio.salvando()">Salvar</button>
+    @if (!restrito()) {
+      <button type="submit" class="btn btn-primary" [disabled]="envio.salvando()">Salvar</button>
+    }
   </app-form-acoes>
 </form>
 @if (id() && vinculosSalvos()) {
   <app-form-secao titulo="Clientes com acesso">
-    <app-usuario-vinculos [usuarioId]="id()!" [empresaId]="usuario()!.empresaId" [somenteLeitura]="proprio()" />
+    <app-usuario-vinculos [usuarioId]="id()!" [empresaId]="usuario()!.empresaId" [somenteLeitura]="proprio() || restrito()" />
   </app-form-secao>
 }

@@ -41,7 +41,7 @@ export class UnidadeFormComponent implements OnInit {
   private readonly distritos = signal<string[]>([]);
 
   protected readonly podeEditar = computed(
-    () => temPerfilMinimo(this.auth.perfil(), 'AdminCliente') && !this.auth.me()?.unidadeAtiva,
+    () => temPerfilMinimo(this.auth.perfil(), 'AdminCliente') && !this.auth.restritoAUnidade(),
   );
   protected readonly titulo = computed(() => (this.id() ? this.nome() || 'Unidade' : 'Nova unidade'));
   protected readonly campos = computed<CampoConfig[]>(() => [

@@ -1,7 +1,7 @@
 import { Observable } from 'rxjs';
 import { Component, computed, inject, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { NOME_PERFIL, ORDEM_PERFIL, Perfil } from '@core/models/perfil.model';
+import { AVISO_RESTRITO_A_UNIDADE, NOME_PERFIL, ORDEM_PERFIL, Perfil } from '@core/models/perfil.model';
 import { AuthService } from '@core/services/auth.service';
 import { ConsultaComponent } from '@shared/components/consulta';
 import { PageHeaderComponent } from '@shared/components/page-header';
@@ -27,6 +27,9 @@ export class UsuariosComponent {
   private readonly consulta = viewChild.required<ConsultaComponent<Usuario>>(ConsultaComponent);
   private readonly data = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   private readonly euId = computed(() => this.auth.me()?.usuario.id);
+
+  protected readonly restrito = this.auth.restritoAUnidade;
+  protected readonly aviso = AVISO_RESTRITO_A_UNIDADE;
 
   protected readonly filtros: FiltroSelect[] = [
     {
@@ -59,12 +62,19 @@ export class UsuariosComponent {
   ];
 
   protected readonly acoes: AcaoLinha<Usuario>[] = [
-    { rotulo: 'Editar', executar: (u) => void this.router.navigate(['/admin/usuarios', u.id]) },
-    { rotulo: 'Redefinir senha', executar: (u) => void this.redefinir(u), visivel: (u) => u.id !== this.euId() },
+    {
+      rotulo: () => (this.restrito() ? 'Ver' : 'Editar'),
+      executar: (u) => void this.router.navigate(['/admin/usuarios', u.id]),
+    },
+    {
+      rotulo: 'Redefinir senha',
+      executar: (u) => void this.redefinir(u),
+      visivel: (u) => !this.restrito() && u.id !== this.euId(),
+    },
     {
       rotulo: (u) => (u.ativo ? 'Desativar' : 'Reativar'),
       executar: (u) => void this.alternar(u),
-      visivel: (u) => u.id !== this.euId(),
+      visivel: (u) => !this.restrito() && u.id !== this.euId(),
     },
   ];
 

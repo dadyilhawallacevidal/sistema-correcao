@@ -1,6 +1,8 @@
 <app-page-header titulo="Unidades" [descricao]="clienteAtivo() ? 'Escolas e demais unidades de ' + clienteAtivo()!.nome + '.' : ''">
   @if (clienteAtivo() && podeEditar()) {
     <a class="btn btn-primary" routerLink="/admin/unidades/nova">+ Nova unidade</a>
+  } @else if (clienteAtivo() && bloqueado()) {
+    <button type="button" class="btn btn-primary" disabled [title]="aviso">+ Nova unidade</button>
   }
 </app-page-header>
 @if (!clienteAtivo()) {

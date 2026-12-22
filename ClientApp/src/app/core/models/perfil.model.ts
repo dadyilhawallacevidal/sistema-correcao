@@ -17,6 +17,8 @@ export const NOME_PERFIL: Record<Perfil, string> = {
   Leitor: 'Leitor',
 };
 
+export const AVISO_RESTRITO_A_UNIDADE = 'Seu acesso é restrito a uma unidade: aqui é só leitura.';
+
 export function temPerfilMinimo(perfil: Perfil | undefined, minimo: Perfil): boolean {
   return perfil !== undefined && ORDEM_PERFIL[perfil] >= ORDEM_PERFIL[minimo];
 }

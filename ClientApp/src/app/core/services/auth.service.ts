@@ -29,6 +29,9 @@ export class AuthService {
   readonly autenticado = computed(() => this.me() !== null);
   readonly perfil = computed(() => this.me()?.usuario.perfil);
 
+  /** Token restrito a uma unidade: o servidor recusa escrita em unidades e usuários (403). */
+  readonly restritoAUnidade = computed(() => !!this.me()?.unidadeAtiva);
+
   /** Quem não é admin de empresa/plataforma só opera com um cliente ativo. */
   readonly precisaSelecionarCliente = computed(() => {
     const me = this.me();
