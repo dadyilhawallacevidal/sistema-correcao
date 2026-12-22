@@ -113,8 +113,7 @@ public static class CorretorDeCartao
                 questao.Peso,
                 classe,
                 classe is ClasseQuestao.Acerto or ClasseQuestao.Anulada ? Valor(questao) : 0,
-                // A porta de leitura ainda não informa a origem de cada resposta.
-                Revisada: false);
+                Revisada: resposta.Origem == OrigemRef.Revisada);
         }).ToList();
 
         var acertos = corrigidas.Count(q => q.Classe == ClasseQuestao.Acerto);

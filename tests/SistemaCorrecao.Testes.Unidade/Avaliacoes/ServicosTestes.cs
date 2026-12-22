@@ -45,9 +45,9 @@ public sealed class ServicosTestes
         _simulado.DefinirTurmas([(10, 100)]);
         _simulados.ObterAsync(_simulado.PublicId, Arg.Any<CancellationToken>()).Returns(_simulado);
         _documentos.ListarAsync(Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns([]);
-        _leitura.CartoesLidosAsync(Arg.Any<IReadOnlyCollection<long>>(), Arg.Any<CancellationToken>())
+        _leitura.CartoesLidosAsync(Arg.Any<IReadOnlyCollection<long>>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<long, int>());
-        _leitura.PendenciasAsync(Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(new PendenciasDeLeitura(0, 0, 0));
+        _leitura.PendenciasAsync(Arg.Any<long>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(new PendenciasDeLeitura(0, 0, 0));
     }
 
     private SimuladoService Simulados => new(
@@ -128,7 +128,7 @@ public sealed class ServicosTestes
     public async Task Com_cartao_lido_nao_volta_a_rascunho()
     {
         _simulado.Transicionar(SituacaoSimulado.EmAplicacao);
-        _leitura.CartoesLidosAsync(Arg.Any<IReadOnlyCollection<long>>(), Arg.Any<CancellationToken>())
+        _leitura.CartoesLidosAsync(Arg.Any<IReadOnlyCollection<long>>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<long, int> { [_simulado.Id] = 1 });
 
         var erro = await ErroAsync(() => TransicionarAsync(SituacaoSimulado.Rascunho));
@@ -140,7 +140,7 @@ public sealed class ServicosTestes
     public async Task Encerrar_com_pendencia_pede_confirmacao()
     {
         _simulado.Transicionar(SituacaoSimulado.EmAplicacao);
-        _leitura.PendenciasAsync(_simulado.Id, Arg.Any<CancellationToken>()).Returns(new PendenciasDeLeitura(1, 2, 0));
+        _leitura.PendenciasAsync(_simulado.Id, Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(new PendenciasDeLeitura(1, 2, 0));
 
         var erro = await ErroAsync(() => TransicionarAsync(SituacaoSimulado.Encerrado));
 
@@ -157,6 +157,29 @@ public sealed class ServicosTestes
         Assert.Equal(403, (await ErroAsync(() => Simulados.ExcluirAsync(_simulado.PublicId, Ct))).Status);
         Assert.Equal(403, (await ErroAsync(() => TransicionarAsync(SituacaoSimulado.EmAplicacao))).Status);
         Assert.True(_simulado.Ativo);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(100L)]
+    public async Task Detalhe_conta_cartoes_e_pendencias_so_na_unidade_de_quem_pede(long? unidade)
+    {
+        _contexto.UnidadeId.Returns(unidade);
+        _cadastros.TurmasPorIdAsync(Arg.Any<IReadOnlyCollection<long>>(), Arg.Any<CancellationToken>()).Returns([]);
+        _participantes.ContarPorTurmaAsync(Arg.Any<IReadOnlyCollection<long>>(), unidade, Arg.Any<CancellationToken>())
+            .Returns([]);
+        Alunos();
+        _leitura.CartoesLidosAsync(Arg.Any<IReadOnlyCollection<long>>(), unidade, Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<long, int> { [_simulado.Id] = 4 });
+        _leitura.PendenciasAsync(_simulado.Id, unidade, Arg.Any<CancellationToken>())
+            .Returns(new PendenciasDeLeitura(2, 1, 0));
+
+        var resposta = await Simulados.ObterAsync(_simulado.PublicId, Ct);
+
+        Assert.Equal((4, 2), (resposta.CartoesLidos, resposta.PendenciasRevisao));
+        await _leitura.Received(1).PendenciasAsync(_simulado.Id, unidade, Arg.Any<CancellationToken>());
+        await _leitura.Received(1)
+            .CartoesLidosAsync(Arg.Any<IReadOnlyCollection<long>>(), unidade, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -201,7 +224,7 @@ public sealed class ServicosTestes
     {
         var prova = ProvaPronta();
         _simulado.Transicionar(SituacaoSimulado.EmAplicacao);
-        _leitura.CartoesLidosAsync(Arg.Any<IReadOnlyCollection<long>>(), Arg.Any<CancellationToken>())
+        _leitura.CartoesLidosAsync(Arg.Any<IReadOnlyCollection<long>>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<long, int> { [_simulado.Id] = 3 });
         var job = Guid.NewGuid();
         _correcao.SolicitarAsync(_simulado.Id, null, Arg.Any<CancellationToken>()).Returns(job);
@@ -218,7 +241,7 @@ public sealed class ServicosTestes
     {
         var prova = ProvaPronta();
         _simulado.Transicionar(SituacaoSimulado.EmAplicacao);
-        _leitura.CartoesLidosAsync(Arg.Any<IReadOnlyCollection<long>>(), Arg.Any<CancellationToken>())
+        _leitura.CartoesLidosAsync(Arg.Any<IReadOnlyCollection<long>>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<long, int> { [_simulado.Id] = 3 });
         var job = Guid.NewGuid();
         _correcao.SolicitarAsync(_simulado.Id, null, Arg.Any<CancellationToken>())

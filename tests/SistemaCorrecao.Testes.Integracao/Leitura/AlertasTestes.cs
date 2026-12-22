@@ -79,17 +79,25 @@ public sealed class AlertasTestes(ApiFixture api) : TesteDeApi(api)
         await using var escopo = await cenario.Fabrica.EscopoDoClienteAsync(M.A1.Admin, M.A1);
         var porta = escopo.ServiceProvider.GetRequiredService<IConsultaLeitura>();
 
-        Assert.Equal(new PendenciasDeLeitura(1, 1, 0), await porta.PendenciasAsync(100, Ct));
-        Assert.Equal(3, (await porta.CartoesLidosAsync([100, 101], Ct))[100]);
-        var validos = await porta.CartoesValidosAsync(100, null, Ct);
-        Assert.Equal([300L, 301L], validos.Select(v => v.AlunoId).Order());
-        var ana = Assert.Single(await porta.CartoesValidosAsync(100, 300, Ct));
+        var (simulado, encerrado) = (cenario.Portas.Simulados[0].Id, cenario.Portas.Simulados[1].Id);
+        var (idDaAna, idDoBruno) = (cenario.Portas.Alunos[0].Id, cenario.Portas.Alunos[1].Id);
+        Assert.Equal(new PendenciasDeLeitura(1, 1, 0), await porta.PendenciasAsync(simulado, null, Ct));
+        Assert.Equal(3, (await porta.CartoesLidosAsync([simulado, encerrado], null, Ct))[simulado]);
+        // Na unidade do Bruno só o cartão dele conta: a revisão é dele e o cartão sem aluno não é de ninguém.
+        var unidadeDoBruno = cenario.Portas.Turmas[1].UnidadeId;
+        var unidadeDaAna = cenario.Portas.Turmas[0].UnidadeId;
+        Assert.Equal(new PendenciasDeLeitura(1, 0, 0), await porta.PendenciasAsync(simulado, unidadeDoBruno, Ct));
+        Assert.Equal(new PendenciasDeLeitura(0, 0, 0), await porta.PendenciasAsync(simulado, unidadeDaAna, Ct));
+        Assert.Equal(1, (await porta.CartoesLidosAsync([simulado], unidadeDaAna, Ct))[simulado]);
+        var validos = await porta.CartoesValidosAsync(simulado, null, Ct);
+        Assert.Equal([idDaAna, idDoBruno], validos.Select(v => v.AlunoId).Order());
+        var ana = Assert.Single(await porta.CartoesValidosAsync(simulado, idDaAna, Ct));
         Assert.Equal(EstadoCartao.Lido, ana.Estado);
         Assert.Equal(32, ana.Respostas.Count);
         Assert.Equal(new RespostaRef(1, TipoResposta.Letra, 'A'), ana.Respostas[0]);
         Assert.All(ana.Flags, f => Assert.False(f.Marcada));
 
         await using var deFora = await cenario.Fabrica.EscopoDoClienteAsync(M.B.Admin, M.B);
-        Assert.Empty(await deFora.ServiceProvider.GetRequiredService<IConsultaLeitura>().CartoesValidosAsync(100, null, Ct));
+        Assert.Empty(await deFora.ServiceProvider.GetRequiredService<IConsultaLeitura>().CartoesValidosAsync(simulado, null, Ct));
     }
 }

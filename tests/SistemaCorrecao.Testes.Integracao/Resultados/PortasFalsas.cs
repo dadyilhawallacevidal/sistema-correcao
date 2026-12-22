@@ -82,9 +82,10 @@ public sealed class CadastrosFalsos(DadosFalsos dados, ITenantAtual tenant) : Po
 
 public sealed class LeituraFalsa(DadosFalsos dados, ITenantAtual tenant) : PortaFalsa(dados, tenant), IConsultaLeitura
 {
-    public Task<PendenciasDeLeitura> PendenciasAsync(long simuladoId, CancellationToken ct) => Ok(Dados.Pendencias);
+    public Task<PendenciasDeLeitura> PendenciasAsync(long simuladoId, long? unidadeId, CancellationToken ct) => Ok(Dados.Pendencias);
 
-    public Task<IReadOnlyDictionary<long, int>> CartoesLidosAsync(IReadOnlyCollection<long> simuladoIds, CancellationToken ct)
+    public Task<IReadOnlyDictionary<long, int>> CartoesLidosAsync(
+        IReadOnlyCollection<long> simuladoIds, long? unidadeId, CancellationToken ct)
         => throw new NotSupportedException();
 
     public Task<IReadOnlyList<CartaoValido>> CartoesValidosAsync(long simuladoId, long? alunoId, CancellationToken ct)

@@ -145,7 +145,7 @@ public sealed class ProvaService(
             return null;
         }
 
-        var lidos = await leitura.CartoesLidosAsync([prova.SimuladoId], ct);
+        var lidos = await leitura.CartoesLidosAsync([prova.SimuladoId], null, ct);
         Guid? jobId = lidos.GetValueOrDefault(prova.SimuladoId) > 0
             ? await correcao.SolicitarAsync(prova.SimuladoId, null, ct)
             : null;

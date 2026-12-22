@@ -1,4 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
 using SistemaCorrecao.Compartilhado.Dominio;
+using SistemaCorrecao.Leitura.Contracts;
 using SistemaCorrecao.Testes.Integracao.Leitura.Apoio;
 
 namespace SistemaCorrecao.Testes.Integracao.Leitura;
@@ -73,9 +75,19 @@ public sealed class RevisaoTestes(ApiFixture api) : TesteDeApi(api)
         var confirmado = await cenario.Operador.Enviar("POST", $"{rota}/confirmar", new { versao }).Json(202);
         Assert.Equal("Revisado", confirmado.Texto("estado"));
         Assert.NotNull(confirmado.Texto("jobId"));
-        Assert.Equal((100L, (long?)301L), Assert.Single(cenario.Portas.Correcoes));
+        Assert.Equal((cenario.Portas.Simulados[0].Id, (long?)cenario.Portas.Alunos[1].Id), Assert.Single(cenario.Portas.Correcoes));
         await cenario.Operador.Enviar("POST", $"{rota}/confirmar", new { versao = versao + 1 }).Json(409);
         await cenario.Operador.Enviar("GET", "/revisao/proximo").Json(204);
+
+        // Quem consome o cartão sabe o que foi decidido por uma pessoa.
+        await using (var escopo = await cenario.Fabrica.EscopoDoClienteAsync(M.A1.Admin, M.A1))
+        {
+            var revisado = Assert.Single(await escopo.ServiceProvider.GetRequiredService<IConsultaLeitura>()
+                .CartoesValidosAsync(
+                    cenario.Portas.Simulados[0].Id, cenario.Portas.Alunos[1].Id, TestContext.Current.CancellationToken));
+            Assert.Equal(
+                [5], revisado.Respostas.Where(r => r.Origem == OrigemRef.Revisada).Select(r => r.Numero));
+        }
 
         // Em Lido e Revisado qualquer questão pode ser corrigida, e o resultado é recalculado.
         var corrigida = await cenario.Operador.Enviar(

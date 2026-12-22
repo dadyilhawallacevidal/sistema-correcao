@@ -238,7 +238,7 @@ public sealed class ResultadoService(
             return new PendenciasDoResumoResponse(agregado.Pendentes, 0, agregado.Erros);
         }
 
-        var pendencias = await leitura.PendenciasAsync(simuladoId, ct);
+        var pendencias = await leitura.PendenciasAsync(simuladoId, null, ct);
         return new PendenciasDoResumoResponse(pendencias.EmRevisao, pendencias.AlertasAbertos, pendencias.Erros);
     }
 

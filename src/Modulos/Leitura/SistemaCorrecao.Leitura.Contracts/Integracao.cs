@@ -2,7 +2,14 @@ using SistemaCorrecao.Compartilhado.Dominio;
 
 namespace SistemaCorrecao.Leitura.Contracts;
 
-public sealed record RespostaRef(int Numero, TipoResposta Resposta, char? Letra);
+/// <summary>Quem decidiu a resposta efetiva: o motor ou uma pessoa na revisão.</summary>
+public enum OrigemRef
+{
+    Motor,
+    Revisada,
+}
+
+public sealed record RespostaRef(int Numero, TipoResposta Resposta, char? Letra, OrigemRef Origem = OrigemRef.Motor);
 
 /// <param name="Marcada">Nulo = flag pendente de revisão.</param>
 public sealed record FlagRef(string Nome, bool? Marcada);
@@ -18,13 +25,17 @@ public sealed record CartaoValido(
 
 public sealed record PendenciasDeLeitura(int EmRevisao, int AlertasAbertos, int Erros);
 
-/// <summary>O que os outros módulos leem da leitura, sempre no cliente ativo e sem escopo de unidade.</summary>
+/// <summary>
+/// O que os outros módulos leem da leitura, sempre no cliente ativo. Nas contagens, <c>unidadeId</c> restringe aos
+/// cartões identificados de alunos da unidade (escopo de quem pede); nulo conta o simulado inteiro.
+/// </summary>
 public interface IConsultaLeitura
 {
-    Task<PendenciasDeLeitura> PendenciasAsync(long simuladoId, CancellationToken ct);
+    Task<PendenciasDeLeitura> PendenciasAsync(long simuladoId, long? unidadeId, CancellationToken ct);
 
     /// <summary>Cartões já lidos por simulado; simulado sem cartão pode não vir.</summary>
-    Task<IReadOnlyDictionary<long, int>> CartoesLidosAsync(IReadOnlyCollection<long> simuladoIds, CancellationToken ct);
+    Task<IReadOnlyDictionary<long, int>> CartoesLidosAsync(
+        IReadOnlyCollection<long> simuladoIds, long? unidadeId, CancellationToken ct);
 
     /// <summary>Cartões válidos do simulado, ou só o do aluno.</summary>
     Task<IReadOnlyList<CartaoValido>> CartoesValidosAsync(long simuladoId, long? alunoId, CancellationToken ct);

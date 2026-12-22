@@ -1,3 +1,4 @@
+using SistemaCorrecao.Leitura.Contracts;
 using Xunit;
 using SistemaCorrecao.Avaliacoes.Contracts;
 using SistemaCorrecao.Compartilhado.Dominio;
@@ -103,6 +104,17 @@ public sealed class CorretorDeCartaoTestes
         Assert.Equal((classe, tipo, letra), (questao.Classe, questao.Tipo, questao.Resposta));
         Assert.Equal(classe == ClasseQuestao.Acerto ? 1m : 0m, questao.Pontos);
         Assert.False(questao.Revisada);
+    }
+
+    [Fact]
+    public void Marca_como_revisada_so_a_resposta_decidida_por_uma_pessoa()
+    {
+        var cartao = Provas.Cartao("AB");
+        cartao = cartao with { Respostas = [cartao.Respostas[0], cartao.Respostas[1] with { Origem = OrigemRef.Revisada }] };
+
+        var questoes = CorretorDeCartao.Corrigir(Provas.De("AB"), cartao, "1.2").Questoes;
+
+        Assert.Equal([false, true], questoes.Select(q => q.Revisada));
     }
 
     [Theory]

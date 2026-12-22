@@ -54,7 +54,7 @@ public sealed class SimuladoService(
             .ToArray();
         var elegiveis = await ElegiveisAsync(semFotografia, ct);
         var questoes = await provas.QuantidadeDeQuestoesAsync(ids, ct);
-        var lidos = await leitura.CartoesLidosAsync(ids, ct);
+        var lidos = await leitura.CartoesLidosAsync(ids, unidade, ct);
 
         return new ResultadoPaginado<SimuladoItemResponse>(
             [.. pagina.Itens.Select(s =>
@@ -184,7 +184,7 @@ public sealed class SimuladoService(
                 await ExigirProntoParaAplicarAsync(simulado, ct);
                 break;
             case (SituacaoSimulado.EmAplicacao, SituacaoSimulado.Rascunho):
-                if ((await leitura.CartoesLidosAsync([simulado.Id], ct)).GetValueOrDefault(simulado.Id) > 0)
+                if ((await leitura.CartoesLidosAsync([simulado.Id], null, ct)).GetValueOrDefault(simulado.Id) > 0)
                 {
                     throw Erro.EstadoInvalido("Já há cartões lidos.");
                 }
@@ -231,7 +231,7 @@ public sealed class SimuladoService(
 
     private async Task ExigirSemPendenciasAsync(Simulado simulado, CancellationToken ct)
     {
-        var p = await leitura.PendenciasAsync(simulado.Id, ct);
+        var p = await leitura.PendenciasAsync(simulado.Id, null, ct);
         string?[] partes =
         [
             Contar(p.EmRevisao, "cartão em revisão", "cartões em revisão"),
@@ -257,8 +257,8 @@ public sealed class SimuladoService(
             .ToDictionary(c => c.TurmaId, c => c.Quantidade);
         var elegiveis = await ElegiveisAsync([.. ids.Where(t => !fotografia.ContainsKey(t))], ct);
         var prova = await provas.ObterDoSimuladoAsync(simulado.Id, ct);
-        var pendencias = await leitura.PendenciasAsync(simulado.Id, ct);
-        var lidos = await leitura.CartoesLidosAsync([simulado.Id], ct);
+        var pendencias = await leitura.PendenciasAsync(simulado.Id, unidade, ct);
+        var lidos = await leitura.CartoesLidosAsync([simulado.Id], unidade, ct);
 
         return new SimuladoResponse(
             simulado.PublicId,

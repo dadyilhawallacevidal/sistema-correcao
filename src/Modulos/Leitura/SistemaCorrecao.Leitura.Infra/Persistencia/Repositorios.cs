@@ -203,8 +203,9 @@ internal sealed class CartaoRepositorio(AppDbContext db, ITenantAtual tenant) : 
         => db.Set<Cartao>().Filtrar(filtro).CountAsync(ct);
 
     public async Task<IReadOnlyDictionary<long, int>> ContarLidosAsync(
-        IReadOnlyCollection<long> simuladoIds, CancellationToken ct)
+        IReadOnlyCollection<long> simuladoIds, long? unidadeDoUsuario, CancellationToken ct)
         => await db.Set<Cartao>()
+            .DaUnidade(unidadeDoUsuario)
             .Where(c => c.SimuladoId != null && simuladoIds.Contains(c.SimuladoId.Value)
                 && c.LeituraAtualId != null && c.Estado != EstadoCartao.Descartado)
             .GroupBy(c => c.SimuladoId!.Value)

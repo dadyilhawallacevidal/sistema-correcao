@@ -91,7 +91,7 @@ public interface ICartaoRepositorio
     Task<int> ContarAsync(FiltroDeCartoes filtro, CancellationToken ct);
 
     /// <summary>Cartões com leitura, sem os descartados, por simulado.</summary>
-    Task<IReadOnlyDictionary<long, int>> ContarLidosAsync(IReadOnlyCollection<long> simuladoIds, CancellationToken ct);
+    Task<IReadOnlyDictionary<long, int>> ContarLidosAsync(IReadOnlyCollection<long> simuladoIds, long? unidadeDoUsuario, CancellationToken ct);
 
     Task<IReadOnlyList<CartaoResposta>> RespostasAsync(IReadOnlyCollection<long> cartaoIds, CancellationToken ct);
 

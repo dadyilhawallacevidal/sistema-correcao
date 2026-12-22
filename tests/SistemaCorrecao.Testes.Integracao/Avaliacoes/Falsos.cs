@@ -86,10 +86,11 @@ public sealed class TemplatesFalso(FonteFalsa fonte, ITenantAtual tenant) : ICon
 
 public sealed class LeituraFalsa(FonteFalsa fonte) : IConsultaLeitura
 {
-    public Task<PendenciasDeLeitura> PendenciasAsync(long simuladoId, CancellationToken ct)
+    public Task<PendenciasDeLeitura> PendenciasAsync(long simuladoId, long? unidadeId, CancellationToken ct)
         => Task.FromResult(fonte.Pendencias.GetValueOrDefault(simuladoId) ?? new PendenciasDeLeitura(0, 0, 0));
 
-    public Task<IReadOnlyDictionary<long, int>> CartoesLidosAsync(IReadOnlyCollection<long> simuladoIds, CancellationToken ct)
+    public Task<IReadOnlyDictionary<long, int>> CartoesLidosAsync(
+        IReadOnlyCollection<long> simuladoIds, long? unidadeId, CancellationToken ct)
         => Task.FromResult<IReadOnlyDictionary<long, int>>(
             fonte.CartoesLidos.Where(c => simuladoIds.Contains(c.Key)).ToDictionary());
 
