@@ -50,4 +50,18 @@ Três regras são **mais restritivas** que o texto do contrato. Foram adotadas p
 - SVG: no máximo 256 atributos por elemento; só as declarações de namespace `xmlns`, `xmlns:svg` e `xmlns:xlink` são mantidas; dentro de `<style>` só fica texto (filhos saem antes da validação). Toda regex tem limite de 250 ms.
 - O `Content-Type` declarado da parte só gera 415 quando é um dos três tipos aceitos e difere do conteúdo detectado; fora disso, vale o conteúdo (ou 415 se ele não for PNG, JPEG ou SVG).
 - A API escuta em `http://localhost:5000` (alvo do proxy do Angular). Swagger só em Development.
-- Hangfire: só o ponto de extensão `AdicionarTarefasEmSegundoPlano`. Logs: Serilog no console.
+- Logs: Serilog no console.
+
+## Jobs em segundo plano (fundação do piloto)
+
+- O estado do job é o da tabela `job`; o Hangfire só entrega. As três tentativas são contadas pelo executor (espera de 30 s e 2 min); o retry do próprio Hangfire cobre apenas falha de infraestrutura fora do handler.
+- **Mais restritivo que o contrato (confirmar):** quem está restrito a uma unidade só vê e reprocessa os jobs que ele mesmo enfileirou.
+- **Rota acrescentada ao contrato:** `POST /api/v1/jobs/painel` (AdminGeral) troca o Bearer por um cookie `HttpOnly`, `SameSite=Strict`, restrito a `/hangfire`, porque o navegador não manda o `Authorization` ao abrir o painel.
+- O job roda no nome de quem o enfileirou (perfil e e-mail atuais do usuário) e com a unidade daquele momento.
+- Fan-out tem um nível: o pai conta os filhos por atualização atômica e conclui no último.
+
+## Motor, SPA e imagem
+
+- O motor OMR entra como submódulo git e `ProjectReference`, não como pacote. O commit fixado não tem a extração de layout pública nem a transformação de alinhamento na leitura (contrato, 6.1).
+- A API serve o Angular de `wwwroot` sem autenticação (só arquivos estáticos); `index.html` vai com `no-cache`. `/api/*` inexistente continua 404.
+- A imagem é Ubuntu 24.04 (base oficial do `aspnet:10.0`) e instala GTK, exigido pelo runtime nativo oficial do OpenCvSharp.
