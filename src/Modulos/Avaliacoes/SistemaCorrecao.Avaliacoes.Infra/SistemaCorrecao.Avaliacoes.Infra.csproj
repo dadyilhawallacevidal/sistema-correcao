@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="PDFsharp" />
+    <PackageReference Include="SkiaSharp" />
     <PackageReference Include="ZXing.Net" />
     <ProjectReference Include="../SistemaCorrecao.Avaliacoes.Application/SistemaCorrecao.Avaliacoes.Application.csproj" />
     <ProjectReference Include="../../../SistemaCorrecao.Infra.Dados/SistemaCorrecao.Infra.Dados.csproj" />
