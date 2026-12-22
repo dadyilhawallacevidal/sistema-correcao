@@ -122,6 +122,8 @@ public sealed class Cartao : EntidadeDeTenant
         Estado = estado;
         AlunoValidoId = alunoValidoId;
         LeituraAtualId = leituraId;
+        // Voltou para a fila: a confirmação anterior não vale mais para o que está pendente.
+        Confirmado &= estado != EstadoCartao.RequerRevisao;
         ImagemAlinhada = imagemAlinhada;
         MensagemDeErro = null;
         Versao++;

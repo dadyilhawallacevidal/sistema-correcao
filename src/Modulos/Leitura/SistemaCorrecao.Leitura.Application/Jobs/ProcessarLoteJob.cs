@@ -1,0 +1,146 @@
+using SistemaCorrecao.Compartilhado.Arquivos;
+using SistemaCorrecao.Compartilhado.Dominio;
+using SistemaCorrecao.Compartilhado.Jobs;
+using SistemaCorrecao.Compartilhado.Persistencia;
+using SistemaCorrecao.Leitura.Application.Factories;
+using SistemaCorrecao.Leitura.Domain;
+
+namespace SistemaCorrecao.Leitura.Application.Jobs;
+
+/// <summary>
+/// Separa as páginas dos arquivos ainda não separados e enfileira a leitura de cada cartão em
+/// <c>Recebido</c>. Repetir é seguro: a página que já virou cartão é pulada.
+/// </summary>
+public sealed class ProcessarLoteJob(
+    ILoteRepositorio lotes,
+    ICartaoRepositorio cartoes,
+    IReferenciasDaLeitura referencias,
+    IImagensDeCartao imagens,
+    IArmazenamentoArquivos arquivos,
+    ISequenciaTenant sequencias,
+    IFilaJobs fila,
+    IUnidadeDeTrabalho unidadeDeTrabalho) : IJobComFalha<ParametrosProcessarLote>
+{
+    public const string SequenciaDeCartoes = "cartao";
+
+    private const string ArquivoIlegivel = "Não foi possível abrir o PDF.";
+
+    public async Task ExecutarAsync(ParametrosProcessarLote parametros, IContextoJob contexto, CancellationToken ct)
+    {
+        if (await lotes.ObterAsync(parametros.LoteId, null, null, ct) is not { } lote)
+        {
+            return;
+        }
+
+        await SepararAsync(lote, ct);
+        var todos = await cartoes.DoLoteAsync(lote.Id, ct);
+        if (todos.Count == 0)
+        {
+            lote.Falhar();
+            await unidadeDeTrabalho.SalvarAsync(ct);
+            throw new FalhaPermanenteException("Nenhum arquivo legível no lote.");
+        }
+
+        lote.IniciarLeitura(todos.Count);
+        await unidadeDeTrabalho.SalvarAsync(ct);
+
+        var aLer = todos.Where(c => c.Estado == EstadoCartao.Recebido).Select(c => c.PublicId).ToList();
+        await contexto.DefinirTotalAsync(aLer.Count, ct);
+        if (aLer.Count == 0)
+        {
+            return;
+        }
+
+        contexto.AguardarFilhos();
+        foreach (var id in aLer)
+        {
+            await fila.EnfileirarAsync(
+                new NovoJob<ParametrosLerCartao>(TipoJob.LerCartao, ReferenciasDeJob.Cartao, id, new(id))
+                {
+                    PaiId = contexto.JobId,
+                    ReaproveitarNaFila = true,
+                },
+                ct);
+        }
+    }
+
+    public async Task AoFalharAsync(ParametrosProcessarLote parametros, IContextoJob contexto, CancellationToken ct)
+    {
+        if (await lotes.ObterAsync(parametros.LoteId, null, null, ct) is not { } lote)
+        {
+            return;
+        }
+
+        var todos = await cartoes.DoLoteAsync(lote.Id, ct);
+        if (todos.Count == 0)
+        {
+            lote.Falhar();
+        }
+        else
+        {
+            // O que ficou sem leitura agendada vira erro, para poder ser reprocessado.
+            foreach (var cartao in todos.Where(c => c.Estado == EstadoCartao.Recebido))
+            {
+                cartao.Falhar("A leitura do lote não foi agendada.");
+            }
+
+            lote.IniciarLeitura(todos.Count);
+        }
+
+        await unidadeDeTrabalho.SalvarAsync(ct);
+    }
+
+    private async Task SepararAsync(Lote lote, CancellationToken ct)
+    {
+        var doLote = await lotes.ArquivosAsync(lote.Id, ct);
+        var separadas = (await cartoes.DoLoteAsync(lote.Id, ct))
+            .GroupBy(c => c.LoteArquivoId)
+            .ToDictionary(g => g.Key, g => g.Select(c => c.Pagina).ToHashSet());
+        var pendentes = doLote
+            .Where(a => a.Aceito && (separadas.GetValueOrDefault(a.Id)?.Count ?? 0) < a.Paginas)
+            .ToList();
+        if (pendentes.Count == 0)
+        {
+            return;
+        }
+
+        lote.Dividir();
+        await unidadeDeTrabalho.SalvarAsync(ct);
+
+        var cliente = await referencias.ClienteAsync(ct);
+        foreach (var arquivo in pendentes)
+        {
+            var prontas = separadas.GetValueOrDefault(arquivo.Id) ?? [];
+            try
+            {
+                var pdf = await arquivos.LerBytesAsync(arquivo.Arquivo!, ct)
+                    ?? throw new InvalidDataException("Arquivo do lote não encontrado.");
+                var pagina = 0;
+                foreach (var png in imagens.Paginas(pdf))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (!prontas.Contains(++pagina))
+                    {
+                        await CriarCartaoAsync(cliente, lote, arquivo, pagina, png, ct);
+                    }
+                }
+            }
+            catch (InvalidDataException)
+            {
+                // Um arquivo ruim não trava o lote.
+                arquivo.Recusar(ArquivoIlegivel);
+                await unidadeDeTrabalho.SalvarAsync(ct);
+            }
+        }
+    }
+
+    private async Task CriarCartaoAsync(
+        Guid cliente, Lote lote, LoteArquivo arquivo, int pagina, byte[] png, CancellationToken ct)
+    {
+        var chave = CartaoFactory.ChaveDaPagina(cliente, lote, arquivo, pagina);
+        await arquivos.SalvarAsync(chave, png, ct);
+        var numero = await sequencias.ProximoAsync(SequenciaDeCartoes, ct);
+        cartoes.Adicionar(CartaoFactory.Create(lote, arquivo, pagina, numero, chave));
+        await unidadeDeTrabalho.SalvarAsync(ct);
+    }
+}

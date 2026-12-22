@@ -1,0 +1,303 @@
+using Microsoft.Extensions.Options;
+using SistemaCorrecao.Avaliacoes.Contracts;
+using SistemaCorrecao.Compartilhado.Arquivos;
+using SistemaCorrecao.Compartilhado.Auditoria;
+using SistemaCorrecao.Compartilhado.Dominio;
+using SistemaCorrecao.Compartilhado.Erros;
+using SistemaCorrecao.Compartilhado.Helpers;
+using SistemaCorrecao.Compartilhado.Jobs;
+using SistemaCorrecao.Compartilhado.Paginacao;
+using SistemaCorrecao.Compartilhado.Persistencia;
+using SistemaCorrecao.Leitura.Application.Extensions.DomainExtensions;
+using SistemaCorrecao.Leitura.Application.Factories;
+using SistemaCorrecao.Leitura.Application.Jobs;
+using SistemaCorrecao.Leitura.Contracts;
+using SistemaCorrecao.Leitura.Domain;
+
+namespace SistemaCorrecao.Leitura.Application.Services;
+
+public sealed class LoteService(
+    ILoteRepositorio lotes,
+    ICartaoRepositorio cartoes,
+    IReferenciasDaLeitura referencias,
+    IImagensDeCartao imagens,
+    IArmazenamentoArquivos arquivos,
+    ISequenciaTenant sequencias,
+    IFilaJobs fila,
+    IUnidadeDeTrabalho unidadeDeTrabalho,
+    IConsultaAvaliacoes avaliacoes,
+    IOptions<LimitesDeEnvio> opcoes,
+    AcessoALeitura acesso) : ILoteService
+{
+    private const string CampoArquivos = "arquivos";
+
+    private LimitesDeEnvio Limites => opcoes.Value;
+
+    public async Task<LoteEnviado> EnviarAsync(NovoEnvio envio, CancellationToken ct)
+    {
+        var tenant = acesso.Tenant;
+        var simuladoId = await SimuladoDoEnvioAsync(envio.SimuladoId, ct);
+        var descricao = TextoHelper.Opcional(envio.Descricao);
+        if (descricao?.Length > Lote.DescricaoMaxima)
+        {
+            throw Erro.Validacao("descricao", $"Use até {Lote.DescricaoMaxima} caracteres.");
+        }
+
+        var conferidos = await ConferirAsync(envio.Arquivos, ct);
+        var paginas = conferidos.Sum(a => a.Paginas);
+
+        var agora = DateTime.UtcNow;
+        var lote = LoteFactory.Create(
+            tenant,
+            agora,
+            await sequencias.ProximoAsync($"lote-{agora:yyyyMMdd}", ct),
+            descricao,
+            simuladoId,
+            acesso.Usuario,
+            paginas);
+        lotes.Adicionar(lote);
+        await unidadeDeTrabalho.SalvarAsync(ct);
+
+        var cliente = await referencias.ClienteAsync(ct);
+        var doLote = new List<LoteArquivo>();
+        foreach (var conferido in conferidos)
+        {
+            var arquivo = LoteFactory.CreateArquivo(lote, conferido.Arquivo.Nome, conferido.Arquivo.Tamanho);
+            if (conferido.Motivo is { } motivo)
+            {
+                arquivo.Recusar(motivo);
+            }
+            else
+            {
+                var chave = ChaveArquivo.Do(cliente, "lotes", lote.PublicId, $"{arquivo.PublicId}.pdf");
+                await using var conteudo = conferido.Arquivo.Abrir();
+                var gravado = await arquivos.SalvarAsync(chave, conteudo, ct);
+                arquivo.Aceitar(chave, gravado.Sha256, conferido.Paginas);
+            }
+
+            lotes.Adicionar(arquivo);
+            doLote.Add(arquivo);
+        }
+
+        await unidadeDeTrabalho.SalvarAsync(ct);
+        var jobId = await EnfileirarAsync(lote, ct);
+        await acesso.AuditarAsync(
+            TiposAuditoria.EnvioDeLote, $"lote={lote.PublicId}; arquivos={doLote.Count}; paginas={paginas}", ct);
+
+        return new LoteEnviado(lote.PublicId, lote.Codigo, jobId, [.. doLote.Select(a => a.ToResponse() with { Paginas = null })]);
+    }
+
+    public async Task<ResultadoPaginado<LoteItem>> ListarAsync(FiltroDeLotesRequest filtro, CancellationToken ct)
+    {
+        _ = acesso.Tenant;
+        var pagina = await lotes.ListarAsync(
+            ConsultaHelper.Interpretar(filtro, "-criadoEm"),
+            new FiltroDeLotes(
+                await acesso.FiltroDeSimuladoAsync(filtro.SimuladoId, ct),
+                filtro.Estado,
+                filtro.De?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                filtro.Ate?.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                acesso.Unidade,
+                acesso.Usuario),
+            ct);
+
+        var contadores = await ContarAsync([.. pagina.Itens.Select(l => l.Id)], ct);
+        var simulados = await NomesDeSimuladosAsync(pagina.Itens, ct);
+        var usuarios = await referencias.NomesDeUsuariosAsync([.. pagina.Itens.Select(l => l.EnviadoPor).Distinct()], ct);
+
+        return new ResultadoPaginado<LoteItem>(
+            [
+                .. pagina.Itens.Select(l => l.ToItem(
+                    contadores(l.Id),
+                    l.SimuladoId is { } s ? simulados.GetValueOrDefault(s) : null,
+                    usuarios.GetValueOrDefault(l.EnviadoPor, string.Empty))),
+            ],
+            pagina.Total,
+            filtro.Pagina,
+            filtro.Tamanho);
+    }
+
+    public async Task<LoteDetalhe> ObterAsync(Guid id, CancellationToken ct)
+    {
+        var lote = await LoteAsync(id, ct);
+        var contadores = await ContarAsync([lote.Id], ct);
+        var simulados = await NomesDeSimuladosAsync([lote], ct);
+        var usuarios = await referencias.NomesDeUsuariosAsync([lote.EnviadoPor], ct);
+
+        return lote.ToDetalhe(
+            contadores(lote.Id),
+            await lotes.ArquivosAsync(lote.Id, ct),
+            lote.SimuladoId is { } s ? simulados.GetValueOrDefault(s) : null,
+            usuarios.GetValueOrDefault(lote.EnviadoPor, string.Empty));
+    }
+
+    public async Task<LoteReprocessado> ReprocessarAsync(Guid id, ReprocessarLoteRequest request, CancellationToken ct)
+    {
+        var lote = await LoteAsync(id, ct);
+        await acesso.ExigirSimuladoAbertoAsync(lote.SimuladoId, ct);
+        var todos = await cartoes.DoLoteAsync(lote.Id, ct);
+        if (lote.Fase is FaseLote.Recebido or FaseLote.Dividindo || todos.Any(c => c.AguardaLeitura))
+        {
+            throw Erro.EstadoInvalido("O lote ainda está em processamento.");
+        }
+
+        // Falhou antes de ter cartão: tentar de novo é separar os arquivos outra vez.
+        var escolhidos = new List<Cartao>();
+        if (todos.Count == 0)
+        {
+            foreach (var arquivo in await lotes.ArquivosAsync(lote.Id, ct))
+            {
+                arquivo.Reativar();
+            }
+
+            lote.Dividir();
+        }
+        else
+        {
+            escolhidos = await ReprocessaveisAsync(todos, request, ct);
+        }
+
+        foreach (var cartao in escolhidos)
+        {
+            cartao.Reprocessar();
+            cartoes.Adicionar(RevisaoFactory.Create(cartao, AcaoRevisao.Reprocessar, acesso.Usuario, motivo: request.Motivo));
+        }
+
+        await unidadeDeTrabalho.SalvarAsync(ct);
+        var jobId = await EnfileirarAsync(lote, ct);
+        await acesso.AuditarAsync(
+            TiposAuditoria.Reprocessamento, $"lote={lote.PublicId}; cartoes={escolhidos.Count}", ct);
+
+        return new LoteReprocessado(jobId, escolhidos.Count);
+    }
+
+    private async Task<List<Cartao>> ReprocessaveisAsync(
+        IReadOnlyList<Cartao> todos, ReprocessarLoteRequest request, CancellationToken ct)
+    {
+        var candidatos = todos
+            .Where(c => request.Apenas!.Contains(c.Estado) && (acesso.Unidade is null || c.UnidadeId == acesso.Unidade))
+            .ToList();
+        var fechados = (await avaliacoes.SimuladosPorIdAsync(
+                [.. candidatos.Select(c => c.SimuladoId).OfType<long>().Distinct()], ct))
+            .Where(s => s.Situacao != SituacaoSimulado.EmAplicacao)
+            .Select(s => (long?)s.Id)
+            .ToHashSet();
+        var escolhidos = candidatos.Where(c => !fechados.Contains(c.SimuladoId)).ToList();
+
+        return escolhidos.Count > 0
+            ? escolhidos
+            : throw Erro.EstadoInvalido("Não há cartões nesses estados para reprocessar.");
+    }
+
+    private async Task<Guid> EnfileirarAsync(Lote lote, CancellationToken ct)
+    {
+        var jobId = await fila.EnfileirarAsync(
+            new NovoJob<ParametrosProcessarLote>(
+                TipoJob.ProcessarLote, ReferenciasDeJob.Lote, lote.PublicId, new(lote.PublicId)),
+            ct);
+        lote.DefinirJob(jobId);
+        await unidadeDeTrabalho.SalvarAsync(ct);
+        return jobId;
+    }
+
+    private async Task<long?> SimuladoDoEnvioAsync(Guid? id, CancellationToken ct)
+    {
+        if (id is not { } publico)
+        {
+            return null;
+        }
+
+        var simulado = await avaliacoes.SimuladoAsync(publico, ct) ?? throw Erro.NaoEncontrado();
+        AcessoALeitura.ExigirEmAplicacao(simulado);
+        return simulado.Id;
+    }
+
+    /// <summary>Recusa arquivo a arquivo; o envio só cai se nada servir ou se passar dos totais.</summary>
+    private async Task<IReadOnlyList<Conferido>> ConferirAsync(
+        IReadOnlyList<ArquivoDoEnvio> recebidos, CancellationToken ct)
+    {
+        if (recebidos.Count == 0)
+        {
+            throw Erro.Validacao(CampoArquivos, "Envie ao menos um PDF.");
+        }
+
+        if (recebidos.Count > Limites.ArquivosMaximos)
+        {
+            throw Erro.Validacao(CampoArquivos, $"Envie no máximo {Limites.ArquivosMaximos} arquivos por lote.");
+        }
+
+        if (recebidos.Sum(a => a.Tamanho) > Limites.TamanhoMaximoTotal)
+        {
+            throw Erro.ArquivoGrande($"O envio passa de {Megabytes(Limites.TamanhoMaximoTotal)} MB.");
+        }
+
+        var conferidos = new List<Conferido>();
+        foreach (var arquivo in recebidos)
+        {
+            conferidos.Add(await ConferirAsync(arquivo, ct));
+        }
+
+        if (conferidos.Sum(a => a.Paginas) > Limites.PaginasMaximas)
+        {
+            throw Erro.ArquivoGrande($"O envio passa de {Limites.PaginasMaximas} páginas.");
+        }
+
+        return conferidos.Any(a => a.Motivo is null)
+            ? conferidos
+            : throw Erro.Validacao(
+                CampoArquivos,
+                string.Join(" ", conferidos.Select(a => $"{LoteNome(a.Arquivo.Nome)}: {a.Motivo}")));
+    }
+
+    private async Task<Conferido> ConferirAsync(ArquivoDoEnvio arquivo, CancellationToken ct)
+    {
+        Conferido Recusado(string motivo) => new(arquivo, 0, motivo);
+
+        if (arquivo.Excedido || arquivo.Tamanho > Limites.TamanhoMaximoPorArquivo)
+        {
+            return Recusado($"O arquivo passa de {Megabytes(Limites.TamanhoMaximoPorArquivo)} MB.");
+        }
+
+        await using var conteudo = arquivo.Abrir();
+        var cabecalho = new byte[1024];
+        var lidos = await conteudo.ReadAtLeastAsync(cabecalho, cabecalho.Length, throwOnEndOfStream: false, ct);
+        if (cabecalho.AsSpan(0, lidos).IndexOf("%PDF-"u8) < 0)
+        {
+            return Recusado("O arquivo não é um PDF.");
+        }
+
+        conteudo.Position = 0;
+        if (imagens.Inspecionar(conteudo) is not { Paginas: > 0 } documento)
+        {
+            return Recusado("Não foi possível abrir o PDF (corrompido ou protegido por senha).");
+        }
+
+        return documento.MaiorLado > Limites.LadoMaximoDaPagina
+            ? Recusado("O PDF tem página grande demais para um cartão.")
+            : new Conferido(arquivo, documento.Paginas, null);
+    }
+
+    private static long Megabytes(long bytes) => bytes / (1024 * 1024);
+
+    private static string LoteNome(string nome) => Path.GetFileName(nome.Replace('\\', '/'));
+
+    private async Task<Lote> LoteAsync(Guid id, CancellationToken ct)
+    {
+        _ = acesso.Tenant;
+        return await lotes.ObterAsync(id, acesso.Unidade, acesso.Usuario, ct) ?? throw Erro.NaoEncontrado();
+    }
+
+    private async Task<Func<long, IReadOnlyDictionary<EstadoCartao, int>>> ContarAsync(
+        IReadOnlyCollection<long> ids, CancellationToken ct)
+    {
+        var contagens = (await lotes.ContarAsync(ids, acesso.Unidade, ct)).ToLookup(c => c.LoteId);
+        return id => contagens[id].ToDictionary(c => c.Estado, c => c.Quantidade);
+    }
+
+    private async Task<IReadOnlyDictionary<long, string>> NomesDeSimuladosAsync(
+        IReadOnlyList<Lote> doLote, CancellationToken ct)
+        => (await avaliacoes.SimuladosPorIdAsync([.. doLote.Select(l => l.SimuladoId).OfType<long>().Distinct()], ct))
+            .ToDictionary(s => s.Id, s => s.Nome);
+
+    private sealed record Conferido(ArquivoDoEnvio Arquivo, int Paginas, string? Motivo);
+}

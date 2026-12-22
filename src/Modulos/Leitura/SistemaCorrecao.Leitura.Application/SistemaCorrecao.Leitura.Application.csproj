@@ -11,5 +11,6 @@
     <ProjectReference Include="../../Avaliacoes/SistemaCorrecao.Avaliacoes.Contracts/SistemaCorrecao.Avaliacoes.Contracts.csproj" />
     <ProjectReference Include="../../Resultados/SistemaCorrecao.Resultados.Contracts/SistemaCorrecao.Resultados.Contracts.csproj" />
     <PackageReference Include="FluentValidation" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
   </ItemGroup>
 </Project>
