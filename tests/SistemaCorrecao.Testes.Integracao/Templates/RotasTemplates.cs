@@ -1,0 +1,26 @@
+namespace SistemaCorrecao.Testes.Integracao.Templates;
+
+public sealed class RotasTemplates : CoberturaDeRotas
+{
+    public override IReadOnlyList<string> Rotas =>
+    [
+        "GET templates",
+        "POST templates",
+        "GET templates/{id}",
+        "PUT templates/{id}",
+        "PUT templates/{id}/master",
+        "GET templates/{id}/master",
+        "POST templates/{id}/layouts",
+        "GET templates/{id}/layouts",
+        "GET templates/{id}/layouts/{versao:int}",
+        "GET templates/{id}/layouts/{versao:int}/previa",
+        "POST templates/{id}/layouts/{versao:int}/publicar",
+        "POST templates/{id}/layouts/{versao:int}/arquivar",
+        "GET templates/{id}/calibracao",
+        "PUT templates/{id}/calibracao",
+        "PUT templates/{id}/posicoes",
+        "POST templates/{id}/ativar",
+        "POST templates/{id}/arquivar",
+        "POST templates/carga-inicial",
+    ];
+}
