@@ -40,6 +40,18 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                         principalTable: "cliente",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_lote_simulado_tenant_id_simulado_id",
+                        columns: x => new { x.tenant_id, x.simulado_id },
+                        principalTable: "simulado",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_lote_usuario_enviado_por",
+                        column: x => x.enviado_por,
+                        principalTable: "usuario",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -114,6 +126,18 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                     table.PrimaryKey("pk_cartao", x => x.id);
                     table.UniqueConstraint("ak_cartao_tenant_id_id", x => new { x.tenant_id, x.id });
                     table.ForeignKey(
+                        name: "fk_cartao_aluno_tenant_id_aluno_id",
+                        columns: x => new { x.tenant_id, x.aluno_id },
+                        principalTable: "aluno",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_cartao_aluno_tenant_id_aluno_valido_id",
+                        columns: x => new { x.tenant_id, x.aluno_valido_id },
+                        principalTable: "aluno",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "fk_cartao_cliente_tenant_id",
                         column: x => x.tenant_id,
                         principalTable: "cliente",
@@ -129,6 +153,24 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                         name: "fk_cartao_lote_tenant_id_lote_id",
                         columns: x => new { x.tenant_id, x.lote_id },
                         principalTable: "lote",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_cartao_simulado_tenant_id_simulado_id",
+                        columns: x => new { x.tenant_id, x.simulado_id },
+                        principalTable: "simulado",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_cartao_template_tenant_id_template_id",
+                        columns: x => new { x.tenant_id, x.template_id },
+                        principalTable: "template",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_cartao_turma_tenant_id_turma_id",
+                        columns: x => new { x.tenant_id, x.turma_id },
+                        principalTable: "turma",
                         principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
@@ -180,6 +222,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                         principalTable: "cliente",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_alerta_usuario_resolvido_por",
+                        column: x => x.resolvido_por,
+                        principalTable: "usuario",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -213,6 +261,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                         name: "fk_cartao_flag_cliente_tenant_id",
                         column: x => x.tenant_id,
                         principalTable: "cliente",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_cartao_flag_usuario_revisado_por",
+                        column: x => x.revisado_por,
+                        principalTable: "usuario",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -249,6 +303,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                         name: "fk_cartao_resposta_cliente_tenant_id",
                         column: x => x.tenant_id,
                         principalTable: "cliente",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_cartao_resposta_usuario_revisado_por",
+                        column: x => x.revisado_por,
+                        principalTable: "usuario",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -298,6 +358,18 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                         principalTable: "cliente",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_leitura_template_calibracao_tenant_id_calibracao_id",
+                        columns: x => new { x.tenant_id, x.calibracao_id },
+                        principalTable: "template_calibracao",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_leitura_template_layout_tenant_id_layout_versao_id",
+                        columns: x => new { x.tenant_id, x.layout_versao_id },
+                        principalTable: "template_layout",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -334,6 +406,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                         name: "fk_revisao_cliente_tenant_id",
                         column: x => x.tenant_id,
                         principalTable: "cliente",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_revisao_usuario_usuario_id",
+                        column: x => x.usuario_id,
+                        principalTable: "usuario",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -481,6 +559,11 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_alerta_resolvido_por",
+                table: "alerta",
+                column: "resolvido_por");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_alerta_tenant_id_cartao_id",
                 table: "alerta",
                 columns: new[] { "tenant_id", "cartao_id" },
@@ -502,6 +585,16 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                 table: "cartao",
                 column: "public_id",
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_cartao_tenant_id_aluno_id",
+                table: "cartao",
+                columns: new[] { "tenant_id", "aluno_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_cartao_tenant_id_aluno_valido_id",
+                table: "cartao",
+                columns: new[] { "tenant_id", "aluno_valido_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_cartao_tenant_id_estado_numero",
@@ -537,6 +630,16 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                 columns: new[] { "tenant_id", "simulado_id", "estado" });
 
             migrationBuilder.CreateIndex(
+                name: "ix_cartao_tenant_id_template_id",
+                table: "cartao",
+                columns: new[] { "tenant_id", "template_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_cartao_tenant_id_turma_id",
+                table: "cartao",
+                columns: new[] { "tenant_id", "turma_id" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_cartao_tenant_id_unidade_id",
                 table: "cartao",
                 columns: new[] { "tenant_id", "unidade_id" });
@@ -546,6 +649,11 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                 table: "cartao_flag",
                 column: "public_id",
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_cartao_flag_revisado_por",
+                table: "cartao_flag",
+                column: "revisado_por");
 
             migrationBuilder.CreateIndex(
                 name: "ix_cartao_flag_tenant_id_cartao_id_nome",
@@ -560,6 +668,11 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_cartao_resposta_revisado_por",
+                table: "cartao_resposta",
+                column: "revisado_por");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_cartao_resposta_tenant_id_cartao_id_numero",
                 table: "cartao_resposta",
                 columns: new[] { "tenant_id", "cartao_id", "numero" },
@@ -572,10 +685,20 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_leitura_tenant_id_calibracao_id",
+                table: "leitura",
+                columns: new[] { "tenant_id", "calibracao_id" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_leitura_tenant_id_cartao_id_sequencia",
                 table: "leitura",
                 columns: new[] { "tenant_id", "cartao_id", "sequencia" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_leitura_tenant_id_layout_versao_id",
+                table: "leitura",
+                columns: new[] { "tenant_id", "layout_versao_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_leitura_aviso_public_id",
@@ -622,6 +745,11 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                 columns: new[] { "tenant_id", "leitura_id" });
 
             migrationBuilder.CreateIndex(
+                name: "ix_lote_enviado_por",
+                table: "lote",
+                column: "enviado_por");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_lote_public_id",
                 table: "lote",
                 column: "public_id",
@@ -637,6 +765,11 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                 name: "ix_lote_tenant_id_criado_em",
                 table: "lote",
                 columns: new[] { "tenant_id", "criado_em" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_lote_tenant_id_simulado_id",
+                table: "lote",
+                columns: new[] { "tenant_id", "simulado_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_lote_arquivo_public_id",
@@ -659,6 +792,11 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Leitura
                 name: "ix_revisao_tenant_id_cartao_id",
                 table: "revisao",
                 columns: new[] { "tenant_id", "cartao_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_revisao_usuario_id",
+                table: "revisao",
+                column: "usuario_id");
         }
 
         /// <inheritdoc />

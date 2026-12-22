@@ -12,7 +12,7 @@ using SistemaCorrecao.Infra.Dados;
 namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261222051431_Avaliacoes_Inicial")]
+    [Migration("20261222053516_Avaliacoes_Inicial")]
     partial class Avaliacoes_Inicial
     {
         /// <inheritdoc />

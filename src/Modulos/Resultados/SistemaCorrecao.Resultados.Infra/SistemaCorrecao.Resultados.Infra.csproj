@@ -8,6 +8,7 @@
     <!-- Só para as FKs compostas entre módulos (RN-30) no mapeamento EF. -->
     <ProjectReference Include="../../Avaliacoes/SistemaCorrecao.Avaliacoes.Domain/SistemaCorrecao.Avaliacoes.Domain.csproj" />
     <ProjectReference Include="../../Cadastros/SistemaCorrecao.Cadastros.Domain/SistemaCorrecao.Cadastros.Domain.csproj" />
+    <ProjectReference Include="../../Leitura/SistemaCorrecao.Leitura.Domain/SistemaCorrecao.Leitura.Domain.csproj" />
     <ProjectReference Include="../../../SistemaCorrecao.Infra.Dados/SistemaCorrecao.Infra.Dados.csproj" />
     <ProjectReference Include="../../../SistemaCorrecao.Compartilhado.Web/SistemaCorrecao.Compartilhado.Web.csproj" />
   </ItemGroup>

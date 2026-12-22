@@ -1,14 +1,17 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SistemaCorrecao.Avaliacoes.Domain;
+using SistemaCorrecao.Cadastros.Domain;
+using SistemaCorrecao.Identidade.Domain;
 using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Leitura.Domain;
+using SistemaCorrecao.Templates.Domain;
 using SistemaCorrecao.Tenancy.Domain;
 
 namespace SistemaCorrecao.Leitura.Infra.Persistencia;
 
-// Colunas sem FK por serem de outros módulos: lote.simulado_id, lote.enviado_por, cartao.simulado_id,
-// template_id, aluno_id, aluno_valido_id, turma_id, leitura.layout_versao_id, calibracao_id,
-// cartao_resposta/cartao_flag.revisado_por, revisao.usuario_id e alerta.resolvido_por.
+// FKs compostas para outros módulos (RN-30): a única razão para este projeto ver o Domain deles. Usuário não é
+// dado de cliente, então a FK é simples. Sem FK só cartao.leitura_atual_id (ciclo cartao -> leitura -> cartao).
 internal sealed class LoteConfiguracao : IEntityTypeConfiguration<Lote>
 {
     public void Configure(EntityTypeBuilder<Lote> b)
@@ -17,6 +20,8 @@ internal sealed class LoteConfiguracao : IEntityTypeConfiguration<Lote>
         b.Property(l => l.Codigo).HasMaxLength(Lote.CodigoMaximo);
         b.Property(l => l.Descricao).HasMaxLength(Lote.DescricaoMaxima);
         b.Property(l => l.Fase).HasConversion<string>().HasMaxLength(20);
+        b.ReferenciaNoTenant<Lote, Simulado>(nameof(Lote.SimuladoId));
+        b.HasOne<Usuario>().WithMany().HasForeignKey(l => l.EnviadoPor).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(l => new { l.TenantId, l.Codigo }).IsUnique();
         b.HasIndex(l => new { l.TenantId, l.CriadoEm });
     }
@@ -50,6 +55,11 @@ internal sealed class CartaoConfiguracao : IEntityTypeConfiguration<Cartao>
         b.ReferenciaNoTenant<Cartao, Lote>(nameof(Cartao.LoteId));
         b.ReferenciaNoTenant<Cartao, LoteArquivo>(nameof(Cartao.LoteArquivoId));
         b.ReferenciaNoTenant<Cartao, Unidade>(nameof(Cartao.UnidadeId));
+        b.ReferenciaNoTenant<Cartao, Simulado>(nameof(Cartao.SimuladoId));
+        b.ReferenciaNoTenant<Cartao, Template>(nameof(Cartao.TemplateId));
+        b.ReferenciaNoTenant<Cartao, Aluno>(nameof(Cartao.AlunoId));
+        b.ReferenciaNoTenant<Cartao, Aluno>(nameof(Cartao.AlunoValidoId));
+        b.ReferenciaNoTenant<Cartao, Turma>(nameof(Cartao.TurmaId));
         b.HasIndex(c => new { c.TenantId, c.Numero }).IsUnique();
         b.HasIndex(c => new { c.TenantId, c.LoteArquivoId, c.Pagina }).IsUnique();
         // Um só cartão vale por aluno e simulado (RN-16); nulos não colidem.
@@ -69,6 +79,8 @@ internal sealed class LeituraOmrConfiguracao : IEntityTypeConfiguration<LeituraO
         b.Property(l => l.Confianca).HasPrecision(4, 3);
         b.Property(l => l.ConfiancaAlinhamento).HasPrecision(4, 3);
         b.ReferenciaNoTenant<LeituraOmr, Cartao>(nameof(LeituraOmr.CartaoId));
+        b.ReferenciaNoTenant<LeituraOmr, VersaoLayout>(nameof(LeituraOmr.LayoutVersaoId));
+        b.ReferenciaNoTenant<LeituraOmr, CalibracaoTemplate>(nameof(LeituraOmr.CalibracaoId));
         b.HasIndex(l => new { l.TenantId, l.CartaoId, l.Sequencia }).IsUnique();
     }
 }
@@ -129,6 +141,7 @@ internal sealed class CartaoRespostaConfiguracao : IEntityTypeConfiguration<Cart
         b.Property(r => r.Resposta).HasConversion<string>().HasMaxLength(20);
         b.Property(r => r.Origem).HasConversion<string>().HasMaxLength(20);
         b.ReferenciaNoTenant<CartaoResposta, Cartao>(nameof(CartaoResposta.CartaoId));
+        b.HasOne<Usuario>().WithMany().HasForeignKey(x => x.RevisadoPor).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(r => new { r.TenantId, r.CartaoId, r.Numero }).IsUnique();
     }
 }
@@ -141,6 +154,7 @@ internal sealed class CartaoFlagConfiguracao : IEntityTypeConfiguration<CartaoFl
         b.Property(f => f.Nome).HasMaxLength(FlagLida.NomeMaximo);
         b.Property(f => f.Origem).HasConversion<string>().HasMaxLength(20);
         b.ReferenciaNoTenant<CartaoFlag, Cartao>(nameof(CartaoFlag.CartaoId));
+        b.HasOne<Usuario>().WithMany().HasForeignKey(x => x.RevisadoPor).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(f => new { f.TenantId, f.CartaoId, f.Nome }).IsUnique();
     }
 }
@@ -156,6 +170,7 @@ internal sealed class RevisaoConfiguracao : IEntityTypeConfiguration<Revisao>
         b.Property(r => r.ValorNovo).HasMaxLength(Revisao.ValorMaximo);
         b.Property(r => r.Motivo).HasMaxLength(Revisao.MotivoMaximo);
         b.ReferenciaNoTenant<Revisao, Cartao>(nameof(Revisao.CartaoId));
+        b.HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(r => new { r.TenantId, r.CartaoId });
     }
 }
@@ -171,6 +186,7 @@ internal sealed class AlertaConfiguracao : IEntityTypeConfiguration<Alerta>
         b.Property(a => a.MatriculaLida).HasMaxLength(Alerta.MatriculaMaxima);
         b.ReferenciaNoTenant<Alerta, Cartao>(nameof(Alerta.CartaoId));
         b.ReferenciaNoTenant<Alerta, Cartao>(nameof(Alerta.CartaoValidoId));
+        b.HasOne<Usuario>().WithMany().HasForeignKey(x => x.ResolvidoPor).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(a => new { a.TenantId, a.CartaoId }).IsUnique().HasFilter("situacao = 'Aberto'");
         b.HasIndex(a => new { a.TenantId, a.Situacao, a.Tipo });
     }

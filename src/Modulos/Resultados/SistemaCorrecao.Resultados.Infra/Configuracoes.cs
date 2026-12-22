@@ -4,14 +4,15 @@ using SistemaCorrecao.Avaliacoes.Domain;
 using SistemaCorrecao.Cadastros.Domain;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Infra.Dados;
+using SistemaCorrecao.Leitura.Domain;
 using SistemaCorrecao.Resultados.Domain;
 using SistemaCorrecao.Tenancy.Domain;
 
 namespace SistemaCorrecao.Resultados.Infra;
 
 /// <summary>
-/// As FKs para simulado, aluno e turma (RN-30) são a única razão para este projeto ver o Domain de outros
-/// módulos. <c>cartao_id</c> fica sem FK: a tabela é do módulo Leitura.
+/// As FKs para simulado, aluno, turma e cartão (RN-30) são a única razão para este projeto ver o Domain de outros
+/// módulos.
 /// </summary>
 internal sealed class ResultadoConfiguracao : IEntityTypeConfiguration<Resultado>
 {
@@ -28,6 +29,7 @@ internal sealed class ResultadoConfiguracao : IEntityTypeConfiguration<Resultado
         b.ReferenciaNoTenant<Resultado, Simulado>(nameof(Resultado.SimuladoId));
         b.ReferenciaNoTenant<Resultado, Aluno>(nameof(Resultado.AlunoId));
         b.ReferenciaNoTenant<Resultado, Turma>(nameof(Resultado.TurmaId));
+        b.ReferenciaNoTenant<Resultado, Cartao>(nameof(Resultado.CartaoId));
 
         b.HasMany(r => r.Questoes)
             .WithOne()

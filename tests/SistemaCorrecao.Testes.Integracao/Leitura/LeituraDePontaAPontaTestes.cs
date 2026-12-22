@@ -84,8 +84,8 @@ public sealed class LeituraDePontaAPontaTestes(ApiFixture api) : TesteDeApi(api)
 
         // O aluno identificado vai para a correção; o outro não.
         var (simulado, aluno) = Assert.Single(cenario.Portas.Correcoes);
-        Assert.Equal((100L, 300L), (simulado, aluno!.Value));
-        Assert.Equal(900L, cenario.Portas.LayoutFixado);
+        Assert.Equal((cenario.Portas.Simulados[0].Id, cenario.Portas.Alunos[0].Id), (simulado, aluno!.Value));
+        Assert.Equal(cenario.Portas.LayoutId, cenario.Portas.LayoutFixado);
     }
 
     private static double Cinza(Mat imagem, BolhaLayout bolha)

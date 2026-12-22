@@ -51,6 +51,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Resultados
                         principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
+                        name: "fk_resultado_cartao_tenant_id_cartao_id",
+                        columns: x => new { x.tenant_id, x.cartao_id },
+                        principalTable: "cartao",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "fk_resultado_cliente_tenant_id",
                         column: x => x.tenant_id,
                         principalTable: "cliente",
@@ -180,6 +186,11 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Resultados
                 name: "ix_resultado_tenant_id_aluno_id",
                 table: "resultado",
                 columns: new[] { "tenant_id", "aluno_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_resultado_tenant_id_cartao_id",
+                table: "resultado",
+                columns: new[] { "tenant_id", "cartao_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_resultado_tenant_id_simulado_id_aluno_id",

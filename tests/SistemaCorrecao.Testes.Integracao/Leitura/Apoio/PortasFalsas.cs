@@ -7,11 +7,19 @@ using SistemaCorrecao.Templates.Contracts;
 
 namespace SistemaCorrecao.Testes.Integracao.Leitura.Apoio;
 
+/// <summary>Ids das linhas reais que sustentam as FKs; os dados lidos continuam vindo das portas falsas.</summary>
+public sealed record LinhasReais(
+    IReadOnlyList<long> Simulados,
+    IReadOnlyList<long> Templates,
+    IReadOnlyList<long> Turmas,
+    IReadOnlyList<long> Alunos,
+    long Layout);
+
 /// <summary>Os outros módulos, em memória: só o que a leitura consulta.</summary>
 public sealed class PortasFalsas :
     IConsultaTemplates, IConsultaAvaliacoes, IParticipacaoAvaliacoes, IConsultaCadastros, ICorrecao
 {
-    private const long LayoutId = 900;
+    public long LayoutId { get; private set; }
 
     public List<SimuladoRef> Simulados { get; } = [];
 
@@ -108,26 +116,27 @@ public sealed class PortasFalsas :
                 || a.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)),
         ]);
 
-    public static PortasFalsas Criar(long unidade1, Guid unidade1Publica, long unidade2, Guid unidade2Publica)
+    public static PortasFalsas Criar(
+        long unidade1, Guid unidade1Publica, long unidade2, Guid unidade2Publica, LinhasReais linhas)
     {
-        var portas = new PortasFalsas();
-        portas.Simulados.Add(new SimuladoRef(100, Guid.CreateVersion7(), 7, "Diagnóstica", 2027, SituacaoSimulado.EmAplicacao, true));
-        portas.Simulados.Add(new SimuladoRef(101, Guid.CreateVersion7(), 8, "Encerrado", 2027, SituacaoSimulado.Encerrado, true));
+        var portas = new PortasFalsas { LayoutId = linhas.Layout };
+        portas.Simulados.Add(new SimuladoRef(linhas.Simulados[0], Guid.CreateVersion7(), 7, "Diagnóstica", 2027, SituacaoSimulado.EmAplicacao, true));
+        portas.Simulados.Add(new SimuladoRef(linhas.Simulados[1], Guid.CreateVersion7(), 8, "Encerrado", 2027, SituacaoSimulado.Encerrado, true));
         portas.Templates.Add(new TemplateRef(
-            500, Guid.CreateVersion7(), TipoTemplate.Prova, 32, "32 questões", 32, 4, "1", SituacaoTemplate.Ativo, true, LayoutId));
+            linhas.Templates[0], Guid.CreateVersion7(), TipoTemplate.Prova, 32, "32 questões", 32, 4, "1", SituacaoTemplate.Ativo, true, linhas.Layout));
         portas.Templates.Add(new TemplateRef(
-            501, Guid.CreateVersion7(), TipoTemplate.Prova, 33, "Outro", 20, 4, "1", SituacaoTemplate.Ativo, true, LayoutId));
+            linhas.Templates[1], Guid.CreateVersion7(), TipoTemplate.Prova, 33, "Outro", 20, 4, "1", SituacaoTemplate.Ativo, true, linhas.Layout));
 
         portas.Turmas.Add(new TurmaRef(
-            200, Guid.CreateVersion7(), 12, "5º ano", "B", Turno.Matutino, 2027, unidade1, unidade1Publica, 1, "Escola 1", true, DateTime.UtcNow));
+            linhas.Turmas[0], Guid.CreateVersion7(), 12, "5º ano", "B", Turno.Matutino, 2027, unidade1, unidade1Publica, 1, "Escola 1", true, DateTime.UtcNow));
         portas.Turmas.Add(new TurmaRef(
-            201, Guid.CreateVersion7(), 13, "5º ano", "C", Turno.Matutino, 2027, unidade2, unidade2Publica, 2, "Escola 2", true, DateTime.UtcNow));
+            linhas.Turmas[1], Guid.CreateVersion7(), 13, "5º ano", "C", Turno.Matutino, 2027, unidade2, unidade2Publica, 2, "Escola 2", true, DateTime.UtcNow));
 
         AlunoRef Aluno(long id, string matricula, string nome, long turma)
             => new(id, Guid.CreateVersion7(), matricula, nome, turma, SituacaoAluno.Ativo, true, DateTime.UtcNow);
-        portas.Alunos.Add(Aluno(300, "2027000001", "Ana Exemplo", 200));
-        portas.Alunos.Add(Aluno(301, "2027000002", "Bruno Exemplo", 201));
-        portas.Alunos.Add(Aluno(302, "2027000003", "Carla Exemplo", 200));
+        portas.Alunos.Add(Aluno(linhas.Alunos[0], "2027000001", "Ana Exemplo", linhas.Turmas[0]));
+        portas.Alunos.Add(Aluno(linhas.Alunos[1], "2027000002", "Bruno Exemplo", linhas.Turmas[1]));
+        portas.Alunos.Add(Aluno(linhas.Alunos[2], "2027000003", "Carla Exemplo", linhas.Turmas[0]));
         return portas;
     }
 }

@@ -36,7 +36,7 @@ public sealed class AcoesDeCartaoTestes(ApiFixture api) : TesteDeApi(api)
         Assert.Equal(Cenario.Carla, detalhe.Texto("aluno.matricula"));
         Assert.Equal("D", detalhe.GetProperty("questoes")[0].Texto("letra"));
         Assert.Equal(JsonValueKind.Null, detalhe.GetProperty("alerta").ValueKind);
-        Assert.Contains((100L, (long?)302L), cenario.Portas.Correcoes);
+        Assert.Contains((cenario.Portas.Simulados[0].Id, (long?)cenario.Portas.Alunos[2].Id), cenario.Portas.Correcoes);
 
         // A identificação manual continua valendo na releitura.
         var relido = await cenario.Operador
@@ -88,7 +88,7 @@ public sealed class AcoesDeCartaoTestes(ApiFixture api) : TesteDeApi(api)
         var descartado = await cenario.Operador
             .Enviar("POST", descarte, new { motivo = "Página ilegível.", versao = atual }).Json(200);
         Assert.Equal("Descartado", descartado.Texto("estado"));
-        Assert.Equal((100L, (long?)300L), Assert.Single(cenario.Portas.Correcoes));
+        Assert.Equal((cenario.Portas.Simulados[0].Id, (long?)cenario.Portas.Alunos[0].Id), Assert.Single(cenario.Portas.Correcoes));
         await cenario.Operador
             .Enviar("POST", descarte, new { motivo = "De novo.", versao = atual + 1 }).Json(409);
         await cenario.Operador.Enviar("POST", $"/cartoes/{segundo}/reprocessar", new { motivo = "Motivo." }).Json(409);

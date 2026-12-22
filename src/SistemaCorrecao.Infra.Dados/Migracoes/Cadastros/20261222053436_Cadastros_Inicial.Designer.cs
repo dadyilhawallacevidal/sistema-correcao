@@ -12,7 +12,7 @@ using SistemaCorrecao.Infra.Dados;
 namespace SistemaCorrecao.Infra.Dados.Migracoes.Cadastros
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261222051355_Cadastros_Inicial")]
+    [Migration("20261222053436_Cadastros_Inicial")]
     partial class Cadastros_Inicial
     {
         /// <inheritdoc />

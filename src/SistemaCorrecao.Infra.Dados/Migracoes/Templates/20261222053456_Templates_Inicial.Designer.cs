@@ -12,7 +12,7 @@ using SistemaCorrecao.Infra.Dados;
 namespace SistemaCorrecao.Infra.Dados.Migracoes.Templates
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261222051412_Templates_Inicial")]
+    [Migration("20261222053456_Templates_Inicial")]
     partial class Templates_Inicial
     {
         /// <inheritdoc />

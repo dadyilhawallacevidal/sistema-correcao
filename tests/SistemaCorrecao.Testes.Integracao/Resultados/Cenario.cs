@@ -8,6 +8,7 @@ using SistemaCorrecao.Cadastros.Domain;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Leitura.Contracts;
+using SistemaCorrecao.Leitura.Domain;
 using SistemaCorrecao.Resultados.Contracts;
 using SistemaCorrecao.Templates.Contracts;
 
@@ -20,6 +21,9 @@ namespace SistemaCorrecao.Testes.Integracao.Resultados;
 public sealed class CenarioDeResultados : IAsyncDisposable
 {
     private readonly Mundo _mundo;
+
+    /// <summary>Linha real de cartão de cada aluno, para a FK do resultado.</summary>
+    private readonly Dictionary<long, long> _cartoes = [];
 
     private CenarioDeResultados(Mundo mundo, WebApplicationFactory<Program> fabrica, DadosFalsos dados)
     {
@@ -78,10 +82,11 @@ public sealed class CenarioDeResultados : IAsyncDisposable
     /// <summary>Uma posição por questão: letra, <c>-</c> branco, <c>*</c> múltipla, <c>?</c> pendente.</summary>
     public void DarCartao(long aluno, string respostas, EstadoCartao estado = EstadoCartao.Lido, params string[] flags)
     {
+        var linha = _cartoes[aluno];
         var cartoes = Dados.Cartoes.TryGetValue(Simulado, out var lista) ? lista : Dados.Cartoes[Simulado] = [];
         cartoes.RemoveAll(c => c.AlunoId == aluno);
         cartoes.Add(new CartaoValido(
-            5000 + aluno,
+            linha,
             Guid.CreateVersion7(),
             aluno,
             estado,
@@ -156,6 +161,26 @@ public sealed class CenarioDeResultados : IAsyncDisposable
 
     public async ValueTask DisposeAsync() => await Fabrica.DisposeAsync();
 
+    private async Task SemearCartoesAsync(AppDbContext db, CancellationToken ct)
+    {
+        var usuario = await db.Usuarios.Select(u => u.Id).FirstAsync(ct);
+        var lote = new Lote(Dados.Tenant, "L-20270309-001", null, Simulado, usuario, 4);
+        db.Add(lote);
+        await db.SaveChangesAsync(ct);
+        var arquivo = new LoteArquivo(Dados.Tenant, lote.Id, "turma.pdf", 1);
+        db.Add(arquivo);
+        await db.SaveChangesAsync(ct);
+
+        long[] alunos = [Ana, Bruno, Carla, Davi];
+        foreach (var (aluno, indice) in alunos.Select((aluno, indice) => (aluno, indice)))
+        {
+            var cartao = new Cartao(Dados.Tenant, indice + 1, lote.Id, arquivo.Id, indice + 1, Simulado, "pagina.png");
+            db.Add(cartao);
+            await db.SaveChangesAsync(ct);
+            _cartoes[aluno] = cartao.Id;
+        }
+    }
+
     private async Task SemearAsync()
     {
         await using var escopo = await Fabrica.EscopoDoClienteAsync(_mundo.A1.Admin, _mundo.A1);
@@ -200,6 +225,7 @@ public sealed class CenarioDeResultados : IAsyncDisposable
         db.Add(simulado);
         await db.SaveChangesAsync(ct);
         Simulado = simulado.Id;
+        await SemearCartoesAsync(db, ct);
 
         Dados.Participantes[Simulado] =
         [

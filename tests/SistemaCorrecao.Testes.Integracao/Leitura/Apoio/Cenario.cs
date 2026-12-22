@@ -6,10 +6,14 @@ using Microsoft.Extensions.DependencyInjection;
 using OmrEngine.Contracts;
 using OmrEngine.Layouts;
 using SistemaCorrecao.Avaliacoes.Contracts;
+using SistemaCorrecao.Avaliacoes.Domain;
 using SistemaCorrecao.Cadastros.Contracts;
+using SistemaCorrecao.Cadastros.Domain;
+using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Resultados.Contracts;
 using SistemaCorrecao.Templates.Contracts;
+using SistemaCorrecao.Templates.Domain;
 
 namespace SistemaCorrecao.Testes.Integracao.Leitura.Apoio;
 
@@ -54,14 +58,17 @@ public sealed class Cenario : IAsyncDisposable
         PortasFalsas portas;
         await using (var escopo = await api.Fabrica.EscopoDoClienteAsync(mundo.A1.Admin, mundo.A1))
         {
-            var unidades = await escopo.ServiceProvider.GetRequiredService<AppDbContext>()
+            var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+            var unidades = await db
                 .Set<UnidadeEscolar>()
                 .AsNoTracking()
                 .Select(u => new { u.Id, u.PublicId })
                 .ToListAsync(Ct);
             var primeira = unidades.Single(u => u.PublicId == Guid.Parse(mundo.A1.Unidade1));
             var segunda = unidades.Single(u => u.PublicId == Guid.Parse(mundo.A1.Unidade2));
-            portas = PortasFalsas.Criar(primeira.Id, primeira.PublicId, segunda.Id, segunda.PublicId);
+            var tenant = await db.Clientes.Where(c => c.PublicId == Guid.Parse(mundo.A1.Id)).Select(c => c.Id).SingleAsync(Ct);
+            var linhas = await SemearAsync(db, tenant, primeira.Id, segunda.Id);
+            portas = PortasFalsas.Criar(primeira.Id, primeira.PublicId, segunda.Id, segunda.PublicId, linhas);
         }
 
         var layouts = new InMemoryLayoutRepository();
@@ -79,6 +86,38 @@ public sealed class Cenario : IAsyncDisposable
             comJobs: true);
 
         return new Cenario(fabrica, portas, mundo);
+    }
+
+    private static async Task<LinhasReais> SemearAsync(AppDbContext db, long tenant, long unidade1, long unidade2)
+    {
+        async Task<long> Salvar(Entidade linha)
+        {
+            db.Add(linha);
+            await db.SaveChangesAsync(Ct);
+            return linha.Id;
+        }
+
+        var turmaB = await Salvar(new Turma(tenant, 12, unidade1, 2027, "5º ano", "B", Turno.Matutino));
+        var turmaC = await Salvar(new Turma(tenant, 13, unidade2, 2027, "5º ano", "C", Turno.Matutino));
+        long[] alunos =
+        [
+            await Salvar(new Aluno(tenant, Ana, "Ana Exemplo", null, turmaB, SituacaoAluno.Ativo)),
+            await Salvar(new Aluno(tenant, Bruno, "Bruno Exemplo", null, turmaC, SituacaoAluno.Ativo)),
+            await Salvar(new Aluno(tenant, Carla, "Carla Exemplo", null, turmaB, SituacaoAluno.Ativo)),
+        ];
+        long[] simulados =
+        [
+            await Salvar(new Simulado(tenant, 7, "Diagnóstica", 2027, new DateOnly(2027, 3, 9), new DateOnly(2027, 3, 13))),
+            await Salvar(new Simulado(tenant, 8, "Encerrado", 2027, new DateOnly(2027, 3, 9), new DateOnly(2027, 3, 13))),
+        ];
+        long[] templates =
+        [
+            await Salvar(new Template(TipoTemplate.Prova, 32, "32 questões", 32, 4, "1")),
+            await Salvar(new Template(TipoTemplate.Prova, 33, "Outro", 20, 4, "1")),
+        ];
+        var layout = await Salvar(VersaoLayout.Extracao(templates[0], 1, "teste", new Area(0, 0, 10, 10)));
+
+        return new LinhasReais(simulados, templates, [turmaB, turmaC], alunos, layout);
     }
 
     public static string Qr(string matricula, int template = 32, int simulado = 7, int turma = 12)
