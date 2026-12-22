@@ -1,8 +1,9 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, catchError, finalize, firstValueFrom, from, map, of, shareReplay, switchMap, tap } from 'rxjs';
+import { Observable, catchError, finalize, firstValueFrom, from, map, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '@env/environment';
+import { FORMULARIO } from '@shared/forms/envio';
 import { lerProblema } from '@shared/models/problema.model';
 import { ToastService } from '@shared/services/toast.service';
 import { SEM_TOAST } from '../interceptors/contexto';
@@ -67,8 +68,9 @@ export class AuthService {
   }
 
   trocarSenha(pedido: TrocarSenhaRequest): Observable<AuthResponse> {
+    const context = new HttpContext().set(FORMULARIO, true);
     return this.http
-      .post<AuthResponse>(`${this.url}/trocar-senha`, pedido)
+      .post<AuthResponse>(`${this.url}/trocar-senha`, pedido, { context })
       .pipe(switchMap((r) => this.iniciar(r)));
   }
 
@@ -105,6 +107,12 @@ export class AuthService {
     if (!this.temRefresh()) return Promise.resolve();
     return firstValueFrom(
       this.renovar().pipe(
+        // O refresh não passa pelo toast global: sem isto a volta ao login seria muda.
+        catchError((erro) => {
+          const problema = lerProblema(erro);
+          if (problema.status !== 401) this.toast.erro(problema.title);
+          return throwError(() => erro);
+        }),
         switchMap(() => this.carregarMe()),
         catchError((erro) => {
           if (lerProblema(erro).status === 401) this.limpar();

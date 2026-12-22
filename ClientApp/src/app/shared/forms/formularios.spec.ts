@@ -33,4 +33,10 @@ describe('shared forms', () => {
     expect(mensagemErro(form.get('nome'))).toBe('Nome curto.');
     expect(mensagemErro(form.get('tema.corPrimaria'))).toBe('Sem contraste.');
   });
+
+  it('sends the error of a whole group to the form notice', () => {
+    const form = new FormGroup({ tema: new FormGroup({ corPrimaria: new FormControl('') }) });
+    const sobras = aplicarErrosServidor(form, { status: 400, codigo: 'validacao', title: '', errors: { tema: ['Tema inválido.'] } });
+    expect(sobras).toEqual(['Tema inválido.']);
+  });
 });

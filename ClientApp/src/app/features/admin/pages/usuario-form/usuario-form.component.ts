@@ -148,7 +148,8 @@ export class UsuarioFormComponent implements OnInit {
     }
     this.envio.executar(
       this.form,
-      () => (id ? this.usuarios.atualizar(id, this.form.payload) : this.usuarios.criar(this.payloadNovo())),
+      (context) =>
+        id ? this.usuarios.atualizar(id, this.form.payload, context) : this.usuarios.criar(this.payloadNovo(), context),
       (usuario) => {
         this.toast.sucesso('Usuário salvo.');
         if (id) {

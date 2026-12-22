@@ -1,7 +1,8 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { FORMULARIO } from '@shared/forms/envio';
 import { ToastService } from '@shared/services/toast.service';
 import { AuthService } from '../services/auth.service';
 import { CHAVE_SESSAO } from '../services/sessao-storage.service';
@@ -81,9 +82,10 @@ describe('HTTP interceptors', () => {
     expect(navegar).toHaveBeenLastCalledWith(['/selecionar-cliente']);
   });
 
-  it('shows ProblemDetails as a toast, except field validation', () => {
+  it('shows ProblemDetails as a toast, except field validation of a form', () => {
     const toasts = TestBed.inject(ToastService);
-    http.post('/api/v1/a', {}).subscribe({ error: () => undefined });
+    const context = new HttpContext().set(FORMULARIO, true);
+    http.post('/api/v1/a', {}, { context }).subscribe({ error: () => undefined });
     servidor
       .expectOne('/api/v1/a')
       .flush({ codigo: 'validacao', title: 't', errors: { nome: ['x'] } }, { status: 400, statusText: 'x' });
@@ -91,5 +93,24 @@ describe('HTTP interceptors', () => {
     http.post('/api/v1/b', {}).subscribe({ error: () => undefined });
     servidor.expectOne('/api/v1/b').flush(...problema(409, 'duplicado'));
     expect(toasts.toasts()[0].mensagem).toContain('erro duplicado');
+  });
+
+  it('shows the field messages of a 400 that no form is handling', () => {
+    http.put('/api/v1/a', {}).subscribe({ error: () => undefined });
+    servidor
+      .expectOne('/api/v1/a')
+      .flush({ codigo: 'validacao', title: 'Inválido.', errors: { arquivo: ['Imagem corrompida.'] } }, { status: 400, statusText: 'x' });
+    expect(TestBed.inject(ToastService).toasts()[0].mensagem).toBe('Inválido. Imagem corrompida.');
+  });
+
+  it('reports a server failure that happens during the refresh', async () => {
+    let status = 0;
+    http.get('/api/v1/unidades').subscribe({ error: (e) => (status = e.status) });
+    servidor.expectOne('/api/v1/unidades').flush(...problema(401, 'nao-autenticado'));
+    await Promise.resolve();
+    servidor.expectOne('/api/v1/auth/refresh').flush(...problema(500, 'erro-interno'));
+    await new Promise((r) => setTimeout(r));
+    expect(status).toBe(500);
+    expect(TestBed.inject(ToastService).toasts()[0].mensagem).toContain('erro erro-interno');
   });
 });

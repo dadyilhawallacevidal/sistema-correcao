@@ -79,7 +79,8 @@ export class EmpresaFormComponent implements OnInit {
     const id = this.id();
     this.envio.executar(
       this.form,
-      () => (id ? this.empresas.atualizar(id, this.form.payload) : this.empresas.criar(this.form.payload)),
+      (context) =>
+        id ? this.empresas.atualizar(id, this.form.payload, context) : this.empresas.criar(this.form.payload, context),
       (empresa) => {
         this.toast.sucesso('Empresa salva.');
         this.nome.set(empresa.nome);
@@ -97,17 +98,23 @@ export class EmpresaFormComponent implements OnInit {
 
   protected enviarLogo(arquivo: File): void {
     const id = this.id()!;
-    this.empresas.enviarLogo(id, arquivo).subscribe((r) => {
-      this.logoUrl.set(r.logoUrl);
-      this.atualizarSessao(id);
+    this.empresas.enviarLogo(id, arquivo).subscribe({
+      next: (r) => {
+        this.logoUrl.set(r.logoUrl);
+        this.atualizarSessao(id);
+      },
+      error: () => undefined, // o interceptor já avisou
     });
   }
 
   protected removerLogo(): void {
     const id = this.id()!;
-    this.empresas.removerLogo(id).subscribe(() => {
-      this.logoUrl.set(null);
-      this.atualizarSessao(id);
+    this.empresas.removerLogo(id).subscribe({
+      next: () => {
+        this.logoUrl.set(null);
+        this.atualizarSessao(id);
+      },
+      error: () => undefined, // o interceptor já avisou
     });
   }
 

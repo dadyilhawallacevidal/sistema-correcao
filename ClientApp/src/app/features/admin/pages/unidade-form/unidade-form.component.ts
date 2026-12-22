@@ -66,7 +66,8 @@ export class UnidadeFormComponent implements OnInit {
     const id = this.id();
     this.envio.executar(
       this.form,
-      () => (id ? this.unidades.atualizar(id, this.form.payload) : this.unidades.criar(this.form.payload)),
+      (context) =>
+        id ? this.unidades.atualizar(id, this.form.payload, context) : this.unidades.criar(this.form.payload, context),
       () => {
         this.toast.sucesso('Unidade salva.');
         void this.router.navigate(['/admin/unidades']);

@@ -2,6 +2,8 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, of, tap } from 'rxjs';
 import { environment } from '@env/environment';
+import { lerProblema } from '@shared/models/problema.model';
+import { ToastService } from '@shared/services/toast.service';
 import { SEM_TOAST } from '../interceptors/contexto';
 import { Identidade } from '../models/auth.model';
 import { TemaService } from './tema.service';
@@ -12,6 +14,7 @@ const CHAVE_DOMINIO = 'sc.dominio';
 export class IdentidadeService {
   private readonly http = inject(HttpClient);
   private readonly tema = inject(TemaService);
+  private readonly toast = inject(ToastService);
 
   /** `null` = domínio desconhecido: identidade neutra da plataforma. */
   readonly identidade = signal<Identidade | null>(null);
@@ -32,7 +35,12 @@ export class IdentidadeService {
     return this.http
       .get<Identidade>(`${environment.apiUrl}/publico/identidade`, { params, context })
       .pipe(
-        catchError(() => of(null)),
+        catchError((erro) => {
+          // 404 é domínio não cadastrado; o resto é falha e precisa aparecer.
+          const problema = lerProblema(erro);
+          if (problema.status !== 404) this.toast.erro(problema.title);
+          return of(null);
+        }),
         tap((identidade) => {
           this.identidade.set(identidade);
           this.tema.aplicar(identidade?.tema);

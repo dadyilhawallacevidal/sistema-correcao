@@ -61,10 +61,13 @@ export class UsuarioVinculosComponent implements OnInit {
       this.toast.erro('Escolha um cliente.');
       return;
     }
-    this.usuarios.vincular(this.usuarioId(), vinculo.clienteId, vinculo.unidadeId).subscribe(() => {
-      this.toast.sucesso('Acesso ao cliente salvo.');
-      this.form.reset();
-      this.carregar();
+    this.usuarios.vincular(this.usuarioId(), vinculo.clienteId, vinculo.unidadeId).subscribe({
+      next: () => {
+        this.toast.sucesso('Acesso ao cliente salvo.');
+        this.form.reset();
+        this.carregar();
+      },
+      error: () => undefined, // o interceptor já avisou
     });
   }
 

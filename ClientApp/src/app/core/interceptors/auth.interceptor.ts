@@ -33,7 +33,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       if (auth.token() !== enviado) return next(comToken(req));
       return auth.renovar().pipe(
         catchError((falha) => {
-          if (lerProblema(falha).status === 401) auth.expirar();
+          if (lerProblema(falha).status !== 401) return throwError(() => falha);
+          // Sessão encerrada: o 401 original não vira toast, `expirar` já avisa.
+          auth.expirar();
           return throwError(() => erro);
         }),
         switchMap(() => next(comToken(req))),

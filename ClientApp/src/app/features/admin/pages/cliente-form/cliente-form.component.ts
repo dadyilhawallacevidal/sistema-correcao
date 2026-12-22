@@ -87,7 +87,8 @@ export class ClienteFormComponent implements OnInit {
     const id = this.id();
     this.envio.executar(
       this.form,
-      () => (id ? this.clientes.atualizar(id, this.form.payload) : this.clientes.criar(this.form.payload)),
+      (context) =>
+        id ? this.clientes.atualizar(id, this.form.payload, context) : this.clientes.criar(this.form.payload, context),
       (cliente) => {
         this.toast.sucesso('Cliente salvo.');
         this.nome.set(cliente.nome);
@@ -98,16 +99,22 @@ export class ClienteFormComponent implements OnInit {
   }
 
   protected enviarLogo(arquivo: File): void {
-    this.clientes.enviarLogo(this.id()!, arquivo).subscribe((r) => {
-      this.logoUrl.set(r.logoUrl);
-      this.auth.carregarMe().subscribe();
+    this.clientes.enviarLogo(this.id()!, arquivo).subscribe({
+      next: (r) => {
+        this.logoUrl.set(r.logoUrl);
+        this.auth.carregarMe().subscribe();
+      },
+      error: () => undefined, // o interceptor já avisou
     });
   }
 
   protected removerLogo(): void {
-    this.clientes.removerLogo(this.id()!).subscribe(() => {
-      this.logoUrl.set(null);
-      this.auth.carregarMe().subscribe();
+    this.clientes.removerLogo(this.id()!).subscribe({
+      next: () => {
+        this.logoUrl.set(null);
+        this.auth.carregarMe().subscribe();
+      },
+      error: () => undefined, // o interceptor já avisou
     });
   }
 }

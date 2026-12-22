@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { EMPTY, Observable, expand, reduce } from 'rxjs';
 import { environment } from '@env/environment';
@@ -38,12 +38,12 @@ export abstract class RecursoService<T, P, C = T> {
     return this.http.get<T>(`${this.url}/${id}`);
   }
 
-  criar(payload: P): Observable<C> {
-    return this.http.post<C>(this.url, payload);
+  criar(payload: P, context?: HttpContext): Observable<C> {
+    return this.http.post<C>(this.url, payload, { context });
   }
 
-  atualizar(id: string, payload: P): Observable<T> {
-    return this.http.put<T>(`${this.url}/${id}`, payload);
+  atualizar(id: string, payload: P, context?: HttpContext): Observable<T> {
+    return this.http.put<T>(`${this.url}/${id}`, payload, { context });
   }
 
   desativar(id: string): Observable<void> {

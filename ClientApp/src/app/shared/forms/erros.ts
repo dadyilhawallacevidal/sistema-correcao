@@ -30,7 +30,8 @@ export function aplicarErrosServidor(form: FormGroup, problema: Problema): strin
   const sobras: string[] = [];
   for (const [campo, mensagens] of Object.entries(problema.errors ?? {})) {
     const controle = form.get(campo);
-    if (controle && controle.enabled) {
+    // Erro num grupo não tem onde aparecer no template: vai para o aviso do formulário.
+    if (controle && controle.enabled && !(controle instanceof FormGroup)) {
       controle.setErrors({ servidor: mensagens.join(' ') });
       controle.markAsTouched();
     } else {
