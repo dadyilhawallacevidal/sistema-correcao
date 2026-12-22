@@ -173,3 +173,4 @@ Desvios aceitos no piloto, achados na revisão do backend.
 - **Calibração em `jsonb` (item 14).** O contrato, 1.2, descreve uma coluna por parâmetro em `template_calibracao`; a tabela guarda os valores juntos numa coluna `jsonb`, com os nomes das `OpcoesLeitura` do motor. A API não muda. As faixas são validadas só na aplicação (o banco não as confere) e consultar um parâmetro em SQL exige operadores de JSON.
 - **Sem FK: `cartao.leitura_atual_id`.** Fecharia um ciclo (`leitura.cartao_id` já aponta para o cartão). `resultado_pedido.aluno_id` também: 0 é o pedido do simulado inteiro.
 - **Escopo de unidade nas contagens.** `IConsultaLeitura.PendenciasAsync` e `CartoesLidosAsync` recebem a unidade de quem pede; nulo conta o simulado inteiro (é o que valem as transições de estado).
+- **Limite de envio de 200 MB (item 8).** O contrato, item 50, prevê 500 MB por lote; no piloto o limite é 200 MB (o nginx aceita 220 MB). 500 MB fica para a fase seguinte.
