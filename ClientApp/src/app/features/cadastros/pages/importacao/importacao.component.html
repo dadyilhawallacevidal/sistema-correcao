@@ -1,0 +1,54 @@
+<app-page-header
+  titulo="Importar alunos"
+  descricao="Planilha XLSX em quatro passos; nada é gravado antes da confirmação."
+/>
+<app-passos [passos]="passos" [atual]="passo()" />
+
+@if (passo() === 0) {
+  <app-importacao-arquivo (enviada)="receber($event)" />
+}
+
+@if (passo() === 1 && planilha(); as p) {
+  @if (envio.erros()) {
+    <app-aviso tipo="danger">{{ envio.erros() }}</app-aviso>
+  }
+  <app-importacao-mapeamento
+    [form]="mapeamento"
+    [planilha]="p"
+    [salvando]="envio.salvando()"
+    (mapear)="mapear()"
+    (cancelar)="cancelar()"
+  />
+}
+
+@if (passo() >= 2 && !importacao()) {
+  <app-acompanhar-job
+    [jobId]="jobId()"
+    (concluido)="concluir($event)"
+    (falhou)="falhou.set(true)"
+  />
+  @if (falhou()) {
+    <app-aviso tipo="danger"
+      >A operação falhou e nada foi gravado. Envie a planilha novamente.</app-aviso
+    >
+    <app-form-acoes>
+      <button type="button" class="btn btn-secondary" (click)="reiniciar()">Recomeçar</button>
+    </app-form-acoes>
+  }
+}
+
+@if (passo() === 2 && importacao(); as i) {
+  <app-importacao-validacao
+    [importacao]="i"
+    [form]="confirmacao"
+    [ocupado]="confirmando()"
+    (confirmar)="confirmar($event)"
+    (voltar)="voltarAoMapeamento()"
+    (cancelar)="cancelar()"
+    (relatorio)="baixarRelatorio()"
+  />
+}
+
+@if (passo() === 3 && importacao(); as i) {
+  <app-importacao-resumo [importacao]="i" (nova)="reiniciar()" (relatorio)="baixarRelatorio()" />
+}

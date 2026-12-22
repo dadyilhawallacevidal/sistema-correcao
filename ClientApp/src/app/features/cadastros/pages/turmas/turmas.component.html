@@ -1,0 +1,20 @@
+<app-page-header titulo="Turmas" descricao="Turmas por unidade e ano letivo.">
+  @if (podeEditar()) {
+    <a class="btn btn-primary" routerLink="/cadastros/turmas/nova">+ Nova turma</a>
+  }
+</app-page-header>
+
+@if (!restrito()) {
+  <form class="card card-body filtros" [formGroup]="filtro">
+    <app-seletor [fonte]="unidades" rotulo="Unidade" formControlName="unidadeId" />
+  </form>
+}
+
+<app-consulta
+  rotuloBusca="Buscar por nome ou série"
+  vazio="Nenhuma turma encontrada."
+  [colunas]="colunas"
+  [buscar]="buscar"
+  [filtros]="filtros"
+  [acoes]="acoes"
+/>

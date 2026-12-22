@@ -1,0 +1,20 @@
+<app-page-header [titulo]="titulo()" />
+
+@if (envio.erros()) {
+  <app-aviso tipo="danger">{{ envio.erros() }}</app-aviso>
+}
+
+<form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+  <app-form-secao titulo="Dados do aluno">
+    <app-dynamic-form [formulario]="form" [campos]="campos()" />
+    <app-seletor [fonte]="turmas" rotulo="Turma" formControlName="turmaId" />
+    @if (erroTurma(); as erro) {
+      <p class="erro">{{ erro }}</p>
+    }
+  </app-form-secao>
+
+  <app-form-acoes>
+    <a class="btn btn-secondary" routerLink="/cadastros/alunos">Voltar</a>
+    <button type="submit" class="btn btn-primary" [disabled]="envio.salvando()">Salvar</button>
+  </app-form-acoes>
+</form>

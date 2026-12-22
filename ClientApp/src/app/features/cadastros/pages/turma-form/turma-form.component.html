@@ -1,0 +1,32 @@
+<app-page-header [titulo]="titulo()">
+  @if (podeEditar() && turma(); as t) {
+    <button
+      type="button"
+      [class]="t.ativo ? 'btn btn-danger' : 'btn btn-secondary'"
+      (click)="alternar()"
+    >
+      {{ t.ativo ? 'Desativar' : 'Reativar' }}
+    </button>
+  }
+</app-page-header>
+
+@if (envio.erros()) {
+  <app-aviso tipo="danger">{{ envio.erros() }}</app-aviso>
+}
+
+<form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+  <app-form-secao titulo="Dados da turma">
+    <app-seletor [fonte]="unidades" rotulo="Unidade" formControlName="unidadeId" />
+    @if (erroUnidade(); as erro) {
+      <p class="erro">{{ erro }}</p>
+    }
+    <app-dynamic-form [formulario]="form" [campos]="campos" />
+  </app-form-secao>
+
+  <app-form-acoes>
+    <a class="btn btn-secondary" routerLink="/cadastros/turmas">Voltar</a>
+    @if (podeEditar()) {
+      <button type="submit" class="btn btn-primary" [disabled]="envio.salvando()">Salvar</button>
+    }
+  </app-form-acoes>
+</form>

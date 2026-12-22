@@ -1,0 +1,66 @@
+<app-page-header [titulo]="aluno()?.nome ?? 'Aluno'">
+  <a class="btn btn-secondary" routerLink="/cadastros/alunos">Voltar</a>
+  @if (podeEditar() && aluno(); as a) {
+    <a class="btn btn-secondary" [routerLink]="['/cadastros/alunos', a.id, 'editar']">Editar</a>
+    <button
+      type="button"
+      [class]="a.ativo ? 'btn btn-danger' : 'btn btn-secondary'"
+      (click)="alternar()"
+    >
+      {{ a.ativo ? 'Desativar' : 'Reativar' }}
+    </button>
+  }
+</app-page-header>
+
+@if (aluno(); as a) {
+  <app-form-secao titulo="Dados do aluno">
+    <dl>
+      <div>
+        <dt>Matrícula</dt>
+        <dd class="mono">{{ a.matricula }}</dd>
+      </div>
+      <div>
+        <dt>Data de nascimento</dt>
+        <dd>{{ a.dataNascimento | dataBr }}</dd>
+      </div>
+      <div>
+        <dt>Unidade</dt>
+        <dd>{{ turma()?.unidadeNome ?? '—' }}</dd>
+      </div>
+      <div>
+        <dt>Turma</dt>
+        <dd>
+          @if (turma(); as t) {
+            <a [routerLink]="['/cadastros/turmas', t.id]">{{ t.serie }} {{ t.nome }}</a>
+            · {{ t.anoLetivo }} · {{ t.turno }}
+          } @else {
+            —
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Situação</dt>
+        <dd>
+          <app-estado maquina="aluno" [estado]="a.situacao" />
+          <br /><small>{{ efeito[a.situacao] }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Cadastro</dt>
+        <dd>
+          <span [class]="a.ativo ? 'pill pill-success' : 'pill pill-neutral'">
+            {{ a.ativo ? 'Ativo' : 'Inativo' }}
+          </span>
+        </dd>
+      </div>
+      <div>
+        <dt>Criado em</dt>
+        <dd>{{ a.criadoEm | dataHora }}</dd>
+      </div>
+      <div>
+        <dt>Atualizado em</dt>
+        <dd>{{ a.atualizadoEm | dataHora }}</dd>
+      </div>
+    </dl>
+  </app-form-secao>
+}

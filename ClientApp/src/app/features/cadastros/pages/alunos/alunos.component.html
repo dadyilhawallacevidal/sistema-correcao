@@ -1,0 +1,22 @@
+<app-page-header titulo="Alunos" descricao="Cadastro por matrícula, turma e situação.">
+  @if (podeEditar()) {
+    <a class="btn btn-secondary" routerLink="/cadastros/importacao">Importar XLSX</a>
+    <a class="btn btn-primary" routerLink="/cadastros/alunos/novo">+ Novo aluno</a>
+  }
+</app-page-header>
+
+<form class="card card-body row filtros" [formGroup]="filtro">
+  @if (!restrito()) {
+    <app-seletor [fonte]="unidades" rotulo="Unidade" formControlName="unidadeId" />
+  }
+  <app-seletor [fonte]="turmas" rotulo="Turma" formControlName="turmaId" />
+</form>
+
+<app-consulta
+  rotuloBusca="Buscar por nome ou matrícula"
+  vazio="Nenhum aluno encontrado."
+  [colunas]="colunas"
+  [buscar]="buscar"
+  [filtros]="filtros"
+  [acoes]="acoes"
+/>
