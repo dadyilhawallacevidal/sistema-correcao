@@ -213,4 +213,34 @@ public class ProcessadorLogoTestes
 
         Assert.DoesNotContain("xmlns:p", limpo);
     }
+
+    [Theory]
+    [InlineData("@im<x>z</x>port \"http://evil.test/a.css\";")]
+    [InlineData("@im<g/>port \"http://evil.test/a.css\";")]
+    [InlineData("@im<g>z</g>port \"http://evil.test/a.css\";")]
+    [InlineData(".a{fill:u<x>z</x>rl(http://evil.test/p)}")]
+    [InlineData(".a{fill:u<g/>rl(http://evil.test/p)}")]
+    [InlineData(".a{width:expres<x/>sion(alert(1))}")]
+    [InlineData(".a{fill:u<!-- -->rl(http://evil.test/p)}")]
+    [InlineData(".a{fill:u<![CDATA[rl(http://evil.test/p)}]]>")]
+    [InlineData("<g>@import \"http://evil.test/a.css\";</g>")]
+    public void Processar_SvgComCssExternoPartidoPorFilhos_NaoDeveDeixarPassar(string css)
+    {
+        var limpo = Sanitizar(Abre + "<style>" + css + "</style><rect/></svg>");
+
+        foreach (var proibido in new[] { "evil.test", "@import", "url(", "expression" })
+        {
+            Assert.DoesNotContain(proibido, limpo, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Contains("rect", limpo);
+    }
+
+    [Fact]
+    public void Processar_SvgComFilhosDentroDeStyle_DeveManterSoOTexto()
+    {
+        var limpo = Sanitizar(Abre + "<style>.a{fill:<g>x</g><![CDATA[#123456}]]></style></svg>");
+
+        Assert.Contains("<style>.a{fill:#123456}</style>", limpo);
+    }
 }

@@ -163,7 +163,18 @@ internal static partial class SanitizadorSvg
     private static bool Permitido(XElement elemento)
         => elemento.Name.Namespace == Svg
             && ElementosPermitidos.Contains(elemento.Name.LocalName)
-            && (elemento.Name.LocalName != "style" || CssSeguro(elemento.Value));
+            && (elemento.Name.LocalName != "style" || FolhaDeEstiloSegura(elemento));
+
+    /// <summary>
+    /// Deixa no <c>style</c> só o próprio texto antes de validar: um filho removido depois poderia
+    /// emendar as duas metades de um <c>@import</c>. Valida exatamente o que será gravado.
+    /// </summary>
+    private static bool FolhaDeEstiloSegura(XElement estilo)
+    {
+        var css = string.Concat(estilo.Nodes().OfType<XText>().Select(t => t.Value));
+        estilo.ReplaceNodes(new XText(css));
+        return CssSeguro(css);
+    }
 
     private static void LimparAtributos(XElement elemento)
     {
