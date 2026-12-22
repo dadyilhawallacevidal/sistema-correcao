@@ -1,0 +1,103 @@
+<app-page-header titulo="Resultados" [descricao]="descricao()">
+  @if (simulado()) {
+    <button
+      type="button"
+      class="btn btn-secondary"
+      [disabled]="exportando()"
+      (click)="exportarRecorte()"
+    >
+      Exportar CSV
+    </button>
+  }
+  @if (podeRecalcular()) {
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="resumo()?.recalculando"
+      (click)="recalcular()"
+    >
+      Recalcular
+    </button>
+  }
+</app-page-header>
+
+<app-filtros-resultados [form]="form" />
+
+@if (!simuladoId()) {
+  <app-aviso>Escolha um simulado para consultar os resultados.</app-aviso>
+} @else if (erro()) {
+  <app-aviso tipo="danger">{{ erro() }}</app-aviso>
+} @else if (resumo(); as r) {
+  <app-acompanhar-job
+    class="graficos"
+    titulo="Recálculo dos resultados"
+    [jobId]="jobId()"
+    [permiteReprocessar]="podeRecalcular()"
+    (concluido)="atualizar()"
+  />
+  @if (r.recalculando && !jobId()) {
+    <app-aviso tipo="warning">
+      Há um recálculo em andamento: os números podem mudar.
+      <button type="button" class="btn btn-sm btn-secondary" (click)="atualizar()">
+        Atualizar
+      </button>
+    </app-aviso>
+  }
+  @if (simulado()?.situacao === 'Rascunho') {
+    <app-aviso>O simulado está em rascunho: ainda não há resultados.</app-aviso>
+  } @else if (simulado()?.situacao === 'EmAplicacao') {
+    <app-aviso>Simulado em aplicação: resultados parciais.</app-aviso>
+  }
+
+  <app-resumo-geral [resumo]="r" />
+  <div class="grade-2 graficos">
+    <app-grafico-distribuicao [distribuicao]="r.distribuicao" />
+    <app-grafico-disciplinas [disciplinas]="notasDisciplinas()" />
+  </div>
+  @if (r.questoes?.length) {
+    <app-grafico-questoes [questoes]="r.questoes!" />
+  }
+
+  <app-abas [abas]="abas()" />
+  @if (visaoAtual() === 'alunos' && turmaEscolhida()) {
+    <h2 class="graficos">Alunos da turma {{ turmaEscolhida() }}</h2>
+  }
+  @for (chave of [chaveTabela()]; track chave) {
+    @switch (visaoAtual()) {
+      @case ('turmas') {
+        <app-consulta
+          rotuloBusca="Buscar turma"
+          vazio="Nenhuma turma com participantes."
+          [colunas]="colunasTurmas()"
+          [buscar]="buscarTurmas"
+          [acoes]="acoesTurmas"
+          [chave]="chaveTurma"
+        />
+      }
+      @case ('unidades') {
+        <app-consulta
+          rotuloBusca="Buscar unidade"
+          vazio="Nenhuma unidade com participantes."
+          [colunas]="colunasUnidades()"
+          [buscar]="buscarUnidades"
+          [acoes]="acoesUnidades"
+          [chave]="chaveUnidade"
+        />
+      }
+      @default {
+        <app-consulta
+          rotuloBusca="Buscar por nome ou matrícula"
+          vazio="Nenhum aluno encontrado."
+          ordenacaoInicial="nome"
+          [filtros]="filtrosAlunos"
+          [colunas]="colunasAlunos()"
+          [buscar]="buscarAlunos"
+          [acoes]="acoesAlunos"
+          [chave]="chaveAluno"
+        />
+      }
+    }
+  }
+} @else {
+  <p class="muted" aria-busy="true">Carregando…</p>
+}

@@ -1,13 +1,19 @@
 import { Routes } from '@angular/router';
 
-const emConstrucao = () =>
-  import('@shared/components/em-construcao').then((m) => m.EmConstrucaoComponent);
-
 /** Montadas em `/resultados` (Leitor). */
 export const RESULTADOS_ROUTES: Routes = [
   {
     path: '',
     data: { titulo: 'Resultados', trilha: 'Análise · Resultados' },
-    loadComponent: emConstrucao,
+    loadComponent: () =>
+      import('./pages/resultados/resultados.component').then((m) => m.ResultadosComponent),
+  },
+  {
+    path: ':simuladoId/alunos/:alunoId',
+    data: { titulo: 'Resultado do aluno', trilha: 'Análise · Resultados' },
+    loadComponent: () =>
+      import('./pages/resultado-aluno/resultado-aluno.component').then(
+        (m) => m.ResultadoAlunoComponent,
+      ),
   },
 ];

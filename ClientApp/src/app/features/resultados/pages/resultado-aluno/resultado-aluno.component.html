@@ -1,0 +1,76 @@
+<app-page-header [titulo]="titulo()" [descricao]="descricao()">
+  @if (resultado(); as r) {
+    <app-estado maquina="resultado" [estado]="r.situacao" />
+  }
+  <a class="btn btn-secondary" routerLink="/resultados" [queryParams]="voltar()">Voltar</a>
+</app-page-header>
+
+@if (erro()) {
+  <app-aviso tipo="danger">{{ erro() }}</app-aviso>
+} @else if (resultado(); as r) {
+  @switch (r.situacao) {
+    @case ('NaoCorrigido') {
+      <app-aviso tipo="warning"
+        >Não corrigido. Marcação que impediu a correção: <strong>{{ motivo() }}</strong>.</app-aviso
+      >
+    }
+    @case ('Pendente') {
+      <app-aviso tipo="warning"
+        >Cartão em revisão: a nota sai quando as pendências forem decididas.</app-aviso
+      >
+    }
+    @case ('Erro') {
+      <app-aviso tipo="danger"
+        >Não foi possível corrigir: {{ motivo() || 'erro na correção' }}.</app-aviso
+      >
+    }
+    @case ('SemCartao') {
+      <app-aviso>Nenhum cartão deste aluno foi lido neste simulado.</app-aviso>
+    }
+  }
+  @if (flags().length) {
+    <p class="bloco">
+      Marcações do quadro do aplicador:
+      @for (flag of flags(); track flag) {
+        <span class="pill pill-neutral">{{ flag }}</span>
+      }
+    </p>
+  }
+
+  @if (r.situacao === 'Corrigido') {
+    @if (indicadores(); as i) {
+      <div class="grade-kpi bloco">
+        <app-kpi rotulo="Nota" [valor]="i.nota" [detalhe]="i.maxima" [destaque]="true" />
+        <app-kpi rotulo="Acertos" [valor]="i.acertos" />
+        <app-kpi rotulo="Erros" [valor]="i.erros" />
+        <app-kpi rotulo="Em branco" [valor]="i.brancos" />
+        <app-kpi rotulo="Rasuras" [valor]="i.rasuras" />
+        <app-kpi rotulo="Anuladas" [valor]="i.anuladas" />
+      </div>
+    }
+    <app-grafico-disciplinas
+      class="bloco"
+      titulo="Nota por disciplina"
+      [disciplinas]="notasDisciplinas()"
+    />
+    <div class="card bloco">
+      <div class="card-head"><h3>Por disciplina</h3></div>
+      <app-tabela-disciplinas [disciplinas]="r.disciplinas" />
+    </div>
+    <div class="card bloco">
+      <div class="card-head"><h3>Respostas × gabarito</h3></div>
+      <div class="card-body">
+        @if (anuladas()) {
+          <app-aviso>Anuladas (pontuam para todos): questões {{ anuladas() }}.</app-aviso>
+        }
+        <app-grade-respostas [questoes]="r.questoes" />
+      </div>
+      <app-tabela-questoes [questoes]="r.questoes" />
+    </div>
+  }
+  @if (calculadoEm()) {
+    <small>Calculado em {{ calculadoEm() }}.</small>
+  }
+} @else {
+  <p class="muted" aria-busy="true">Carregando…</p>
+}
