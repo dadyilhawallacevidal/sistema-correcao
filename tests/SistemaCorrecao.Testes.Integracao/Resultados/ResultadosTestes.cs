@@ -503,10 +503,51 @@ public sealed class ResultadosTestes(ApiFixture api) : TesteDeApi(api)
         Assert.Equal(0, pagina.Em("total").GetInt32());
         var resumo = await c.Admin.Enviar("GET", c.Rota("resumo")).Json(200);
         Assert.Equal(0, resumo.Em("participantes").GetInt32());
+        SemGabarito(resumo);
         await c.Admin.Enviar("GET", c.Rota($"resultados/{c.AlunoId(c.Ana)}")).Json(404);
         var erro = await c.Admin.Enviar("POST", c.Rota("recalcular")).Json(409);
         Assert.Equal("estado-invalido", erro.Texto("codigo"));
         await c.Admin.Enviar("POST", "/simulados/abc/recalcular").Json(400);
+    }
+
+    [Theory]
+    [InlineData(SituacaoSimulado.Rascunho)]
+    [InlineData(SituacaoSimulado.EmAplicacao)]
+    public async Task Sem_participantes_o_resumo_nao_traz_o_gabarito(SituacaoSimulado situacao)
+    {
+        await using var c = await CenarioAsync();
+        c.Situacao(situacao);
+        c.SemParticipantes(turmaNaUnidade1: true);
+
+        foreach (var http in new[] { c.Admin, c.Como(M.Restrito.Http) })
+        {
+            var resumo = await http.Enviar("GET", c.Rota("resumo")).Json(200);
+            Assert.Equal(0, resumo.Em("participantes").GetInt32());
+            SemGabarito(resumo);
+        }
+    }
+
+    [Theory]
+    [InlineData(SituacaoSimulado.Rascunho)]
+    [InlineData(SituacaoSimulado.EmAplicacao)]
+    public async Task Restrito_sem_turma_no_simulado_recebe_404_mesmo_sem_participantes(SituacaoSimulado situacao)
+    {
+        await using var c = await CenarioAsync();
+        c.Situacao(situacao);
+        c.SemParticipantes(turmaNaUnidade1: false);
+
+        foreach (var rota in Leituras)
+        {
+            await c.Como(M.Restrito.Http).Enviar("GET", c.Rota(rota)).Json(404);
+        }
+
+        await c.Admin.Enviar("GET", c.Rota("resumo")).Json(200);
+    }
+
+    private static void SemGabarito(JsonElement resumo)
+    {
+        Assert.Equal(JsonValueKind.Null, resumo.Em("notaMaxima").ValueKind);
+        Assert.Empty(resumo.GetProperty("questoes").EnumerateArray());
     }
 
     [Fact]

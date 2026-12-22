@@ -26,8 +26,9 @@ public sealed record SimuladoComParticipantes(SimuladoRef Simulado, IReadOnlyLis
 public interface IParticipantesDoSimulado
 {
     /// <summary>
-    /// Simulado do cliente ativo e os participantes visíveis: 404 se não existe ou se, para quem é restrito a
-    /// uma unidade, só tem participantes de outras. Em rascunho, ninguém.
+    /// Simulado do cliente ativo e os participantes visíveis. 404 se não existe ou se, para quem é restrito a
+    /// uma unidade, não há participante dela e o simulado não tem turma nela (ou os participantes são todos de
+    /// outras). Em rascunho, ninguém.
     /// </summary>
     Task<SimuladoComParticipantes> CarregarAsync(Guid simuladoId, CancellationToken ct);
 }
@@ -45,7 +46,7 @@ public sealed class ParticipantesDoSimulado(
         if (contexto.UnidadeId is { } unidade)
         {
             var daUnidade = participantes.Where(p => p.UnidadeId == unidade).ToList();
-            if (daUnidade.Count == 0 && participantes.Count > 0)
+            if (daUnidade.Count == 0 && (participantes.Count > 0 || !simulado.UnidadeIds.Contains(unidade)))
             {
                 throw Erro.NaoEncontrado();
             }

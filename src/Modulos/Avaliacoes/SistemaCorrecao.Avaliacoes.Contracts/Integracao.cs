@@ -9,7 +9,11 @@ public sealed record SimuladoRef(
     string Nome,
     int AnoLetivo,
     SituacaoSimulado Situacao,
-    bool Ativo);
+    bool Ativo)
+{
+    /// <summary>Unidades das turmas do simulado: quem consulta aplica o escopo de unidade.</summary>
+    public IReadOnlyList<long> UnidadeIds { get; init; } = [];
+}
 
 public sealed record QuestaoRef(int Numero, char? Gabarito, string Disciplina, string? Assunto, decimal? Peso, bool Anulada);
 

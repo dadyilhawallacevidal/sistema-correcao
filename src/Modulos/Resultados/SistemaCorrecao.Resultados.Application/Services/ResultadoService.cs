@@ -73,7 +73,8 @@ public sealed class ResultadoService(
         var dados = await participantes.CarregarAsync(simuladoId, ct);
         var grupo = Filtrar(dados.Participantes, filtro.UnidadeId, filtro.TurmaId).ToList();
         var agregado = AgregadorDeResultados.Resumir([.. grupo.Select(p => p.Resultado)]);
-        var prova = await avaliacoes.ProvaAsync(dados.Simulado.Id, ct);
+        // Sem participante visível (rascunho, ou nenhum cartão gerado) o resumo não revela o gabarito.
+        var prova = dados.Participantes.Count == 0 ? null : await avaliacoes.ProvaAsync(dados.Simulado.Id, ct);
 
         return new ResumoSimuladoResponse(
             agregado.Participantes,

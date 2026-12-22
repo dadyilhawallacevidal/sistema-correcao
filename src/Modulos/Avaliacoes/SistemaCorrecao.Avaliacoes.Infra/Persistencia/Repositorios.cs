@@ -22,7 +22,7 @@ public sealed class SimuladoRepositorio(AppDbContext db) : ISimuladoRepositorio
         => ComTurmas.AsNoTracking().FirstOrDefaultAsync(s => s.Codigo == codigo, ct);
 
     public async Task<IReadOnlyList<Simulado>> ListarPorIdAsync(IReadOnlyCollection<long> ids, CancellationToken ct)
-        => await db.Set<Simulado>().AsNoTracking().Where(s => ids.Contains(s.Id)).ToListAsync(ct);
+        => await ComTurmas.AsNoTracking().Where(s => ids.Contains(s.Id)).ToListAsync(ct);
 
     public async Task<Pagina<Simulado>> ListarAsync(Consulta consulta, FiltroDeSimulados filtro, CancellationToken ct)
     {

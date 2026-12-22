@@ -105,6 +105,17 @@ public sealed class CenarioDeResultados : IAsyncDisposable
             [.. letras.Select((letra, i) => new QuestaoRef(
                 i + 1, letra, i < 2 ? "Língua Portuguesa" : "Matemática", null, null, anuladas.Contains(i + 1)))]);
 
+    /// <summary>Simulado sem cartão gerado: só as turmas, de todas as unidades ou só as da segunda.</summary>
+    public void SemParticipantes(bool turmaNaUnidade1)
+    {
+        Dados.Participantes[Simulado] = [];
+        if (!turmaNaUnidade1)
+        {
+            var atual = Dados.Simulados[0];
+            Dados.Simulados[0] = atual with { UnidadeIds = [Dados.Turmas.Single(t => t.Nome == "B").UnidadeId] };
+        }
+    }
+
     public void Situacao(SituacaoSimulado situacao)
     {
         var atual = Dados.Simulados[0];
@@ -195,7 +206,10 @@ public sealed class CenarioDeResultados : IAsyncDisposable
             new(Ana, turmaA.Id, unidade1), new(Bruno, turmaA.Id, unidade1),
             new(Carla, turmaB.Id, unidade2), new(Davi, turmaB.Id, unidade2),
         ];
-        Dados.Simulados.Add(new SimuladoRef(Simulado, SimuladoId, 7, "Diagnóstica", 2027, SituacaoSimulado.EmAplicacao, true));
+        Dados.Simulados.Add(new SimuladoRef(Simulado, SimuladoId, 7, "Diagnóstica", 2027, SituacaoSimulado.EmAplicacao, true)
+        {
+            UnidadeIds = [unidade1, unidade2],
+        });
         Gabarito("ABCD");
         DarCartao(Ana, "ABCD");
         DarCartao(Bruno, "AB*D");
