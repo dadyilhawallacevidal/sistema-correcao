@@ -8,14 +8,21 @@ on:
 permissions:
   contents: read
 
+# Segredo exigido: GH_PAT, um token com "Contents: read" neste repositório e no OMR-Engine (o motor é um
+# submódulo privado, que o GITHUB_TOKEN do workflow não alcança).
 jobs:
   backend:
     runs-on: ubuntu-latest
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
+      # O checkout não traz as tags do motor; a versão dele não importa para compilar aqui.
+      MinVerSkip: "true"
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.GH_PAT }}
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
@@ -25,6 +32,16 @@ jobs:
         run: dotnet test --project tests/SistemaCorrecao.Testes.Unidade --no-build --configuration Release
       - name: Testes de integração (PostgreSQL via Testcontainers)
         run: dotnet test --project tests/SistemaCorrecao.Testes.Integracao --no-build --configuration Release
+
+  imagem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.GH_PAT }}
+      - name: Imagem Docker (só validação, sem push)
+        run: docker build -t sistema-correcao:ci .
 
   frontend:
     runs-on: ubuntu-latest
