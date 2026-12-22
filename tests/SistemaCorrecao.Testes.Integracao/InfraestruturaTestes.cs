@@ -96,6 +96,35 @@ public sealed class InfraestruturaTestes(ApiFixture api)
     }
 
     [Theory]
+    [InlineData("Production")]
+    [InlineData("Testing")]
+    public void Fora_de_Development_sem_origem_de_CORS_a_API_nao_sobe(string ambiente)
+    {
+        using var fabrica = api.CriarFabrica(new() { ["Cors:Origens:0"] = null }, ambiente);
+
+        var erro = Record.Exception(() => fabrica.CreateClient());
+
+        Assert.Contains("Cors__Origens__0", Assert.IsType<InvalidOperationException>(erro).Message);
+    }
+
+    [Theory]
+    [InlineData("Development", null, "http://localhost:4200", true)]
+    [InlineData("Production", "https://app.cliente.test", "https://app.cliente.test", true)]
+    [InlineData("Production", "https://app.cliente.test", "http://localhost:4200", false)]
+    public async Task Origem_de_CORS_so_tem_padrao_em_Development(
+        string ambiente, string? configurada, string origem, bool liberada)
+    {
+        await using var fabrica = api.CriarFabrica(new() { ["Cors:Origens:0"] = configurada }, ambiente);
+        var preflight = new HttpRequestMessage(HttpMethod.Options, "/api/v1/auth/login");
+        preflight.Headers.Add("Origin", origem);
+        preflight.Headers.Add("Access-Control-Request-Method", "POST");
+
+        using var resposta = await fabrica.CreateClient().SendAsync(preflight, Ct);
+
+        Assert.Equal(liberada, resposta.Headers.Contains("Access-Control-Allow-Origin"));
+    }
+
+    [Theory]
     [InlineData("rastreio-123", true)]
     [InlineData("injecao <script>", false)]
     public async Task Toda_resposta_traz_correlation_id(string enviado, bool mantido)

@@ -59,6 +59,7 @@ public sealed class ApiFixture : IAsyncLifetime
             ["Banco:MigrarNaInicializacao"] = "true",
             ["Jwt:Chave"] = ChaveJwt,
             ["Seguranca:IteracoesHash"] = "1000",
+            ["Cors:Origens:0"] = "http://localhost:4200",
             // No TestServer a suíte inteira vem do mesmo "IP"; o limite real é testado à parte.
             ["Seguranca:TentativasPorIp"] = "100000",
             ["Armazenamento:Caminho"] = PastaDeArquivos,

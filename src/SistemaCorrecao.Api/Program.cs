@@ -76,9 +76,16 @@ services.AddControllers(o =>
 services.AddExceptionHandler<TratadorDeExcecoes>();
 services.AddProblemDetails();
 
-var origens = builder.Configuration.GetSection("Cors:Origens").Get<string[]>() is { Length: > 0 } configuradas
-    ? configuradas
-    : ["http://localhost:4200"];
+// Só Development tem origem padrão; nos demais ambientes, sem configuração a API não sobe.
+string[] origens = [.. (builder.Configuration.GetSection("Cors:Origens").Get<string[]>() ?? [])
+    .Where(o => !string.IsNullOrWhiteSpace(o))];
+if (origens.Length == 0)
+{
+    origens = builder.Environment.IsDevelopment()
+        ? ["http://localhost:4200"]
+        : throw new InvalidOperationException("Defina Cors__Origens__0 com a origem do Angular.");
+}
+
 services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins(origens)
     .AllowAnyHeader()
