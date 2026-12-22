@@ -36,19 +36,19 @@ public sealed class AutenticacaoService(
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct)
     {
         var email = Usuario.NormalizarEmail(request.Email!);
-        await ExigirSemBloqueioAsync(email, ct);
+        await ReservarTentativaAsync(email, ct);
 
         var usuario = await usuarios.ObterPorEmailAsync(email, ct);
         if (usuario is null)
         {
             hash.VerificarFicticio(request.Senha!);
-            throw await RegistrarFalhaAsync(email, null, ct);
+            throw await RecusarCredenciaisAsync(email, null, ct);
         }
 
         var dominio = TextoHelper.OpcionalMinusculo(request.Dominio);
         if (!hash.Verificar(usuario.SenhaHash, request.Senha!) || !await DominioPermiteAsync(usuario, dominio, ct))
         {
-            throw await RegistrarFalhaAsync(email, usuario, ct);
+            throw await RecusarCredenciaisAsync(email, usuario, ct);
         }
 
         await tentativas.LimparAsync(email, ct);
@@ -170,17 +170,16 @@ public sealed class AutenticacaoService(
             throw Erro.EmpresaInativa();
         }
 
-        await ExigirSemBloqueioAsync(usuario.Email, ct);
-
         var falhas = PoliticaSenha.Validar(request.NovaSenha, usuario.Email, request.SenhaAtual);
         if (falhas.Count > 0)
         {
             throw Erro.Validacao(new Dictionary<string, string[]> { ["novaSenha"] = [.. falhas] });
         }
 
+        await ReservarTentativaAsync(usuario.Email, ct);
         if (!hash.Verificar(usuario.SenhaHash, request.SenhaAtual!))
         {
-            throw await RegistrarFalhaAsync(usuario.Email, usuario, ct);
+            throw await RecusarCredenciaisAsync(usuario.Email, usuario, ct);
         }
 
         await tentativas.LimparAsync(usuario.Email, ct);
@@ -236,18 +235,17 @@ public sealed class AutenticacaoService(
             .Select(c => new ClienteDisponivel(c.PublicId, c.Nome, c.Slug, UrlLogo.Cliente(c.PublicId, c.LogoHash), null))];
     }
 
-    private async Task ExigirSemBloqueioAsync(string email, CancellationToken ct)
+    /// <summary>A tentativa conta antes do hash; o sucesso zera a contagem.</summary>
+    private async Task ReservarTentativaAsync(string email, CancellationToken ct)
     {
-        var bloqueadoAte = await tentativas.ObterBloqueioAsync(email, ct);
-        if (bloqueadoAte is { } ate && ate > Agora)
+        if (await tentativas.ReservarAsync(email, Agora, ct) is { } ate)
         {
             throw Erro.MuitasTentativas(ate - Agora);
         }
     }
 
-    private async Task<ErroAplicacaoException> RegistrarFalhaAsync(string email, Usuario? usuario, CancellationToken ct)
+    private async Task<ErroAplicacaoException> RecusarCredenciaisAsync(string email, Usuario? usuario, CancellationToken ct)
     {
-        await tentativas.RegistrarFalhaAsync(email, Agora, ct);
         await auditoria.RegistrarAsync(
             new EventoAuditoria(TiposAuditoria.LoginFalhou, usuario?.Id, usuario?.EmpresaId, Email: email), ct);
         return Erro.CredenciaisInvalidas();

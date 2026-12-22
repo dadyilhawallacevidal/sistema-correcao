@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.RateLimiting;
 using SistemaCorrecao.Api.Seguranca;
 using SistemaCorrecao.Identidade.Contracts;
 
@@ -13,6 +14,7 @@ public sealed class AuthController(IAutenticacaoService autenticacao) : Controll
 {
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(LimiteDeLogin.Politica)]
     public Task<AuthResponse> Login(LoginRequest request, CancellationToken ct) => autenticacao.LoginAsync(request, ct);
 
     [HttpPost("refresh")]

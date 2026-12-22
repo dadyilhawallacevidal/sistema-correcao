@@ -79,9 +79,11 @@ public interface ISessaoRepositorio
 
 public interface ITentativaLoginRepositorio
 {
-    Task<DateTime?> ObterBloqueioAsync(string email, CancellationToken ct);
-
-    Task RegistrarFalhaAsync(string email, DateTime agora, CancellationToken ct);
+    /// <summary>
+    /// Conta a tentativa de forma atômica, antes de a senha ser conferida: em paralelo, só o limite passa.
+    /// </summary>
+    /// <returns>Nulo se a senha pode ser conferida; senão, o fim do bloqueio.</returns>
+    Task<DateTime?> ReservarAsync(string email, DateTime agora, CancellationToken ct);
 
     Task LimparAsync(string email, CancellationToken ct);
 }

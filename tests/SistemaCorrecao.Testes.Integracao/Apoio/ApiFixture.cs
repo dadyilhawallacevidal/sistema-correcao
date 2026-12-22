@@ -59,6 +59,8 @@ public sealed class ApiFixture : IAsyncLifetime
             ["Banco:MigrarNaInicializacao"] = "true",
             ["Jwt:Chave"] = ChaveJwt,
             ["Seguranca:IteracoesHash"] = "1000",
+            // No TestServer a suíte inteira vem do mesmo "IP"; o limite real é testado à parte.
+            ["Seguranca:TentativasPorIp"] = "100000",
             ["Armazenamento:Caminho"] = PastaDeArquivos,
             ["AdminGeral:Email"] = EmailAdmin,
             ["AdminGeral:Senha"] = SenhaSemeada,
@@ -71,7 +73,8 @@ public sealed class ApiFixture : IAsyncLifetime
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment(ambiente);
-            foreach (var (chave, valor) in configuracao)
+            // Valor nulo nos ajustes devolve a chave ao padrão da aplicação.
+            foreach (var (chave, valor) in configuracao.Where(c => c.Value is not null))
             {
                 builder.UseSetting(chave, valor);
             }

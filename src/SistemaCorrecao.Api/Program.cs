@@ -36,6 +36,7 @@ services.AdicionarDados(p => p.GetRequiredService<IConfiguration>().GetConnectio
 services.AdicionarModuloIdentidade();
 services.AdicionarModuloTenancy();
 services.AdicionarSeguranca(builder.Configuration);
+services.AdicionarLimiteDeLogin(builder.Configuration);
 services.AdicionarTarefasEmSegundoPlano();
 
 services.Configure<OpcoesArmazenamento>(builder.Configuration.GetSection(OpcoesArmazenamento.Secao));
@@ -97,6 +98,8 @@ services.AddSwaggerGen(o =>
 
 var app = builder.Build();
 
+// Antes de tudo: o limite por IP precisa do IP do cliente, não o do proxy.
+app.UseForwardedHeaders();
 app.UseMiddleware<CorrelacaoMiddleware>();
 // Por fora do tratador de exceções: assim o log vê o status final, não um 500 antes da tradução.
 app.UseSerilogRequestLogging();
@@ -126,6 +129,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseRouting();
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<ContextoMiddleware>();
 app.UseAuthorization();

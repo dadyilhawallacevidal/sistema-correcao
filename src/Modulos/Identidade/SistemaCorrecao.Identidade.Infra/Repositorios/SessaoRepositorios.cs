@@ -97,20 +97,33 @@ public sealed class SessaoRepositorio(AppDbContext db) : ISessaoRepositorio
 
 public sealed class TentativaLoginRepositorio(AppDbContext db) : ITentativaLoginRepositorio
 {
-    public Task<DateTime?> ObterBloqueioAsync(string email, CancellationToken ct)
-        => db.TentativasLogin.Where(t => t.Email == email).Select(t => t.BloqueadoAte).FirstOrDefaultAsync(ct);
-
-    public async Task RegistrarFalhaAsync(string email, DateTime agora, CancellationToken ct)
+    public async Task<DateTime?> ReservarAsync(string email, DateTime agora, CancellationToken ct)
     {
-        // Incremento atômico: falhas em paralelo não se perdem.
-        await db.Database.ExecuteSqlAsync(
-            $"INSERT INTO tentativa_login (email, falhas, bloqueado_ate, atualizado_em) VALUES ({email}, 1, NULL, {agora}) ON DUPLICATE KEY UPDATE falhas = falhas + 1, atualizado_em = {agora}",
-            ct);
-
         var bloqueadoAte = agora.Add(TentativaLogin.Bloqueio);
-        await db.Database.ExecuteSqlAsync(
-            $"UPDATE tentativa_login SET bloqueado_ate = {bloqueadoAte}, falhas = 0 WHERE email = {email} AND falhas >= {TentativaLogin.MaximoFalhas}",
-            ct);
+        while (true)
+        {
+            await db.Database.ExecuteSqlAsync(
+                $"INSERT INTO tentativa_login (email, falhas, bloqueado_ate, atualizado_em) VALUES ({email}, 0, NULL, {agora}) ON DUPLICATE KEY UPDATE falhas = falhas",
+                ct);
+
+            // O UPDATE trava a linha, então as simultâneas entram uma a uma. O MySQL aplica o SET em
+            // ordem: bloqueado_ate ainda vê o valor antigo de falhas.
+            var contadas = await db.Database.ExecuteSqlAsync(
+                $"UPDATE tentativa_login SET bloqueado_ate = IF(falhas + 1 >= {TentativaLogin.MaximoFalhas}, {bloqueadoAte}, NULL), falhas = IF(falhas + 1 >= {TentativaLogin.MaximoFalhas}, 0, falhas + 1), atualizado_em = {agora} WHERE email = {email} AND (bloqueado_ate IS NULL OR bloqueado_ate <= {agora})",
+                ct);
+            if (contadas == 1)
+            {
+                return null;
+            }
+
+            var vigente = await db.TentativasLogin.Where(t => t.Email == email).Select(t => t.BloqueadoAte).FirstOrDefaultAsync(ct);
+            if (vigente > agora)
+            {
+                return vigente;
+            }
+
+            // A linha foi apagada por um login bem-sucedido no meio do caminho: conta de novo.
+        }
     }
 
     public Task LimparAsync(string email, CancellationToken ct)

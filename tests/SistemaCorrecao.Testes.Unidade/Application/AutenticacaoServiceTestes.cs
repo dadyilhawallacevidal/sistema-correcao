@@ -29,13 +29,13 @@ public class AutenticacaoServiceTestes
         var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(() => _c.Autenticacao.LoginAsync(Login(email, dominio, senha), Ct));
 
         Assert.Equal("credenciais-invalidas", erro.Codigo);
-        await _c.Tentativas.Received(1).RegistrarFalhaAsync(email, _c.Agora, Arg.Any<CancellationToken>());
+        await _c.Tentativas.Received(1).ReservarAsync(email, _c.Agora, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task LoginAsync_ComEmailBloqueado_DeveResponderMuitasTentativasSemConferirSenha()
     {
-        _c.Tentativas.ObterBloqueioAsync("u1@x.com", Arg.Any<CancellationToken>()).Returns(_c.Agora.AddMinutes(10));
+        _c.Tentativas.ReservarAsync("u1@x.com", _c.Agora, Arg.Any<CancellationToken>()).Returns(_c.Agora.AddMinutes(10));
 
         var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(() => _c.Autenticacao.LoginAsync(Login("u1@x.com"), Ct));
 
