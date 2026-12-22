@@ -22,10 +22,10 @@ export interface DisciplinaAluno {
   disciplina: string;
   nota: number;
   acertos: number;
-  erros?: number;
-  brancos?: number;
-  rasuras?: number;
-  anuladas?: number;
+  erros: number;
+  brancos: number;
+  rasuras: number;
+  anuladas: number;
   pontos: number;
   pontosPossiveis: number;
 }
@@ -53,7 +53,7 @@ export interface QuestaoResultado {
   numero: number;
   disciplina: string;
   resposta: string | null;
-  gabarito: string;
+  gabarito: string | null;
   classe: ClasseQuestao;
   peso: number | null;
   pontos: number;
@@ -63,7 +63,9 @@ export interface QuestaoResultado {
 /** `GET /simulados/{id}/resultados/{alunoId}`. */
 export interface ResultadoDetalhe extends Desempenho {
   aluno: { id: string; nome: string; matricula: string };
-  motivo?: string | null;
+  turmaNome: string;
+  unidadeNome: string;
+  motivo: string | null;
   cartaoId: string | null;
   flags: string[];
   disciplinas: DisciplinaAluno[];
@@ -80,6 +82,21 @@ export interface MediaDisciplina {
   media: number | null;
 }
 
+/** Acerto de uma questão no `/resumo` (adendo 1); os contadores são só dos `Corrigido`. */
+export interface QuestaoResumo {
+  numero: number;
+  disciplina: string;
+  gabarito: string | null;
+  /** Quem pontuou na questão: acerto ou anulada. */
+  acertos: number;
+  erros: number;
+  brancos: number;
+  rasuras: number;
+  /** De 0 a 100; `null` enquanto não houver cartão corrigido. */
+  percentualAcerto: number | null;
+  anulada: boolean;
+}
+
 /** `GET /simulados/{id}/resumo`. */
 export interface ResumoSimulado {
   participantes: number;
@@ -91,10 +108,13 @@ export interface ResumoSimulado {
   media: number | null;
   menor: number | null;
   maior: number | null;
+  notaMaxima: number | null;
   distribuicao: Distribuicao;
   disciplinas: MediaDisciplina[];
   pendencias: { revisao: number; alertas: number; erros: number };
   recalculando: boolean;
+  /** Vazia quando o simulado não tem prova. */
+  questoes: QuestaoResumo[];
 }
 
 export interface ResumoGrupo {

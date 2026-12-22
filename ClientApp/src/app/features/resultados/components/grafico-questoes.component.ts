@@ -1,6 +1,6 @@
 import { Component, computed, input, signal } from '@angular/core';
 import { formatarPercentual } from '@shared/utils/formatar';
-import { AcertoQuestao } from '../resultados.extensoes';
+import { QuestaoResumo } from '../models/resultados.model';
 
 /** Percentual de acerto de cada questão, com leitura no hover/foco e tabela. */
 @Component({
@@ -50,7 +50,11 @@ import { AcertoQuestao } from '../resultados.extensoes';
                 <tr>
                   <th>Questão</th>
                   <th>Disciplina</th>
+                  <th>Gabarito</th>
                   <th class="num">Acertos</th>
+                  <th class="num">Erros</th>
+                  <th class="num">Brancos</th>
+                  <th class="num">Rasuras</th>
                   <th class="num">Percentual</th>
                 </tr>
               </thead>
@@ -59,7 +63,11 @@ import { AcertoQuestao } from '../resultados.extensoes';
                   <tr>
                     <td>{{ q.numero }}{{ q.anulada ? ' (anulada)' : '' }}</td>
                     <td>{{ q.disciplina }}</td>
+                    <td>{{ q.gabarito }}</td>
                     <td class="num">{{ q.acertos }} de {{ q.total }}</td>
+                    <td class="num">{{ q.erros }}</td>
+                    <td class="num">{{ q.brancos }}</td>
+                    <td class="num">{{ q.rasuras }}</td>
                     <td class="num">{{ q.percentual }}</td>
                   </tr>
                 }
@@ -146,18 +154,23 @@ import { AcertoQuestao } from '../resultados.extensoes';
   `,
 })
 export class GraficoQuestoesComponent {
-  readonly questoes = input.required<AcertoQuestao[]>();
+  readonly questoes = input.required<QuestaoResumo[]>();
 
   protected readonly ativa = signal<number | null>(null);
   protected readonly barras = computed(() =>
     this.questoes().map((q) => {
-      const fracao = q.total ? q.acertos / q.total : 0;
-      const percentual = formatarPercentual(fracao);
+      const total = q.acertos + q.erros + q.brancos + q.rasuras;
+      const percentual = formatarPercentual(
+        q.percentualAcerto === null ? null : q.percentualAcerto / 100,
+      );
+      const gabarito = q.gabarito ?? '—';
       return {
         ...q,
+        gabarito,
+        total,
         percentual,
-        altura: fracao * 100,
-        descricao: `Questão ${q.numero} · ${q.disciplina} · ${percentual} (${q.acertos} de ${q.total})${q.anulada ? ' · anulada' : ''}`,
+        altura: q.percentualAcerto ?? 0,
+        descricao: `Questão ${q.numero} · ${q.disciplina} · gabarito ${gabarito} · ${percentual} (${q.acertos} de ${total})${q.anulada ? ' · anulada' : ''}`,
       };
     }),
   );

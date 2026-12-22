@@ -9,10 +9,12 @@ import {
   FiltroResultados,
   ResultadoAluno,
   ResultadoDetalhe,
+  ResumoSimulado,
   ResumoTurma,
   ResumoUnidade,
 } from '../models/resultados.model';
-import { ResumoComQuestoes } from '../resultados.extensoes';
+
+export type FormatoExportacao = 'csv' | 'xlsx';
 
 /** Contrato do piloto, seção 3.5 (itens 68 a 74). */
 @Injectable({ providedIn: 'root' })
@@ -30,8 +32,8 @@ export class ResultadosService {
     });
   }
 
-  resumo(simuladoId: string, context?: HttpContext): Observable<ResumoComQuestoes> {
-    return this.http.get<ResumoComQuestoes>(`${this.url(simuladoId)}/resumo`, { context });
+  resumo(simuladoId: string, context?: HttpContext): Observable<ResumoSimulado> {
+    return this.http.get<ResumoSimulado>(`${this.url(simuladoId)}/resumo`, { context });
   }
 
   turmas(simuladoId: string, filtro: ParametrosListagem = {}): Observable<Pagina<ResumoTurma>> {
@@ -46,15 +48,16 @@ export class ResultadosService {
     return this.http.post<{ jobId: string }>(`${this.url(simuladoId)}/recalcular`, null);
   }
 
-  /** Baixa o CSV (autenticado) e emite o nome do arquivo salvo. */
+  /** Baixa o arquivo (autenticado) e emite o nome salvo. */
   exportar(
     simuladoId: string,
     filtro: { unidadeId?: string; turmaId?: string } = {},
+    formato: FormatoExportacao = 'csv',
   ): Observable<string> {
     return this.downloads.baixar(
-      `${this.url(simuladoId)}/resultados.csv`,
+      `${this.url(simuladoId)}/resultados.${formato}`,
       filtro,
-      'resultados.csv',
+      `resultados.${formato}`,
     );
   }
 
