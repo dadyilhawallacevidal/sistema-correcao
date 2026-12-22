@@ -127,7 +127,9 @@ describe('reading services against the mock', () => {
       cartaoValidoId: DUPLICADO,
     });
 
-    await firstValueFrom(cartoes.descartar(SEM_QR, { motivo: 'Página repetida.', versao: 3 }));
+    // O contrato não diz se o fim do job muda a `versao`: relê, como a tela.
+    const { versao } = await obter(SEM_QR);
+    await firstValueFrom(cartoes.descartar(SEM_QR, { motivo: 'Página repetida.', versao }));
     const abertos = await firstValueFrom(alertas.listar({ tipo: 'Duplicado' }));
     expect(abertos.itens.map((a) => a.cartaoId)).toEqual([EM_REVISAO]);
   });

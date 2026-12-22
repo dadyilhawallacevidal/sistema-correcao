@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
   MARINA,
@@ -116,6 +117,21 @@ describe('reading pages', () => {
       await tecla('e');
       await tecla('a', { ctrlKey: true });
       expect(await questao(17)).toMatchObject({ resposta: 'Multipla' });
+    });
+
+    it('concludes the review and moves to the next card in the queue', async () => {
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await tecla('Enter');
+      botao(fixture.nativeElement, 'Concluir revisão').click();
+      // Há toast aberto (timer de 6 s): `whenStable` esperaria por ele.
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(navegar).toHaveBeenCalledWith(['/leitura/revisao', id(6003)], {
+          queryParamsHandling: 'preserve',
+        });
+      });
+      const cartao = await firstValueFrom(TestBed.inject(CartoesService).obter(cartaoId));
+      expect(cartao.estado).toBe('Revisado');
     });
 
     it('selects another question from the full list', async () => {
