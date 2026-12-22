@@ -3,6 +3,9 @@
     <app-estado maquina="simulado" [estado]="s.situacao" />
     <a class="btn btn-secondary" routerLink="/avaliacoes/simulados">Voltar à lista</a>
   </app-page-header>
+  @if (!s.ativo) {
+    <app-aviso tipo="warning">Este simulado foi excluído: só é possível consultar.</app-aviso>
+  }
   <app-abas [abas]="abas()" />
   @switch (aba()) {
     @case ('gabarito') {
