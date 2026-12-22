@@ -1,0 +1,23 @@
+<app-page-header [titulo]="titulo()" [descricao]="descricao()">
+  @if (template(); as t) {
+    <app-estado maquina="template" [estado]="t.situacao" />
+  }
+  <a class="btn btn-secondary" routerLink="/templates">Voltar</a>
+  @if (podeEditar()) {
+    <a class="btn btn-secondary" [routerLink]="['/templates', id(), 'editar']">Editar</a>
+  }
+</app-page-header>
+<app-abas [abas]="abas()" />
+@if (template(); as t) {
+  @switch (aba()) {
+    @case ('calibracao') {
+      <app-calibracao-aba [template]="t" [podeEditar]="podeEditar()" (salva)="carregar()" />
+    }
+    @case ('situacao') {
+      <app-situacao-aba [template]="t" [podeEditar]="podeEditar()" (alterada)="carregar()" />
+    }
+    @default {
+      <app-layout-aba [template]="t" [podeEditar]="podeEditar()" (alterado)="carregar()" />
+    }
+  }
+}

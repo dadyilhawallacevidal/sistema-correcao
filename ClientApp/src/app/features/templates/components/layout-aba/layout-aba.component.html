@@ -1,0 +1,25 @@
+<app-master-envio [template]="template()" [podeEditar]="podeEditar()" (enviado)="alterado.emit()" />
+@if (podeEditar()) {
+  <app-extracao-layout
+    [template]="template()"
+    [extraindo]="extraindo()"
+    (iniciada)="iniciada($event)"
+  />
+}
+<app-acompanhar-job
+  [jobId]="jobId()"
+  [permiteReprocessar]="podeEditar()"
+  (concluido)="terminou()"
+  (falhou)="terminou()"
+/>
+<app-versoes-layout
+  [versoes]="versoes()"
+  [selecionada]="selecionada()"
+  [situacaoTemplate]="template().situacao"
+  [podeEditar]="podeEditar()"
+  (ver)="ver($event)"
+  (publicar)="publicar($event)"
+  (arquivar)="arquivar($event)"
+  (reextrair)="reextrair($event)"
+/>
+<app-previa-layout [detalhe]="detalhe()" [previa]="previa()" [posicoes]="template().posicoes" />

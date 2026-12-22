@@ -1,0 +1,81 @@
+<section class="card">
+  <div class="card-head"><h3>Versões do layout</h3></div>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Versão</th>
+          <th>Situação</th>
+          <th>Origem</th>
+          <th>Conferência</th>
+          <th>Motivo</th>
+          <th><span class="sr">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (v of versoes(); track v.id) {
+          <tr [class.selecionada]="v.versao === selecionada()">
+            <td>v{{ v.versao }}</td>
+            <td><app-estado maquina="layout" [estado]="v.situacao" /></td>
+            <td>{{ v.origem === 'CargaInicial' ? 'Carga inicial' : 'Extração' }}</td>
+            <td>
+              @if (v.situacao === 'Extraindo') {
+                —
+              } @else {
+                {{ v.consistente ? 'Confere com o cadastro' : 'Diverge do cadastro' }}
+              }
+            </td>
+            <td>{{ v.motivo }}</td>
+            <td class="acao">
+              <button type="button" class="btn btn-sm btn-ghost" (click)="ver.emit(v.versao)">
+                Ver
+              </button>
+              @if (podeEditar()) {
+                @if (v.situacao === 'Rascunho') {
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost"
+                    [disabled]="!v.consistente"
+                    [attr.title]="v.consistente ? null : 'O layout diverge do cadastro.'"
+                    (click)="publicar.emit(v.versao)"
+                  >
+                    Publicar
+                  </button>
+                }
+                @if (podeArquivar(v)) {
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost"
+                    (click)="arquivar.emit(v.versao)"
+                  >
+                    Arquivar
+                  </button>
+                }
+                @if (v.situacao !== 'Extraindo') {
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost"
+                    (click)="reextrair.emit(v.versao)"
+                  >
+                    Re-extrair
+                  </button>
+                }
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6">
+              {{ versoes() ? 'Nenhuma versão: envie o master e extraia o layout.' : 'Carregando…' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (situacaoTemplate() === 'Ativo') {
+    <p class="nota muted">
+      A versão publicada de um template ativo não é arquivada; publique outra para substituí-la.
+    </p>
+  }
+</section>

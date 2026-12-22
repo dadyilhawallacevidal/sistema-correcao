@@ -1,0 +1,48 @@
+@if (detalhe(); as d) {
+  <section class="card">
+    <div class="card-head">
+      <h3>Versão {{ d.versao }}: pré-visualização</h3>
+    </div>
+    <div class="card-body">
+      @if (d.divergencias.length) {
+        <app-aviso tipo="danger">{{ d.divergencias.join(' ') }}</app-aviso>
+      }
+      @if (d.situacao === 'Extraindo') {
+        <p class="muted">Extração em andamento.</p>
+      } @else if (d.situacao !== 'Falhou') {
+        <dl data-teste="resumo">
+          <div>
+            <dt>Questões</dt>
+            <dd>{{ d.qtdQuestoes }}</dd>
+          </div>
+          <div>
+            <dt>Alternativas</dt>
+            <dd>{{ d.qtdAlternativas }}</dd>
+          </div>
+          <div>
+            <dt>Campos do aplicador</dt>
+            <dd>{{ d.qtdFlags }}</dd>
+          </div>
+          <div>
+            <dt>Código de deficiência</dt>
+            <dd>{{ d.qtdCodigoDeficiencia }}</dd>
+          </div>
+          <div>
+            <dt>Círculos ignorados</dt>
+            <dd>{{ d.circulosIgnorados }}</dd>
+          </div>
+          <div>
+            <dt>Master</dt>
+            <dd>{{ d.largura }} × {{ d.altura }}</dd>
+          </div>
+        </dl>
+        <app-visualizador-imagem
+          [imagem]="previa()"
+          [marcacoes]="marcacoes()"
+          [larguraReferencia]="d.largura"
+          descricao="Pré-visualização do layout com bolhas"
+        />
+      }
+    </div>
+  </section>
+}

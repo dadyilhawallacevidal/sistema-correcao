@@ -1,0 +1,38 @@
+@for (aviso of regras().avisos; track aviso) {
+  <app-aviso tipo="warning">{{ aviso }}</app-aviso>
+}
+<app-form-secao titulo="Situação do template">
+  <p>
+    <app-estado maquina="template" [estado]="template().situacao" />
+    · layout publicado:
+    {{ template().layoutPublicado ? 'v' + template().layoutPublicado!.versao : 'nenhum' }} ·
+    calibração: {{ template().calibracaoVersao ? 'v' + template().calibracaoVersao : 'só padrões' }}
+  </p>
+  @if (podeEditar()) {
+    @if (regras().bloqueioAtivar && template().situacao !== 'Ativo') {
+      <app-aviso tipo="danger">{{ regras().bloqueioAtivar }}</app-aviso>
+    }
+    <app-form-acoes>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!regras().podeAtivar || enviando()"
+        [attr.title]="regras().bloqueioAtivar || null"
+        (click)="ativar()"
+      >
+        Ativar
+      </button>
+      <button
+        type="button"
+        class="btn btn-danger"
+        [disabled]="!regras().podeArquivar || enviando()"
+        [attr.title]="regras().bloqueioArquivar || null"
+        (click)="arquivar()"
+      >
+        Arquivar
+      </button>
+    </app-form-acoes>
+  } @else {
+    <p class="muted">Seu perfil só consulta os templates.</p>
+  }
+</app-form-secao>

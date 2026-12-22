@@ -1,0 +1,19 @@
+<app-page-header
+  titulo="Templates de cartão"
+  descricao="Modelos de cartão-resposta do cliente: cadastro, layout lido pelo motor, calibração e situação."
+>
+  @if (podeEditar()) {
+    <a class="btn btn-primary" routerLink="/templates/novo">+ Novo template</a>
+  }
+</app-page-header>
+@if (podeEditar()) {
+  <app-carga-inicial (concluida)="recarregar()" />
+}
+<app-consulta
+  [colunas]="colunas"
+  [buscar]="buscar"
+  [acoes]="acoes"
+  [filtros]="filtros"
+  rotuloBusca="Buscar por nome ou código"
+  vazio="Nenhum template encontrado."
+/>

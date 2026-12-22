@@ -1,0 +1,28 @@
+<div class="card card-body">
+  <form [formGroup]="form" (ngSubmit)="carregar()" novalidate>
+    <app-dynamic-form [formulario]="form" [campos]="campos" [colunas]="1" />
+    <button type="submit" class="btn btn-secondary" [disabled]="envio.salvando()">
+      {{ envio.salvando() ? 'Carregando…' : 'Carga inicial' }}
+    </button>
+  </form>
+</div>
+@if (envio.erros()) {
+  <app-aviso tipo="danger">{{ envio.erros() }}</app-aviso>
+}
+@if (resultado(); as r) {
+  <app-aviso>
+    <strong>{{ r.criados }} criado(s), {{ r.ignorados }} ignorado(s).</strong>
+    @if (r.semMaster.length) {
+      Sem master (leem, mas não geram cartão): {{ r.semMaster.join(', ') }}.
+    }
+    @if (criados().length) {
+      <ul data-teste="criados">
+        @for (t of criados(); track t.id) {
+          <li>
+            <a [routerLink]="['/templates', t.id]">{{ t.codigoQr }} · {{ t.nome }}</a>
+          </li>
+        }
+      </ul>
+    }
+  </app-aviso>
+}

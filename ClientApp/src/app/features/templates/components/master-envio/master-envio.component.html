@@ -1,0 +1,48 @@
+<section class="card">
+  <div class="card-head">
+    <h3>Master do cartão</h3>
+    <span
+      class="pill"
+      [class.pill-success]="template().temMaster"
+      [class.pill-warning]="!template().temMaster"
+    >
+      {{ template().temMaster ? 'Enviado' : 'Sem master' }}
+    </span>
+  </div>
+  <div class="card-body" [class.grade-2]="imagem() && podeEditar()">
+    @if (podeEditar()) {
+      <div>
+        @if (travado()) {
+          <app-aviso tipo="warning">Template em uso: o master não pode ser trocado.</app-aviso>
+        } @else {
+          @if (template().layoutPublicado) {
+            <app-aviso>
+              Há layout publicado: a proporção da imagem precisa coincidir e a geometria não muda.
+            </app-aviso>
+          }
+          <app-upload-arquivos
+            [(arquivos)]="arquivos"
+            [aceitos]="['.png']"
+            [tamanhoMaximo]="limite"
+            [progresso]="progresso()"
+            rotulo="Arraste o PNG do cartão ou clique para escolher"
+          />
+          <button
+            type="button"
+            class="btn btn-primary"
+            data-teste="enviar-master"
+            [disabled]="!arquivos().length || progresso() !== null"
+            (click)="enviar()"
+          >
+            Enviar master
+          </button>
+        }
+      </div>
+    }
+    @if (imagem()) {
+      <app-visualizador-imagem [imagem]="imagem()" descricao="Master do cartão" altura="320px" />
+    } @else if (!podeEditar()) {
+      <p class="muted">Nenhum master para mostrar.</p>
+    }
+  </div>
+</section>

@@ -1,0 +1,30 @@
+<app-aviso>
+  A calibração vale para as próximas leituras; cartões já lidos só mudam se forem reprocessados.
+</app-aviso>
+@if (envio.erros()) {
+  <app-aviso tipo="danger">{{ envio.erros() }}</app-aviso>
+}
+@if (form.mensagemOrdem) {
+  <app-aviso tipo="danger">{{ form.mensagemOrdem }}</app-aviso>
+}
+@if (calibracao(); as c) {
+  <form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+    <app-form-secao
+      [titulo]="c.versao ? 'Calibração (versão ' + c.versao + ')' : 'Calibração (só padrões)'"
+    >
+      <app-dynamic-form [formulario]="form" [campos]="campos()" />
+    </app-form-secao>
+    @if (podeEditar()) {
+      <app-form-acoes>
+        <button type="button" class="btn btn-secondary" (click)="form.herdarTudo()">
+          Herdar todos os padrões
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="envio.salvando()">
+          Salvar calibração
+        </button>
+      </app-form-acoes>
+    }
+  </form>
+} @else {
+  <p class="muted">Carregando…</p>
+}

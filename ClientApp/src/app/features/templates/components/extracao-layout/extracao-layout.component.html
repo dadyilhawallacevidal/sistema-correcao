@@ -1,0 +1,20 @@
+<app-form-secao titulo="Extrair layout do master">
+  @if (envio.erros()) {
+    <app-aviso tipo="danger">{{ envio.erros() }}</app-aviso>
+  }
+  @if (!template().temMaster) {
+    <app-aviso tipo="warning">Envie o PNG master para extrair o layout.</app-aviso>
+  }
+  <form [formGroup]="form" (ngSubmit)="extrair()" novalidate>
+    <app-dynamic-form [formulario]="form" [campos]="campos" />
+    <app-form-acoes>
+      <button
+        type="submit"
+        class="btn btn-primary"
+        [disabled]="envio.salvando() || extraindo() || !template().temMaster"
+      >
+        {{ extraindo() ? 'Extração em andamento…' : 'Extrair layout' }}
+      </button>
+    </app-form-acoes>
+  </form>
+</app-form-secao>
