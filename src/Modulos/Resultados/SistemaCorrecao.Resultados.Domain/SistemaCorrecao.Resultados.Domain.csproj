@@ -3,6 +3,7 @@
     <RootNamespace>SistemaCorrecao.Resultados.Domain</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../SistemaCorrecao.Resultados.Contracts/SistemaCorrecao.Resultados.Contracts.csproj" />
     <ProjectReference Include="../../../SistemaCorrecao.Compartilhado/SistemaCorrecao.Compartilhado.csproj" />
   </ItemGroup>
 </Project>
