@@ -4,6 +4,15 @@ Sistema único de correção de provas. Backend .NET 10 (`src/`) e frontend Angu
 
 A fase 2 entrega identidade e tenancy: empresas, clientes (tenants), unidades, usuários, vínculos, login, logos e identidade visual por domínio. O contrato da API está em `docs/contratos/api-v1-identidade-tenancy.md` (repositório SistemaCorrecao).
 
+## Obter o código
+
+O motor OMR é um submódulo privado em `externos/omr-engine` (acesso ao repositório OMR-Engine por SSH):
+
+```bash
+git clone --recurse-submodules <url-do-repositorio>
+git submodule update --init            # em clone ou worktree já existente
+```
+
 ## Requisitos
 
 - SDK do .NET 10
@@ -68,6 +77,26 @@ A API não termina TLS: em produção, publique-a atrás de um proxy com HTTPS, 
 Os trabalhos demorados rodam no Hangfire, no mesmo PostgreSQL (schema `hangfire`, criado sozinho). O estado de cada um fica na tabela `job` e é consultado em `GET /api/v1/jobs`.
 
 O painel `/hangfire` é só do `AdminGeral`. Como o navegador não manda o token, chame antes `POST /api/v1/jobs/painel` com o `Authorization: Bearer` do administrador: a resposta grava um cookie `HttpOnly` restrito a `/hangfire`, que vale enquanto o token valer.
+
+## Imagem Docker
+
+Uma imagem só: a API serve o Angular compilado, na mesma origem. O `docker build` precisa do submódulo do motor já populado.
+
+```bash
+docker build -t sistema-correcao:dev .
+docker run -p 8080:8080 \
+  -e ConnectionStrings__Principal='Host=…;Database=sistema_correcao;Username=…;Password=…' \
+  -e Jwt__Chave="$(openssl rand -base64 48)" \
+  -e Cors__Origens__0=https://sistema.exemplo.test \
+  -e AdminGeral__Email=admin@exemplo.test -e AdminGeral__Senha='Uma-Senha-Forte-1' \
+  -e Banco__MigrarNaInicializacao=true \
+  -v sistema-arquivos:/dados/armazenamento \
+  sistema-correcao:dev
+```
+
+Só `linux/amd64`. A porta é a 8080, sem TLS; o `HEALTHCHECK` usa `/api/v1/health/ready`. Em produção, atrás de um proxy HTTPS em outra máquina ou contêiner, informe `Proxy__Confiaveis__0`.
+
+No GitHub Actions, o repositório precisa do segredo `GH_PAT`: token com `Contents: read` neste repositório e no OMR-Engine.
 
 ## Migrações
 
