@@ -136,10 +136,11 @@ export class LayoutAbaComponent implements OnInit {
   }
 
   protected reextrair(versao: number): void {
-    const motivo = this.versoes()?.find((v) => v.versao === versao)?.motivo ?? '';
     this.templates
       .layout(this.template().id, versao)
-      .subscribe((d) => this.extracao()?.preencher(d.qr, `Nova extração: ${motivo}`.slice(0, 300)));
+      .subscribe((d) =>
+        this.extracao()?.preencher(d.qr, `Nova extração: ${d.motivo}`.slice(0, 300)),
+      );
   }
 
   private carregar(selecionar?: number): void {

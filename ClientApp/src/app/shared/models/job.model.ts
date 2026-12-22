@@ -34,7 +34,6 @@ export interface Job {
   id: string;
   tipo: TipoJob;
   estado: EstadoJob;
-  /** Ausente na listagem (`GET /jobs`). */
   referencia?: ReferenciaJob | null;
   total: number;
   processados: number;
@@ -42,6 +41,7 @@ export interface Job {
   erro: string | null;
   tentativas?: number;
   criadoEm?: string;
+  atualizadoEm?: string;
   concluidoEm?: string | null;
 }
 

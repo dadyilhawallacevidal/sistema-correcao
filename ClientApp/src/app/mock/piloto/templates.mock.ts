@@ -12,7 +12,6 @@ import {
   CampoPosicao,
   ConjuntoCargaInicial,
   LayoutDetalhe,
-  OrigemLayout,
   Posicao,
   Regiao,
   TemplateDetalhe,
@@ -47,8 +46,7 @@ export type TemplateMock = TemplateDetalhe & {
 
 export type LayoutMock = LayoutDetalhe & {
   templateId: string;
-  origem: OrigemLayout;
-  motivo: string;
+  criadoEm: string;
   jobId: string | null;
 };
 
@@ -326,6 +324,7 @@ const layoutNovo = (
 ): LayoutMock => ({
   templateId: template.id,
   jobId: null,
+  criadoEm: DATA_PILOTO,
   largura: LARGURA_MASTER,
   altura: ALTURA_MASTER,
   qtdQuestoes: template.qtdQuestoes,
@@ -357,6 +356,8 @@ function semear(): EstadoTemplates {
     layoutPublicado: { id: 'layout-34-1', versao: 1 },
     calibracaoVersao: 0,
     posicoes: posicoesPadrao(QR_PADRAO),
+    criadoEm: DATA_PILOTO,
+    atualizadoEm: DATA_PILOTO,
   };
   return {
     templates: [
@@ -377,6 +378,8 @@ function semear(): EstadoTemplates {
         layoutPublicado: null,
         calibracaoVersao: 0,
         posicoes: posicoesPadrao(QR_PADRAO),
+        criadoEm: DATA_PILOTO,
+        atualizadoEm: DATA_PILOTO,
       },
     ],
     layouts: [
@@ -423,13 +426,17 @@ function publicar({
   calibracao: _k,
   ...template
 }: TemplateMock): TemplateDetalhe {
-  return template;
+  // Estado salvo antes destes campos não os tem.
+  return {
+    ...template,
+    criadoEm: template.criadoEm ?? DATA_PILOTO,
+    atualizadoEm: template.atualizadoEm ?? DATA_PILOTO,
+  };
 }
 
 const publicarLayout = ({
   templateId: _t,
-  origem: _o,
-  motivo: _m,
+  criadoEm: _c,
   jobId: _j,
   ...layout
 }: LayoutMock): LayoutDetalhe => layout;
@@ -538,6 +545,7 @@ function extrair(p: Pedido) {
     origem: 'Extracao',
     motivo,
     jobId: job.id,
+    criadoEm: agora(),
     qr,
     qtdQuestoes: template.qtdQuestoes - perdeu,
   });
@@ -582,8 +590,8 @@ function gravarCalibracao(p: Pedido) {
   if (Object.keys(erros).length) throw invalido(erros);
   template.calibracao = c;
   template.calibracaoVersao++;
-  const { versao, efetivos } = calibracaoDe(template);
-  return { versao, efetivos };
+  template.atualizadoEm = agora();
+  return calibracaoDe(template);
 }
 
 const sobrepoe = (a: Regiao, b: BolhaMock) =>
@@ -624,6 +632,7 @@ function gravarPosicoes(p: Pedido) {
   if (Object.keys(erros).length) throw invalido(erros);
   const porCampo = new Map<CampoPosicao, Posicao>(enviadas.map((x) => [x.campo, x]));
   template.posicoes = padroes.map((padrao) => porCampo.get(padrao.campo) ?? padrao);
+  template.atualizadoEm = agora();
   return { posicoes: template.posicoes };
 }
 
@@ -657,6 +666,8 @@ function cargaInicial(p: Pedido) {
       layoutPublicado: { id: layoutId, versao: 1 },
       calibracaoVersao: 0,
       posicoes: posicoesPadrao(QR_PADRAO),
+      criadoEm: agora(),
+      atualizadoEm: agora(),
     };
     p.estado.templates.push(template);
     p.estado.layouts.push(
@@ -751,6 +762,8 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
           layoutPublicado: null,
           calibracaoVersao: 0,
           posicoes: posicoesPadrao(QR_PADRAO),
+          criadoEm: agora(),
+          atualizadoEm: agora(),
         };
         p.estado.templates.push(template);
         return publicar(template);
@@ -769,7 +782,7 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
       if (travado && mudou) {
         throw estadoInvalido('Depois de publicado ou em uso, só o nome pode mudar.');
       }
-      Object.assign(template, payload);
+      Object.assign(template, payload, { atualizadoEm: agora() });
       return publicar(template);
     }),
     rota('PUT', /^\/templates\/([^/]+)\/master$/, (p) => enviarMaster(p)),
@@ -783,13 +796,14 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
     }),
     rota('POST', /^\/templates\/([^/]+)\/layouts$/, (p) => extrair(p), 202),
     rota('GET', /^\/templates\/([^/]+)\/layouts$/, (p) =>
-      layoutsDe(p, doTenant(p)).map(({ id, versao, situacao, origem, consistente, motivo }) => ({
-        id,
-        versao,
-        situacao,
-        origem,
-        consistente,
-        motivo,
+      layoutsDe(p, doTenant(p)).map((l) => ({
+        id: l.id,
+        versao: l.versao,
+        situacao: l.situacao,
+        origem: l.origem,
+        consistente: l.consistente,
+        motivo: l.motivo,
+        criadoEm: l.criadoEm ?? DATA_PILOTO,
       })),
     ),
     rota('GET', /^\/templates\/([^/]+)\/layouts\/(\d+)$/, (p) =>
@@ -818,6 +832,7 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
       layout.situacao = 'Publicada';
       layout.publicadoEm = agora();
       template.layoutPublicado = { id: layout.id, versao: layout.versao };
+      template.atualizadoEm = agora();
       const { id, versao, situacao, publicadoEm } = layout;
       return { id, versao, situacao, publicadoEm };
     }),
@@ -848,6 +863,7 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
         throw estadoInvalido('Publique um layout antes de ativar.');
       }
       template.situacao = 'Ativo';
+      template.atualizadoEm = agora();
       return { id: template.id, situacao: template.situacao };
     }),
     rota('POST', /^\/templates\/([^/]+)\/arquivar$/, (p) => {
@@ -857,6 +873,7 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
         throw estadoInvalido('O template já está arquivado.');
       }
       template.situacao = 'Arquivado';
+      template.atualizadoEm = agora();
       return { id: template.id, situacao: template.situacao };
     }),
   ],
