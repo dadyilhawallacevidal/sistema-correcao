@@ -27,7 +27,6 @@
     <PackageVersion Include="OpenCvSharp4.runtime.win" Version="4.14.0.20261127" />
     <!-- Disponíveis para os módulos: XLSX, PDF e geração de QR -->
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
-    <PackageVersion Include="PDFsharp" Version="6.5.1" />
     <PackageVersion Include="ZXing.Net" Version="0.16.11" />
     <PackageVersion Include="SkiaSharp" Version="4.150.1" />
     <!-- API -->

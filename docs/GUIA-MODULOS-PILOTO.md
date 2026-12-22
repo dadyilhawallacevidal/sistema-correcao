@@ -125,6 +125,7 @@ var jobId = await fila.EnfileirarAsync(
 - `referenciaId` de `ExtrairLayout` é o id do template (adendo). `LerCartao` só aparece em `GET /jobs` com `referenciaId`.
 - `ReaproveitarNaFila = true` para o recálculo de edições seguidas.
 - Não use o Hangfire direto.
+- Manutenção diária sem usuário (expurgo): `ITarefaDiaria` + `services.AdicionarTarefaDiaria<T>()`; roda uma vez por cliente.
 
 ## 7. Testes
 
@@ -152,9 +153,9 @@ A máquina tem 7 GB de RAM: não rode várias suítes de integração em paralel
 
 ## 8. Pacotes
 
-Versões centrais em `Directory.Packages.props`; acrescente só o `<PackageReference Include="..." />` no `.csproj` do módulo. Disponíveis: `ClosedXML` (XLSX), `PDFsharp` (PDF), `ZXing.Net` (QR), `SkiaSharp` (imagem) e, pelo motor, OpenCvSharp4 e PDFtoImage.
+Versões centrais em `Directory.Packages.props`; acrescente só o `<PackageReference Include="..." />` no `.csproj` do módulo. Disponíveis: `ClosedXML` (XLSX), `ZXing.Net` (QR), `SkiaSharp` (imagem e PDF) e, pelo motor, OpenCvSharp4 e PDFtoImage.
 
-PDFsharp no Linux precisa de um `IFontResolver` próprio; a imagem Docker tem as fontes DejaVu (`/usr/share/fonts/truetype/dejavu`).
+PDF é pelo SkiaSharp (o PDFsharp 6.5 exige licença); a imagem Docker tem as fontes DejaVu (`/usr/share/fonts/truetype/dejavu`).
 
 ## 9. Motor OMR (Templates e Leitura)
 

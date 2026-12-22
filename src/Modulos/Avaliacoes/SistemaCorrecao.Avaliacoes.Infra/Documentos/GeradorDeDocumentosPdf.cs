@@ -10,8 +10,8 @@ using ZXing.QrCode.Internal;
 namespace SistemaCorrecao.Avaliacoes.Infra.Documentos;
 
 /// <summary>
-/// PDF pelo backend do SkiaSharp (MIT). O PDFsharp 6.5 das versões centrais é AGPL ou comercial e
-/// recusa gerar sem uma licença carregada.
+/// PDF pelo backend do SkiaSharp (MIT). O PDFsharp 6.5 não serve: é AGPL ou comercial e recusa gerar sem
+/// uma licença carregada.
 /// </summary>
 public sealed class GeradorDeDocumentosPdf : IGeradorDeDocumentos
 {
