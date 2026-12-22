@@ -42,3 +42,7 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Testes do ClientApp (vitest sobre jsdom, sem navegador)
+        if: hashFiles('ClientApp/package.json') != ''
+        working-directory: ClientApp
+        run: npm test
