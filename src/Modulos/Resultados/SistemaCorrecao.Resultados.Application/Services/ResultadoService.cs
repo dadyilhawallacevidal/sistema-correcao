@@ -37,14 +37,9 @@ public sealed class ResultadoService(
 
     public async Task<ResultadoDetalheResponse> ObterAsync(Guid simuladoId, Guid alunoId, CancellationToken ct)
     {
-        var dados = await participantes.CarregarAsync(simuladoId, ct);
-        var participante = dados.Participantes.FirstOrDefault(p => p.Aluno.PublicId == alunoId)
-            ?? throw Erro.NaoEncontrado();
-
-        var resultado = participante.Resultado is null
-            ? null
-            : await resultados.ObterAsync(dados.Simulado.Id, participante.Aluno.Id, ct);
-        var cartao = (await leitura.CartoesValidosAsync(dados.Simulado.Id, participante.Aluno.Id, ct))
+        var (simulado, participante) = await participantes.CarregarAlunoAsync(simuladoId, alunoId, ct);
+        var resultado = participante.Resultado;
+        var cartao = (await leitura.CartoesValidosAsync(simulado.Id, participante.Aluno.Id, ct))
             .FirstOrDefault();
 
         return new ResultadoDetalheResponse(

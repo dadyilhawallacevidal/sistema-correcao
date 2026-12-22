@@ -28,6 +28,9 @@ public sealed class ConsultaAvaliacoes(
     public async Task<IReadOnlyList<ParticipanteRef>> ParticipantesAsync(long simuladoId, CancellationToken ct)
         => [.. (await participantes.ListarAsync(simuladoId, ct)).Select(p => p.ToRef())];
 
+    public async Task<ParticipanteRef?> ParticipanteAsync(long simuladoId, long alunoId, CancellationToken ct)
+        => (await participantes.ObterAsync(simuladoId, alunoId, ct))?.ToRef();
+
     public Task<bool> TemplateEmUsoAsync(long templateId, CancellationToken ct)
         => provas.TemplateEmUsoAsync(templateId, ct);
 }

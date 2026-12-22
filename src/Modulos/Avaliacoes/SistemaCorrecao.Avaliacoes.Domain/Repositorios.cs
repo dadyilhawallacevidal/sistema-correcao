@@ -49,6 +49,9 @@ public interface IParticipanteRepositorio
     /// <summary>Rastreados, para a geração dos documentos mover ou remover.</summary>
     Task<IReadOnlyList<SimuladoParticipante>> ListarAsync(long simuladoId, CancellationToken ct);
 
+    /// <summary>Só leitura; nulo se o aluno não participa do simulado.</summary>
+    Task<SimuladoParticipante?> ObterAsync(long simuladoId, long alunoId, CancellationToken ct);
+
     Task<IReadOnlyList<ContagemPorTurma>> ContarPorTurmaAsync(
         IReadOnlyCollection<long> simuladoIds, long? unidadeId, CancellationToken ct);
 

@@ -42,6 +42,10 @@ public interface IConsultaAvaliacoes
 
     Task<IReadOnlyList<ParticipanteRef>> ParticipantesAsync(long simuladoId, CancellationToken ct);
 
+    /// <summary>O participante de um aluno, sem trazer os demais; nulo se não participa.</summary>
+    async Task<ParticipanteRef?> ParticipanteAsync(long simuladoId, long alunoId, CancellationToken ct)
+        => (await ParticipantesAsync(simuladoId, ct)).FirstOrDefault(p => p.AlunoId == alunoId);
+
     /// <summary>Alguma prova usa o template (trava troca de master e de cadastro).</summary>
     Task<bool> TemplateEmUsoAsync(long templateId, CancellationToken ct);
 }

@@ -72,7 +72,8 @@ public sealed class CadastrosFalsos(DadosFalsos dados, ITenantAtual tenant) : Po
 
     public Task<IReadOnlyList<AlunoRef>> AlunosDasTurmasAsync(IReadOnlyCollection<long> turmaIds, CancellationToken ct) => throw new NotSupportedException();
 
-    public Task<AlunoRef?> AlunoAsync(Guid publicId, CancellationToken ct) => throw new NotSupportedException();
+    public Task<AlunoRef?> AlunoAsync(Guid publicId, CancellationToken ct)
+        => Ok(Dados.Alunos.FirstOrDefault(a => a.PublicId == publicId));
 
     public Task<AlunoRef?> AlunoPorMatriculaAsync(string matricula, CancellationToken ct) => throw new NotSupportedException();
 

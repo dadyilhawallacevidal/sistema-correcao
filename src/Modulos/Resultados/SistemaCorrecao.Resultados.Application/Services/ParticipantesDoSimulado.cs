@@ -31,6 +31,13 @@ public interface IParticipantesDoSimulado
     /// outras). Em rascunho, ninguém.
     /// </summary>
     Task<SimuladoComParticipantes> CarregarAsync(Guid simuladoId, CancellationToken ct);
+
+    /// <summary>
+    /// Um participante só, com o resultado detalhado (questões e disciplinas). 404 se o simulado está em
+    /// rascunho, se o aluno não participa ou se está fora da unidade de quem consulta.
+    /// </summary>
+    Task<(SimuladoRef Simulado, Participante Participante)> CarregarAlunoAsync(
+        Guid simuladoId, Guid alunoId, CancellationToken ct);
 }
 
 public sealed class ParticipantesDoSimulado(
@@ -85,5 +92,29 @@ public sealed class ParticipantesDoSimulado(
         }
 
         return new SimuladoComParticipantes(simulado, lista);
+    }
+
+    public async Task<(SimuladoRef Simulado, Participante Participante)> CarregarAlunoAsync(
+        Guid simuladoId, Guid alunoId, CancellationToken ct)
+    {
+        var simulado = await avaliacoes.SimuladoAsync(simuladoId, ct) ?? throw Erro.NaoEncontrado();
+        if (simulado.Situacao == SituacaoSimulado.Rascunho)
+        {
+            throw Erro.NaoEncontrado();
+        }
+
+        var aluno = await cadastros.AlunoAsync(alunoId, ct) ?? throw Erro.NaoEncontrado();
+        var participante = await avaliacoes.ParticipanteAsync(simulado.Id, aluno.Id, ct);
+        if (participante is null || (contexto.UnidadeId is { } unidade && participante.UnidadeId != unidade))
+        {
+            throw Erro.NaoEncontrado();
+        }
+
+        // A unidade de uma turma não muda: é a mesma da fotografia do participante.
+        var turma = (await cadastros.TurmasPorIdAsync([participante.TurmaId], ct)).FirstOrDefault()
+            ?? throw Erro.NaoEncontrado();
+        var resultado = await resultados.ObterAsync(simulado.Id, aluno.Id, ct);
+
+        return (simulado, new Participante(aluno, turma, turma.UnidadePublicId, turma.UnidadeNome, resultado));
     }
 }

@@ -130,6 +130,11 @@ public sealed class ParticipanteRepositorio(AppDbContext db) : IParticipanteRepo
             .OrderBy(p => p.Id)
             .ToListAsync(ct);
 
+    public Task<SimuladoParticipante?> ObterAsync(long simuladoId, long alunoId, CancellationToken ct)
+        => db.Set<SimuladoParticipante>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.SimuladoId == simuladoId && p.AlunoId == alunoId, ct);
+
     public async Task<IReadOnlyList<ContagemPorTurma>> ContarPorTurmaAsync(
         IReadOnlyCollection<long> simuladoIds, long? unidadeId, CancellationToken ct)
     {
