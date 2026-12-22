@@ -50,8 +50,7 @@ public sealed class LayoutService(
         layouts.Adicionar(layout);
         await unidadeDeTrabalho.SalvarAsync(ct);
 
-        var jobId = await fila.EnfileirarAsync(
-            JobDeExtracaoFactory.Create(template.PublicId, layout.PublicId, request.Parametros), ct);
+        var jobId = await EnfileirarAsync(template, layout, request.Parametros, ct);
 
         return new ExtracaoAceitaResponse(jobId, layout.PublicId, versao);
     }
@@ -131,6 +130,23 @@ public sealed class LayoutService(
         await acesso.AuditarAsync(TiposAuditoria.Alteracao, $"template {template.CodigoQr}: layout {versao} arquivado", ct);
 
         return layout.ToArquivamentoResponse();
+    }
+
+    /// <summary>Sem job, a versão não pode ficar "Extraindo": travaria as próximas extrações.</summary>
+    private async Task<Guid> EnfileirarAsync(
+        Template template, VersaoLayout layout, ParametrosExtracaoRequest? parametros, CancellationToken ct)
+    {
+        try
+        {
+            return await fila.EnfileirarAsync(
+                JobDeExtracaoFactory.Create(template.PublicId, layout.PublicId, parametros), ct);
+        }
+        catch
+        {
+            layout.Falhar("Não foi possível enfileirar a extração.");
+            await unidadeDeTrabalho.SalvarAsync(CancellationToken.None);
+            throw;
+        }
     }
 
     /// <summary>Sobre o master se ele ainda tem a proporção do layout; senão, sobre a referência.</summary>
