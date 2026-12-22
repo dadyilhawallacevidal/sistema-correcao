@@ -118,7 +118,8 @@ public static class RegrasDeLeitura
     }
 
     /// <summary>Estado exibido do lote (contrato, 2.3).</summary>
-    public static EstadoLote EstadoDoLote(FaseLote fase, IReadOnlyDictionary<EstadoCartao, int> contadores)
+    public static EstadoLote EstadoDoLote(
+        FaseLote fase, IReadOnlyDictionary<EstadoCartao, int> contadores, int totalPaginas = 0)
     {
         bool Tem(params EstadoCartao[] estados) => estados.Any(e => contadores.GetValueOrDefault(e) > 0);
 
@@ -128,6 +129,8 @@ public static class RegrasDeLeitura
             FaseLote.Dividindo => EstadoLote.Dividindo,
             FaseLote.Falhou => EstadoLote.Falhou,
             _ when Tem(EstadoCartao.Recebido, EstadoCartao.Processando) => EstadoLote.Lendo,
+            // Página que não virou cartão é pendência, ainda que os cartões que existem estejam certos.
+            _ when contadores.Values.Sum() < totalPaginas => EstadoLote.ConcluidoComPendencias,
             _ when Tem(
                 EstadoCartao.RequerRevisao, EstadoCartao.NaoIdentificado, EstadoCartao.Duplicado, EstadoCartao.Erro)
                 => EstadoLote.ConcluidoComPendencias,

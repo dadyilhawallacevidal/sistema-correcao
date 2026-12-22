@@ -141,6 +141,7 @@ internal sealed class LoteRepositorio(AppDbContext db) : ILoteRepositorio
             || c.Estado == EstadoCartao.NaoIdentificado
             || c.Estado == EstadoCartao.Duplicado
             || c.Estado == EstadoCartao.Erro);
+        var todos = db.Set<Cartao>();
         var lidos = query.Where(l => l.Fase == FaseLote.Lendo);
 
         return estado switch
@@ -149,9 +150,11 @@ internal sealed class LoteRepositorio(AppDbContext db) : ILoteRepositorio
             EstadoLote.Dividindo => query.Where(l => l.Fase == FaseLote.Dividindo),
             EstadoLote.Falhou => query.Where(l => l.Fase == FaseLote.Falhou),
             EstadoLote.Lendo => lidos.Where(l => emLeitura.Any(c => c.LoteId == l.Id)),
-            EstadoLote.ConcluidoComPendencias => lidos.Where(
-                l => !emLeitura.Any(c => c.LoteId == l.Id) && pendentes.Any(c => c.LoteId == l.Id)),
-            _ => lidos.Where(l => !emLeitura.Any(c => c.LoteId == l.Id) && !pendentes.Any(c => c.LoteId == l.Id)),
+            EstadoLote.ConcluidoComPendencias => lidos.Where(l => !emLeitura.Any(c => c.LoteId == l.Id)
+                && (pendentes.Any(c => c.LoteId == l.Id) || todos.Count(c => c.LoteId == l.Id) < l.TotalPaginas)),
+            _ => lidos.Where(l => !emLeitura.Any(c => c.LoteId == l.Id)
+                && !pendentes.Any(c => c.LoteId == l.Id)
+                && todos.Count(c => c.LoteId == l.Id) >= l.TotalPaginas),
         };
     }
 }

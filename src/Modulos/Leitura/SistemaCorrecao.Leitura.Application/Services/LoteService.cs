@@ -152,20 +152,24 @@ public sealed class LoteService(
             throw Erro.EstadoInvalido("O lote ainda está em processamento.");
         }
 
-        // Falhou antes de ter cartão: tentar de novo é separar os arquivos outra vez.
-        var escolhidos = new List<Cartao>();
-        if (todos.Count == 0)
+        // Página que nunca virou cartão (ou o lote que falhou antes de ter algum): separar o arquivo de novo.
+        // Ela não tem unidade: quem é restrito só a retoma no lote que ele mesmo enviou.
+        var incompletos = acesso.Unidade is null || lote.EnviadoPor == acesso.Usuario
+            ? (await lotes.ArquivosAsync(lote.Id, ct))
+                .Where(a => a.Arquivo is not null && todos.Count(c => c.LoteArquivoId == a.Id) < a.Paginas)
+                .ToList()
+            : [];
+        var escolhidos = todos.Count == 0
+            ? []
+            : await ReprocessaveisAsync(todos, request, incompletos.Count > 0, ct);
+        if (todos.Count == 0 || incompletos.Count > 0)
         {
-            foreach (var arquivo in await lotes.ArquivosAsync(lote.Id, ct))
+            foreach (var arquivo in incompletos)
             {
                 arquivo.Reativar();
             }
 
             lote.Dividir();
-        }
-        else
-        {
-            escolhidos = await ReprocessaveisAsync(todos, request, ct);
         }
 
         foreach (var cartao in escolhidos)
@@ -183,7 +187,7 @@ public sealed class LoteService(
     }
 
     private async Task<List<Cartao>> ReprocessaveisAsync(
-        IReadOnlyList<Cartao> todos, ReprocessarLoteRequest request, CancellationToken ct)
+        IReadOnlyList<Cartao> todos, ReprocessarLoteRequest request, bool haPaginas, CancellationToken ct)
     {
         var candidatos = todos
             .Where(c => request.Apenas!.Contains(c.Estado) && (acesso.Unidade is null || c.UnidadeId == acesso.Unidade))
@@ -195,7 +199,7 @@ public sealed class LoteService(
             .ToHashSet();
         var escolhidos = candidatos.Where(c => !fechados.Contains(c.SimuladoId)).ToList();
 
-        return escolhidos.Count > 0
+        return escolhidos.Count > 0 || haPaginas
             ? escolhidos
             : throw Erro.EstadoInvalido("Não há cartões nesses estados para reprocessar.");
     }
@@ -332,7 +336,7 @@ public sealed class LoteService(
         var doLote = await PorLoteAsync(ids, null, ct);
         var daUnidade = acesso.Unidade is { } unidade ? await PorLoteAsync(ids, unidade, ct) : doLote;
 
-        return (daUnidade, l => RegrasDeLeitura.EstadoDoLote(l.Fase, doLote(l.Id)));
+        return (daUnidade, l => RegrasDeLeitura.EstadoDoLote(l.Fase, doLote(l.Id), l.TotalPaginas));
     }
 
     private async Task<Func<long, IReadOnlyDictionary<EstadoCartao, int>>> PorLoteAsync(

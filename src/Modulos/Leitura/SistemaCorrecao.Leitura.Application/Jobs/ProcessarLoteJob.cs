@@ -44,7 +44,7 @@ public sealed class ProcessarLoteJob(
             throw new FalhaPermanenteException("Nenhum arquivo legível no lote.");
         }
 
-        lote.IniciarLeitura(todos.Count);
+        lote.IniciarLeitura();
         await unidadeDeTrabalho.SalvarAsync(ct);
 
         var aLer = todos.Where(c => c.Estado == EstadoCartao.Recebido).Select(ParametrosLerCartao.De).ToList();
@@ -92,7 +92,15 @@ public sealed class ProcessarLoteJob(
                 }
             }
 
-            lote.IniciarLeitura(todos.Count);
+            foreach (var arquivo in await lotes.ArquivosAsync(lote.Id, ct))
+            {
+                if (arquivo.Aceito)
+                {
+                    RecusarFaltantes(arquivo, [.. todos.Where(c => c.LoteArquivoId == arquivo.Id).Select(c => c.Pagina)]);
+                }
+            }
+
+            lote.IniciarLeitura();
         }
 
         await unidadeDeTrabalho.SalvarAsync(ct);
@@ -135,11 +143,16 @@ public sealed class ProcessarLoteJob(
                 foreach (var png in imagens.Paginas(pdf))
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (!prontas.Contains(++pagina))
+                    if (!prontas.Contains(++pagina) && png is not null)
                     {
                         await CriarCartaoAsync(cliente, lote, arquivo, pagina, png, ct);
+                        prontas.Add(pagina);
                     }
                 }
+
+                // Só com o arquivo percorrido: recusado antes, uma nova tentativa do job o pularia.
+                RecusarFaltantes(arquivo, prontas);
+                await unidadeDeTrabalho.SalvarAsync(ct);
             }
             catch (InvalidDataException)
             {
@@ -147,6 +160,16 @@ public sealed class ProcessarLoteJob(
                 arquivo.Recusar(ArquivoIlegivel);
                 await unidadeDeTrabalho.SalvarAsync(ct);
             }
+        }
+    }
+
+    private static void RecusarFaltantes(LoteArquivo arquivo, HashSet<int> separadas)
+    {
+        var faltam = Enumerable.Range(1, arquivo.Paginas ?? 0).Where(p => !separadas.Contains(p)).ToList();
+        if (faltam.Count > 0)
+        {
+            arquivo.Recusar(
+                $"Páginas não separadas (reprocesse o lote para tentar de novo): {string.Join(", ", faltam)}.");
         }
     }
 

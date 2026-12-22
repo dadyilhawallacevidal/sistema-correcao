@@ -28,15 +28,46 @@ internal sealed class ImagensDeCartao(IQrDecoder qr) : IImagensDeCartao
         }
     }
 
-    public IEnumerable<byte[]> Paginas(byte[] pdf)
+    public IEnumerable<byte[]?> Paginas(byte[] pdf)
     {
         using var origem = new MemoryStream(pdf, writable: false);
-        using var imagens = Abrir(() => Conversion.ToImages(origem, leaveOpen: true, password: null, Renderizacao).GetEnumerator());
-        while (Abrir(imagens.MoveNext))
+        var total = Abrir(() => Conversion.GetPageCount(origem, leaveOpen: true));
+        var proxima = 0;
+        while (proxima < total)
         {
+            origem.Position = 0;
+            var aPartirDaProxima = new System.Range(proxima, Index.End);
+            using var imagens = Conversion
+                .ToImages(origem, aPartirDaProxima, leaveOpen: true, password: null, Renderizacao)
+                .GetEnumerator();
+            byte[]? png;
+            do
+            {
+                // A falha mata o enumerador do PDFium: a volta de fora abre outro a partir da página seguinte.
+                png = Renderizar(imagens);
+                proxima++;
+                yield return png;
+            }
+            while (png is not null && proxima < total);
+        }
+    }
+
+    private static byte[]? Renderizar(IEnumerator<SKBitmap> imagens)
+    {
+        try
+        {
+            if (!imagens.MoveNext())
+            {
+                return null;
+            }
+
             using var bitmap = imagens.Current;
             using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
-            yield return png.ToArray();
+            return png.ToArray();
+        }
+        catch (Exception erro) when (erro is not OutOfMemoryException)
+        {
+            return null;
         }
     }
 

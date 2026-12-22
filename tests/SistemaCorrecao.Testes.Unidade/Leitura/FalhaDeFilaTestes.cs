@@ -98,7 +98,7 @@ public sealed class FalhaDeFilaTestes
     public async Task Reprocesso_do_lote_que_nao_chega_a_fila_deixa_os_cartoes_reprocessaveis()
     {
         var lote = new Lote(1, "L-20270309-001", null, null, 7, 1);
-        lote.IniciarLeitura(1);
+        lote.IniciarLeitura();
         var cartao = CartaoLido();
         _lotes.ObterAsync(lote.PublicId, null, 7, Ct).Returns(lote);
         _lotes.ArquivosAsync(lote.Id, Ct).Returns([]);

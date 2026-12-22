@@ -174,7 +174,7 @@ public sealed class SimuladosTestes(ApiFixture api) : TesteDeApi(api)
         Cartao? cartao = null;
         if (pendente == "cartaoNaFila")
         {
-            Alterar<Lote>(c, lote.Id, l => l.IniciarLeitura(1));
+            Alterar<Lote>(c, lote.Id, l => l.IniciarLeitura());
             var arquivo = c.Gravar(new LoteArquivo(c.Tenant, lote.Id, "turma.pdf", 1));
             cartao = c.Gravar(new Cartao(c.Tenant, 1, lote.Id, arquivo.Id, 1, simulado, "pagina.png"));
         }
