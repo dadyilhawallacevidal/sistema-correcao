@@ -10,6 +10,7 @@ npm run start:mock   # sem backend, http://localhost:4200
 npm start            # contra a API, via proxy.conf.json
 npm test             # vitest (jsdom), execução única
 npm run e2e          # Playwright contra a API real (ver "Testes ponta a ponta")
+npm run typecheck:e2e # tipos dos testes ponta a ponta (não entram no `npm test`)
 npm run build        # produção em dist/ClientApp/browser
 npm run build:mock   # build estático com a API mock (demonstração)
 ```

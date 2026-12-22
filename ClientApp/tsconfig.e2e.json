@@ -1,0 +1,12 @@
+/* Checagem de tipos dos testes ponta a ponta: `npm run typecheck:e2e`. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true,
+    "module": "preserve",
+    "types": ["node"]
+  },
+  "files": ["playwright.config.ts"],
+  "include": ["e2e/**/*.ts"]
+}
