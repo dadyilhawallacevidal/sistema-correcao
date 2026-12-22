@@ -51,6 +51,9 @@ cd ClientApp && npm ci && npm start          # http://localhost:4200, com proxy 
 | `Jwt__Emissor` / `Jwt__Audiencia` | não | `sistema-correcao` / `sistema-correcao-web` | Claims `iss` e `aud` |
 | `AdminGeral__Email` / `__Senha` / `__Nome` | no primeiro uso | gerados em Development | Primeiro administrador da plataforma |
 | `Armazenamento__Caminho` | não | `/dados/armazenamento`; `.dados` em Development | Pasta dos arquivos (logos, masters, PDFs, imagens); relativa à pasta da aplicação |
+| `Jobs__Servidor` | não | `true` | Este processo executa os jobs; `false` só enfileira |
+| `Jobs__Trabalhadores` / `__Fila` | não | `4` / `default` | Jobs simultâneos e nome da fila do Hangfire |
+| `Jobs__IntervaloDeConsultaMs` / `__EsperaDeTentativaSegundos` | não | `2000` / `30` | Consulta à fila e espera antes de repetir um job que falhou |
 | `Banco__MigrarNaInicializacao` | não | `true` em Development, `false` fora | Aplica as migrações ao subir |
 | `Cors__Origens__0` | sim, fora de Development | `http://localhost:4200` só em Development | Origens liberadas (`__1`, `__2`… para mais); sem ela a API não sobe |
 | `Seguranca__IteracoesHash` | não | `600000` | Iterações do PBKDF2 |
@@ -60,13 +63,19 @@ cd ClientApp && npm ci && npm start          # http://localhost:4200, com proxy 
 
 A API não termina TLS: em produção, publique-a atrás de um proxy com HTTPS, na mesma origem do Angular.
 
+## Jobs em segundo plano
+
+Os trabalhos demorados rodam no Hangfire, no mesmo PostgreSQL (schema `hangfire`, criado sozinho). O estado de cada um fica na tabela `job` e é consultado em `GET /api/v1/jobs`.
+
+O painel `/hangfire` é só do `AdminGeral`. Como o navegador não manda o token, chame antes `POST /api/v1/jobs/painel` com o `Authorization: Bearer` do administrador: a resposta grava um cookie `HttpOnly` restrito a `/hangfire`, que vale enquanto o token valer.
+
 ## Migrações
 
 ```bash
 dotnet tool restore
 dotnet ef migrations add NomeDaMudanca --context AppDbContext \
-  --project src/SistemaCorrecao.Infra.Dados --startup-project src/SistemaCorrecao.Api --output-dir Migracoes
-dotnet ef database update --project src/SistemaCorrecao.Infra.Dados --startup-project src/SistemaCorrecao.Api
+  --project src/SistemaCorrecao.Infra.Dados --startup-project src/SistemaCorrecao.Api --output-dir Migracoes/<Modulo>
+dotnet ef database update --context AppDbContext --project src/SistemaCorrecao.Infra.Dados --startup-project src/SistemaCorrecao.Api
 ```
 
 As migrações não têm SQL escrito à mão: até a chave estrangeira composta `fk_vinculo_unidade_do_mesmo_cliente` (um vínculo nunca aponta para unidade de outro cliente) está no modelo.
@@ -78,7 +87,7 @@ dotnet test --project tests/SistemaCorrecao.Testes.Unidade     # domínio, aplic
 dotnet test --project tests/SistemaCorrecao.Testes.Integracao  # API completa sobre PostgreSQL em container
 ```
 
-A integração inclui a bateria de isolamento (`IsolamentoTestes`). Ela falha se surgir uma rota que ninguém classificou: ao criar um endpoint, acrescente o ataque correspondente.
+A integração inclui a bateria de isolamento (`IsolamentoTestes`). Ela falha se surgir uma rota que ninguém classificou: ao criar um endpoint, declare a rota na `CoberturaDeRotas` do módulo e escreva o teste contra o recurso alheio.
 
 ## Organização
 
@@ -89,7 +98,8 @@ src/
   SistemaCorrecao.Compartilhado.Web/ políticas, respostas (202, download), upload multipart
   SistemaCorrecao.Infra.Dados/     DbContext PostgreSQL, migrações, filtro de tenant, auditoria
   SistemaCorrecao.Infra.Arquivos/  arquivos em disco, validação de imagem, sanitização de SVG
-  Modulos/{Identidade,Tenancy}/    Contracts, Domain, Application, Infra
+  SistemaCorrecao.Infra.Jobs/      Hangfire: fila, executor e painel
+  Modulos/{Identidade,Tenancy,Jobs,…}/ Contracts, Domain, Application, Infra
 tests/
   SistemaCorrecao.Testes.Unidade/
   SistemaCorrecao.Testes.Integracao/

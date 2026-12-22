@@ -5,12 +5,19 @@
     <Project Path="src/SistemaCorrecao.Compartilhado.Web/SistemaCorrecao.Compartilhado.Web.csproj" />
     <Project Path="src/SistemaCorrecao.Infra.Dados/SistemaCorrecao.Infra.Dados.csproj" />
     <Project Path="src/SistemaCorrecao.Infra.Arquivos/SistemaCorrecao.Infra.Arquivos.csproj" />
+    <Project Path="src/SistemaCorrecao.Infra.Jobs/SistemaCorrecao.Infra.Jobs.csproj" />
   </Folder>
   <Folder Name="/src/Modulos/Identidade/">
     <Project Path="src/Modulos/Identidade/SistemaCorrecao.Identidade.Contracts/SistemaCorrecao.Identidade.Contracts.csproj" />
     <Project Path="src/Modulos/Identidade/SistemaCorrecao.Identidade.Domain/SistemaCorrecao.Identidade.Domain.csproj" />
     <Project Path="src/Modulos/Identidade/SistemaCorrecao.Identidade.Application/SistemaCorrecao.Identidade.Application.csproj" />
     <Project Path="src/Modulos/Identidade/SistemaCorrecao.Identidade.Infra/SistemaCorrecao.Identidade.Infra.csproj" />
+  </Folder>
+  <Folder Name="/src/Modulos/Jobs/">
+    <Project Path="src/Modulos/Jobs/SistemaCorrecao.Jobs.Contracts/SistemaCorrecao.Jobs.Contracts.csproj" />
+    <Project Path="src/Modulos/Jobs/SistemaCorrecao.Jobs.Domain/SistemaCorrecao.Jobs.Domain.csproj" />
+    <Project Path="src/Modulos/Jobs/SistemaCorrecao.Jobs.Application/SistemaCorrecao.Jobs.Application.csproj" />
+    <Project Path="src/Modulos/Jobs/SistemaCorrecao.Jobs.Infra/SistemaCorrecao.Jobs.Infra.csproj" />
   </Folder>
   <Folder Name="/src/Modulos/Tenancy/">
     <Project Path="src/Modulos/Tenancy/SistemaCorrecao.Tenancy.Contracts/SistemaCorrecao.Tenancy.Contracts.csproj" />

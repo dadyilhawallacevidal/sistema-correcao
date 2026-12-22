@@ -12,6 +12,8 @@ using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Identidade.Infra;
 using SistemaCorrecao.Infra.Arquivos;
 using SistemaCorrecao.Infra.Dados;
+using SistemaCorrecao.Infra.Jobs;
+using SistemaCorrecao.Jobs.Infra;
 using SistemaCorrecao.Tenancy.Infra;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -36,13 +38,17 @@ services.AddScoped<ContextoAtual>();
 services.AddScoped<IContextoAtual>(p => p.GetRequiredService<ContextoAtual>());
 services.AddScoped<ITenantAtual>(p => p.GetRequiredService<ContextoAtual>());
 
-services.AdicionarDados(p => p.GetRequiredService<IConfiguration>().GetConnectionString("Principal")
-    ?? throw new InvalidOperationException("Defina ConnectionStrings__Principal."));
+static string Conexao(IServiceProvider p) => p.GetRequiredService<IConfiguration>().GetConnectionString("Principal")
+    ?? throw new InvalidOperationException("Defina ConnectionStrings__Principal.");
+
+services.AdicionarDados(Conexao);
+services.AdicionarFilaDeJobs(builder.Configuration, Conexao);
 services.AdicionarModuloIdentidade();
 services.AdicionarModuloTenancy();
 services.AdicionarSeguranca(builder.Configuration);
 services.AdicionarLimiteDeLogin(builder.Configuration);
-services.AdicionarTarefasEmSegundoPlano();
+
+services.AddJobsModulo(builder.Configuration);
 
 services.Configure<OpcoesArmazenamento>(builder.Configuration.GetSection(OpcoesArmazenamento.Secao));
 services.AddSingleton<IPostConfigureOptions<OpcoesArmazenamento>>(p =>
@@ -146,6 +152,7 @@ app.UseAuthentication();
 app.UseMiddleware<ContextoMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapearPainelDeJobs();
 
 await PreparacaoDoBanco.PrepararAsync(app);
 await app.RunAsync();

@@ -7,6 +7,8 @@
     <ProjectReference Include="../Modulos/Tenancy/SistemaCorrecao.Tenancy.Infra/SistemaCorrecao.Tenancy.Infra.csproj" />
     <ProjectReference Include="../SistemaCorrecao.Infra.Arquivos/SistemaCorrecao.Infra.Arquivos.csproj" />
     <ProjectReference Include="../SistemaCorrecao.Compartilhado.Web/SistemaCorrecao.Compartilhado.Web.csproj" />
+    <ProjectReference Include="../SistemaCorrecao.Infra.Jobs/SistemaCorrecao.Infra.Jobs.csproj" />
+    <ProjectReference Include="../Modulos/Jobs/SistemaCorrecao.Jobs.Infra/SistemaCorrecao.Jobs.Infra.csproj" />
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
   </ItemGroup>

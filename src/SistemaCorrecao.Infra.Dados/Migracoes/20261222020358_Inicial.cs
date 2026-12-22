@@ -157,6 +157,46 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                 });
 
             migrationBuilder.CreateTable(
+                name: "job",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    tipo = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    estado = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    referencia_tipo = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
+                    referencia_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    parametros = table.Column<string>(type: "text", nullable: false),
+                    total = table.Column<int>(type: "integer", nullable: false),
+                    processados = table.Column<int>(type: "integer", nullable: false),
+                    falhas = table.Column<int>(type: "integer", nullable: false),
+                    erro = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
+                    tentativas = table.Column<int>(type: "integer", nullable: false),
+                    criado_por = table.Column<long>(type: "bigint", nullable: true),
+                    unidade_id = table.Column<long>(type: "bigint", nullable: true),
+                    pai_id = table.Column<long>(type: "bigint", nullable: true),
+                    contado_no_pai = table.Column<bool>(type: "boolean", nullable: false),
+                    iniciado_em = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    concluido_em = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    hangfire_id = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: true),
+                    public_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    criado_em = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    atualizado_em = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    tenant_id = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_job", x => x.id);
+                    table.UniqueConstraint("ak_job_tenant_id_id", x => new { x.tenant_id, x.id });
+                    table.ForeignKey(
+                        name: "fk_job_cliente_tenant_id",
+                        column: x => x.tenant_id,
+                        principalTable: "cliente",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "sequencia_tenant",
                 columns: table => new
                 {
@@ -339,6 +379,27 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_job_public_id",
+                table: "job",
+                column: "public_id",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_job_tenant_id_criado_em",
+                table: "job",
+                columns: new[] { "tenant_id", "criado_em" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_job_tenant_id_estado",
+                table: "job",
+                columns: new[] { "tenant_id", "estado" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_job_tenant_id_referencia_id",
+                table: "job",
+                columns: new[] { "tenant_id", "referencia_id" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_refresh_token_jti",
                 table: "refresh_token",
                 column: "jti");
@@ -433,6 +494,9 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
         {
             migrationBuilder.DropTable(
                 name: "auditoria_evento");
+
+            migrationBuilder.DropTable(
+                name: "job");
 
             migrationBuilder.DropTable(
                 name: "refresh_token");

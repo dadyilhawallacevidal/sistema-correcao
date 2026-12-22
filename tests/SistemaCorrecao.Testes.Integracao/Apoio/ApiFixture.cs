@@ -26,7 +26,8 @@ public sealed class ApiFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await _banco.StartAsync();
-        _fabrica = CriarFabrica();
+        // Só esta fábrica consome a fila; as avulsas ligam o servidor quando o teste pede.
+        _fabrica = CriarFabrica(new() { ["Jobs:Servidor"] = "true" });
 
         var login = await Anonimo()
             .Enviar("POST", "/auth/login", new { email = EmailAdmin, senha = SenhaSemeada })
@@ -64,6 +65,9 @@ public sealed class ApiFixture : IAsyncLifetime
             // No TestServer a suíte inteira vem do mesmo "IP"; o limite real é testado à parte.
             ["Seguranca:TentativasPorIp"] = "100000",
             ["Armazenamento:Caminho"] = PastaDeArquivos,
+            ["Jobs:Servidor"] = "false",
+            ["Jobs:IntervaloDeConsultaMs"] = "100",
+            ["Jobs:EsperaDeTentativaSegundos"] = "0",
             ["AdminGeral:Email"] = EmailAdmin,
             ["AdminGeral:Senha"] = SenhaSemeada,
         };

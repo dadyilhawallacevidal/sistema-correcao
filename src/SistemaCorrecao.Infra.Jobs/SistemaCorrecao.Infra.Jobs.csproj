@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SistemaCorrecao.Infra.Jobs</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Modulos/Jobs/SistemaCorrecao.Jobs.Domain/SistemaCorrecao.Jobs.Domain.csproj" />
+    <ProjectReference Include="../SistemaCorrecao.Infra.Dados/SistemaCorrecao.Infra.Dados.csproj" />
+    <ProjectReference Include="../SistemaCorrecao.Compartilhado.Web/SistemaCorrecao.Compartilhado.Web.csproj" />
+    <PackageReference Include="Hangfire.AspNetCore" />
+    <PackageReference Include="Hangfire.PostgreSql" />
+  </ItemGroup>
+</Project>

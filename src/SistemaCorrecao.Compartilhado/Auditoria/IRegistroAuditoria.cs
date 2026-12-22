@@ -13,6 +13,7 @@ public static class TiposAuditoria
     public const string Alteracao = "alteracao";
     public const string Remocao = "remocao";
     public const string RedefinicaoSenha = "redefinicao-senha";
+    public const string Reprocessamento = "reprocessamento";
 }
 
 public sealed record EventoAuditoria(

@@ -164,6 +164,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
             b.HasOne<Cliente>().WithMany().HasForeignKey(s => s.TenantId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        // Configurações dos módulos (ver ModulosDeDados); antes do filtro, que vale para todas as IDeTenant.
+        foreach (var assembly in ModulosDeDados.Carregar())
+        {
+            modelBuilder.ApplyConfigurationsFromAssembly(assembly);
+        }
+
         AplicarFiltroDeTenant(modelBuilder);
     }
 

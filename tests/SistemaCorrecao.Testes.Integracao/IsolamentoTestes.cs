@@ -1,10 +1,11 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace SistemaCorrecao.Testes.Integracao;
 
 /// <summary>Contrato, seção 4, regra 5: cliente e empresa não leem nem gravam o que é dos outros.</summary>
-public sealed class IsolamentoTestes(ApiFixture api) : TesteDeApi(api)
+public sealed partial class IsolamentoTestes(ApiFixture api) : TesteDeApi(api)
 {
     /// <summary>Uma requisição contra recurso alheio. A URL sai do próprio modelo da rota.</summary>
     private sealed record Ataque(
@@ -301,32 +302,38 @@ public sealed class IsolamentoTestes(ApiFixture api) : TesteDeApi(api)
             "GET clientes/{id}/logo", "GET health", "GET health/ready",
         ];
 
-        foreach (var rota in RotasDaApi().Except(anonimas))
+        foreach (var rota in RotasDaApi().Except(anonimas).Except(CoberturaDeRotas.DosModulos().SelectMany(c => c.Anonimas)))
         {
             var partes = rota.Split(' ');
-            var url = "/" + partes[1].Replace("{id}", Guid.NewGuid().ToString()).Replace("{clienteId}", Guid.NewGuid().ToString());
+            var url = "/" + ParametroDeRota().Replace(
+                partes[1], p => p.Value.Contains(":int", StringComparison.Ordinal) ? "1" : Guid.NewGuid().ToString());
             using var resposta = await anonimo.Enviar(partes[0], url, partes[1].EndsWith("/logo", StringComparison.Ordinal) && partes[0] == "PUT" ? Logo : null);
             Assert.True((int)resposta.StatusCode == 401, $"{rota}: {(int)resposta.StatusCode}");
         }
     }
 
     [Fact]
-    public void A_bateria_de_isolamento_cobre_as_41_rotas_do_contrato()
+    public void Toda_rota_da_API_esta_na_bateria_de_isolamento()
     {
         var atacadas = DaEmpresaXContraY(M).Concat(DoGestorDeA1Contra(M, M.B, M.Y)).Select(a => $"{a.Metodo} {a.Rota}");
+        var cobertas = atacadas
+            .Concat(Listagens)
+            .Concat(SemRecursoAlheio)
+            .Concat(CoberturaDeRotas.DosModulos().SelectMany(c => c.Rotas));
 
-        var rotas = RotasDaApi();
-
-        Assert.Equal(41, rotas.Count);
         Assert.Equal(
-            rotas.Order(StringComparer.Ordinal),
-            atacadas.Concat(Listagens).Concat(SemRecursoAlheio).Distinct().Order(StringComparer.Ordinal));
+            RotasDaApi().Order(StringComparer.Ordinal),
+            cobertas.Distinct().Order(StringComparer.Ordinal));
     }
+
+    [GeneratedRegex(@"\{[^}]+\}")]
+    private static partial Regex ParametroDeRota();
 
     private List<string> RotasDaApi() =>
     [
         .. Api.Fabrica.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/", StringComparison.Ordinal))
             .SelectMany(e => e.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods
                 .Select(m => $"{m} {e.RoutePattern.RawText!.Replace("api/v1/", string.Empty, StringComparison.Ordinal)}")),
     ];

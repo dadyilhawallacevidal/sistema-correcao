@@ -82,6 +82,17 @@ public static class RegistroSeguranca
         };
         opcoes.Events = new JwtBearerEvents
         {
+            OnMessageReceived = contexto =>
+            {
+                // O navegador abre o painel de jobs sem o cabeçalho: ali, e só ali, vale o cookie.
+                if (contexto.Request.Path.StartsWithSegments(PainelDeJobs.Caminho)
+                    && string.IsNullOrEmpty(contexto.Request.Headers.Authorization))
+                {
+                    contexto.Token = contexto.Request.Cookies[PainelDeJobs.Cookie];
+                }
+
+                return Task.CompletedTask;
+            },
             OnChallenge = async contexto =>
             {
                 contexto.HandleResponse();

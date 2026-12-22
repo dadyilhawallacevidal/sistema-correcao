@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SistemaCorrecao.Jobs.Application</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SistemaCorrecao.Jobs.Contracts/SistemaCorrecao.Jobs.Contracts.csproj" />
+    <ProjectReference Include="../SistemaCorrecao.Jobs.Domain/SistemaCorrecao.Jobs.Domain.csproj" />
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+</Project>

@@ -398,6 +398,130 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                     b.ToTable("sequencia_tenant", (string)null);
                 });
 
+            modelBuilder.Entity("SistemaCorrecao.Jobs.Domain.Job", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime?>("ConcluidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("concluido_em");
+
+                    b.Property<bool>("ContadoNoPai")
+                        .HasColumnType("boolean")
+                        .HasColumnName("contado_no_pai");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<long?>("CriadoPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("criado_por");
+
+                    b.Property<string>("Erro")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("erro");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<int>("Falhas")
+                        .HasColumnType("integer")
+                        .HasColumnName("falhas");
+
+                    b.Property<string>("HangfireId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("hangfire_id");
+
+                    b.Property<DateTime?>("IniciadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("iniciado_em");
+
+                    b.Property<long?>("PaiId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("pai_id");
+
+                    b.Property<string>("Parametros")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("parametros");
+
+                    b.Property<int>("Processados")
+                        .HasColumnType("integer")
+                        .HasColumnName("processados");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<Guid>("ReferenciaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("referencia_id");
+
+                    b.Property<string>("ReferenciaTipo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("referencia_tipo");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("integer")
+                        .HasColumnName("tentativas");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
+                    b.Property<int>("Total")
+                        .HasColumnType("integer")
+                        .HasColumnName("total");
+
+                    b.Property<long?>("UnidadeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unidade_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_job");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_job_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_job_public_id");
+
+                    b.HasIndex("TenantId", "CriadoEm")
+                        .HasDatabaseName("ix_job_tenant_id_criado_em");
+
+                    b.HasIndex("TenantId", "Estado")
+                        .HasDatabaseName("ix_job_tenant_id_estado");
+
+                    b.HasIndex("TenantId", "ReferenciaId")
+                        .HasDatabaseName("ix_job_tenant_id_referencia_id");
+
+                    b.ToTable("job", (string)null);
+                });
+
             modelBuilder.Entity("SistemaCorrecao.Tenancy.Domain.Cliente", b =>
                 {
                     b.Property<long>("Id")
@@ -722,6 +846,16 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_sequencia_tenant_cliente_tenant_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Jobs.Domain.Job", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_job_cliente_tenant_id");
                 });
 
             modelBuilder.Entity("SistemaCorrecao.Tenancy.Domain.Cliente", b =>
