@@ -87,6 +87,7 @@ public sealed class ClienteService(
         await ExigirNomeLivreAsync(empresa.Id, request.Nome!.Trim(), cliente.Id, ct);
         await ExigirDominioLivreAsync(dominio, cliente.Id, ct);
 
+        var estavaAtivo = cliente.Ativo;
         cliente.Atualizar(request.Nome, dominio, TemaFactory.Create(request.Tema));
         if (request.Ativo is true)
         {
@@ -98,6 +99,10 @@ public sealed class ClienteService(
         }
 
         await unidadeDeTrabalho.SalvarAsync(ct);
+        if (cliente.Ativo != estavaAtivo)
+        {
+            await AuditarAsync(cliente.Ativo ? TiposAuditoria.Reativacao : TiposAuditoria.Desativacao, cliente, ct);
+        }
 
         return cliente.ToResponse(empresa);
     }

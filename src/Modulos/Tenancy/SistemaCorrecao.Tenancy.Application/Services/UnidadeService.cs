@@ -53,6 +53,7 @@ public sealed class UnidadeService(
         ExigirEscrita();
         await ExigirUnicidadeAsync(request.Nome!.Trim(), TextoHelper.Opcional(request.CodigoInep), unidade.Id, ct);
 
+        var estavaAtivo = unidade.Ativo;
         unidade.Atualizar(request.Nome, request.CodigoInep, request.Distrito);
         if (request.Ativo is true)
         {
@@ -64,6 +65,10 @@ public sealed class UnidadeService(
         }
 
         await unidadeDeTrabalho.SalvarAsync(ct);
+        if (unidade.Ativo != estavaAtivo)
+        {
+            await AuditarAsync(unidade.Ativo ? TiposAuditoria.Reativacao : TiposAuditoria.Desativacao, Tenant, ct);
+        }
 
         return unidade.ToResponse();
     }

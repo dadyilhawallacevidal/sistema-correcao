@@ -201,10 +201,13 @@ public sealed class UsuarioService(
             usuario.Desativar();
         }
 
+        var perdeVinculos = mudouPerfil && !RegrasPerfil.AceitaVinculo(perfil);
+        var removidos = perdeVinculos ? await vinculos.ListarAsync(usuario.Id, ct) : [];
+
         await unidadeDeTrabalho.EmTransacaoAsync(
             async () =>
             {
-                if (mudouPerfil && !RegrasPerfil.AceitaVinculo(perfil))
+                if (perdeVinculos)
                 {
                     await vinculos.RemoverTodosAsync(usuario.Id, ct);
                 }
@@ -219,9 +222,14 @@ public sealed class UsuarioService(
             },
             ct);
 
-        if (mudouAtivo && !ativo)
+        foreach (var removido in removidos)
         {
-            await AuditarAsync(TiposAuditoria.Desativacao, usuario, ct);
+            await AuditarVinculoAsync(TiposAuditoria.Remocao, usuario, removido.Vinculo.ClienteId, ct);
+        }
+
+        if (mudouAtivo)
+        {
+            await AuditarAsync(ativo ? TiposAuditoria.Reativacao : TiposAuditoria.Desativacao, usuario, ct);
         }
 
         return await DetalharAsync(usuario, ct);
@@ -317,6 +325,11 @@ public sealed class UsuarioService(
             },
             ct);
 
+        if (criado || mudouUnidade)
+        {
+            await AuditarVinculoAsync(criado ? TiposAuditoria.Criacao : TiposAuditoria.Alteracao, usuario, cliente.Id, ct);
+        }
+
         var salvo = (await vinculos.ListarAsync(usuario.Id, ct)).Single(v => v.Vinculo.ClienteId == cliente.Id);
         return (salvo.ToResponse(), criado);
     }
@@ -348,6 +361,8 @@ public sealed class UsuarioService(
                 return true;
             },
             ct);
+
+        await AuditarVinculoAsync(TiposAuditoria.Remocao, usuario, cliente.Id, ct);
     }
 
     public IReadOnlyList<PerfilResponse> ListarPerfis()
@@ -507,4 +522,8 @@ public sealed class UsuarioService(
     private Task AuditarAsync(string tipo, Usuario alvo, CancellationToken ct)
         => auditoria.RegistrarAsync(
             new EventoAuditoria(tipo, Eu.Id, alvo.EmpresaId, contexto.TenantId, alvo.Email, "usuario"), ct);
+
+    private Task AuditarVinculoAsync(string tipo, Usuario alvo, long clienteId, CancellationToken ct)
+        => auditoria.RegistrarAsync(
+            new EventoAuditoria(tipo, Eu.Id, alvo.EmpresaId, clienteId, alvo.Email, "vinculo"), ct);
 }

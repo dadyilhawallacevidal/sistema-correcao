@@ -9,6 +9,9 @@ public static class TiposAuditoria
     public const string RefreshReutilizado = "refresh-reutilizado";
     public const string Criacao = "criacao";
     public const string Desativacao = "desativacao";
+    public const string Reativacao = "reativacao";
+    public const string Alteracao = "alteracao";
+    public const string Remocao = "remocao";
     public const string RedefinicaoSenha = "redefinicao-senha";
 }
 

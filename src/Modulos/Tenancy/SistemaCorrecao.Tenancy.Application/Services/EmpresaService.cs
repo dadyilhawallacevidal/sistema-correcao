@@ -84,6 +84,7 @@ public sealed class EmpresaService(
         await ExigirNomeLivreAsync(request.Nome!.Trim(), empresa.Id, ct);
         await ExigirDominioLivreAsync(dominio, empresa.Id, ct);
 
+        var estavaAtivo = empresa.Ativo;
         empresa.Atualizar(request.Nome, dominio, request.EmailRemetente, TemaFactory.Create(request.Tema));
         if (request.Ativo is true)
         {
@@ -95,6 +96,10 @@ public sealed class EmpresaService(
         }
 
         await unidadeDeTrabalho.SalvarAsync(ct);
+        if (empresa.Ativo != estavaAtivo)
+        {
+            await AuditarAsync(empresa.Ativo ? TiposAuditoria.Reativacao : TiposAuditoria.Desativacao, empresa, ct);
+        }
 
         return await DetalharAsync(empresa, ct);
     }
