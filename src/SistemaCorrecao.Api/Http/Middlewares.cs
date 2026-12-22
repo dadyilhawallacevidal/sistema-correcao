@@ -46,8 +46,8 @@ public sealed class ContextoMiddleware(RequestDelegate proximo)
     public async Task InvokeAsync(HttpContext http, CarregadorDeContexto carregador, ContextoAtual contexto)
     {
         var endpoint = http.GetEndpoint();
-        var exigeLogin = endpoint?.Metadata.GetMetadata<IAuthorizeData>() is not null
-            && endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null;
+        // Toda rota exige login, com ou sem [Authorize], salvo [AllowAnonymous] (ver FallbackPolicy).
+        var exigeLogin = endpoint is RouteEndpoint && endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null;
 
         if (exigeLogin && http.User.Identity?.IsAuthenticated == true)
         {

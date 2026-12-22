@@ -70,10 +70,20 @@ public static class RegistroSeguranca
             .AddPolicy(Politicas.Leitor, p => ExigirPerfil(p, Perfil.Leitor))
             .AddPolicy(Politicas.AdminCliente, p => ExigirPerfil(p, Perfil.AdminCliente))
             .AddPolicy(Politicas.AdminEmpresa, p => ExigirPerfil(p, Perfil.AdminEmpresa))
-            .AddPolicy(Politicas.AdminGeral, p => ExigirPerfil(p, Perfil.AdminGeral));
+            .AddPolicy(Politicas.AdminGeral, p => ExigirPerfil(p, Perfil.AdminGeral))
+            // Rota sem atributo exige login; para abrir, [AllowAnonymous] explícito.
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAssertion(ExigeLoginEmRotaReal).Build());
 
         return services;
     }
+
+    /// <summary>
+    /// O mesmo que <c>RequireAuthenticatedUser</c>, mas só quando há rota: sem isto, endereço que não
+    /// existe (404) e método errado (405) passariam a responder 401.
+    /// </summary>
+    private static bool ExigeLoginEmRotaReal(AuthorizationHandlerContext contexto)
+        => contexto.User.Identity?.IsAuthenticated == true
+            || (contexto.Resource is HttpContext http && http.GetEndpoint() is not RouteEndpoint);
 
     private static void ExigirPerfil(AuthorizationPolicyBuilder politica, Perfil minimo)
         => politica.RequireAuthenticatedUser()
