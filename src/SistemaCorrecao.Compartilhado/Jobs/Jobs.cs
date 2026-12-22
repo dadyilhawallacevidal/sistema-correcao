@@ -102,6 +102,16 @@ public interface IFilaJobs
     Task ReprocessarAsync(Guid jobId, CancellationToken ct);
 }
 
+/// <summary>
+/// Manutenção que roda uma vez por dia para cada cliente, sem ninguém pedir: já no <c>IContextoAtual</c> do
+/// cliente, sem usuário e sem unidade, num escopo de DI próprio. Tem de ser idempotente. Não vira linha em
+/// <c>job</c>.
+/// </summary>
+public interface ITarefaDiaria
+{
+    Task ExecutarAsync(CancellationToken ct);
+}
+
 /// <summary>Registro de um tipo de job: quem executa e o perfil mínimo para reprocessar.</summary>
 public sealed record DefinicaoDeJob(
     TipoJob Tipo,
@@ -134,6 +144,11 @@ public static class RegistroDeJobs
                 : Task.CompletedTask));
         return services;
     }
+
+    /// <summary>Acrescenta uma tarefa à rodada diária (ver <see cref="ITarefaDiaria"/>).</summary>
+    public static IServiceCollection AdicionarTarefaDiaria<TTarefa>(this IServiceCollection services)
+        where TTarefa : class, ITarefaDiaria
+        => services.AddScoped<ITarefaDiaria, TTarefa>();
 
     private static TParametros Ler<TParametros>(string parametros)
         where TParametros : class

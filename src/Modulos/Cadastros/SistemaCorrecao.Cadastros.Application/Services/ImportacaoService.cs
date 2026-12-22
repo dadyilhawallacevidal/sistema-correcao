@@ -31,7 +31,7 @@ public sealed class ImportacaoService(
     IUnidadeDeTrabalho trabalho,
     IRegistroAuditoria auditoria,
     IContextoAtual contexto,
-    TimeProvider relogio) : IImportacaoService
+    TimeProvider relogio) : IImportacaoService, ITarefaDiaria
 {
     /// <summary>Tipo de referência dos jobs de importação.</summary>
     public const string Referencia = "Importacao";
@@ -172,9 +172,12 @@ public sealed class ImportacaoService(
         await ApagarConteudoAsync(importacao, ct);
     }
 
+    /// <summary>A rodada diária de cada cliente é o expurgo.</summary>
+    public Task ExecutarAsync(CancellationToken ct) => ExpurgarAsync(ct);
+
     /// <summary>
     /// Minimização de dados: apaga linhas e arquivo do que terminou há mais de <see cref="Retencao"/>.
-    /// Roda a cada envio, porque não há job periódico no sistema.
+    /// Roda uma vez por dia e também a cada envio.
     /// </summary>
     private async Task ExpurgarAsync(CancellationToken ct)
     {

@@ -1,3 +1,6 @@
+using SistemaCorrecao.Infra.Jobs;
+using Hangfire.Storage;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SistemaCorrecao.Cadastros.Domain;
@@ -172,6 +175,36 @@ public sealed class ImportacoesTestes(ApiFixture api) : TesteDeApi(api)
         var linhas = await Admin.Enviar("GET", $"/importacoes-alunos/{antiga}/linhas").Json(200);
         Assert.Equal(0, linhas.GetProperty("total").GetInt32());
         await Admin.Enviar("GET", $"/importacoes-alunos/{antiga}/relatorio.csv").Json(409);
+    }
+
+    [Fact]
+    public async Task A_rodada_diaria_expurga_sem_precisar_de_envio_novo()
+    {
+        await Admin.CriarTurmaAsync(M.A1.Unidade1);
+        var antiga = await Admin.EnviarPlanilhaAsync(Linha("D-1"));
+        await Admin.ValidarImportacaoAsync(antiga);
+        await Admin.Enviar("POST", $"/importacoes-alunos/{antiga}/confirmar", new { ignorarAvisos = false }).Json(202);
+        await Admin.EsperarImportacaoAsync(antiga, "Concluida");
+        await using (var escopo = await Api.Fabrica.EscopoDoClienteAsync(M.A1.Admin, M.A1))
+        {
+            var haMuito = DateTime.UtcNow.AddDays(-31);
+            await escopo.ServiceProvider.GetRequiredService<AppDbContext>().Set<ImportacaoAlunos>()
+                .Where(i => i.PublicId == Guid.Parse(antiga))
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.FinalizadaEm, haMuito), Ct);
+        }
+
+        await using (var rodada = Api.Fabrica.Services.CreateAsyncScope())
+        {
+            using var conexao = rodada.ServiceProvider.GetRequiredService<JobStorage>().GetConnection();
+            Assert.Contains(conexao.GetRecurringJobs(), j => j.Id == ExecutorDeTarefasDiarias.Id);
+            await rodada.ServiceProvider.GetRequiredService<ExecutorDeTarefasDiarias>().ExecutarAsync("default", Ct);
+        }
+
+        var expurgada = await Admin.Enviar("GET", $"/importacoes-alunos/{antiga}").Json(200);
+        Assert.Equal(1, expurgada.GetProperty("importadas").GetInt32());
+        Assert.Empty(expurgada.GetProperty("colunas").EnumerateArray());
+        Assert.Equal(0, (await Admin.Enviar("GET", $"/importacoes-alunos/{antiga}/linhas").Json(200))
+            .GetProperty("total").GetInt32());
     }
 
     [Fact]

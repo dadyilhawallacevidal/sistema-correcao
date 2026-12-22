@@ -38,6 +38,7 @@ public static class RegistroCadastros
 
         services.AdicionarJob<ValidarImportacaoParametros, ValidarImportacaoJob>(TipoJob.ValidarImportacao);
         services.AdicionarJob<ImportarAlunosParametros, ImportarAlunosJob>(TipoJob.ImportarAlunos);
+        services.AdicionarTarefaDiaria<ImportacaoService>();
 
         // O que os outros módulos consomem.
         services.AddScoped<IConsultaCadastros, ConsultaCadastros>();
