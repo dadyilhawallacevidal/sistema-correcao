@@ -107,7 +107,7 @@ Os tipos (`TipoJob`) já existem. Cada módulo registra os seus:
 | `ExtrairLayout` | Templates | AdminCliente |
 | `GerarCartoes`, `GerarListaPresenca` | Avaliacoes | Operador |
 | `ProcessarLote`, `LerCartao` | Leitura | Operador |
-| `CorrigirSimulado` | Resultados | AdminCliente (recálculo) ou Operador |
+| `CorrigirSimulado` | Resultados | Operador (também nasce da revisão) |
 
 ```csharp
 services.AdicionarJob<ExtrairLayoutParametros, ExtrairLayoutJob>(TipoJob.ExtrairLayout, Perfil.AdminCliente);
