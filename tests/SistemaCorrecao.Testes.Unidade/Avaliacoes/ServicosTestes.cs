@@ -214,6 +214,30 @@ public sealed class ServicosTestes
     }
 
     [Fact]
+    public async Task Recalculo_que_nao_entrou_na_fila_fica_pendente_e_o_proximo_patch_pede_de_novo()
+    {
+        var prova = ProvaPronta();
+        _simulado.Transicionar(SituacaoSimulado.EmAplicacao);
+        _leitura.CartoesLidosAsync(Arg.Any<IReadOnlyCollection<long>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<long, int> { [_simulado.Id] = 3 });
+        var job = Guid.NewGuid();
+        _correcao.SolicitarAsync(_simulado.Id, null, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<Guid>(new InvalidOperationException("fila fora do ar")), Task.FromResult(job));
+        var alteracao = new AtualizarQuestaoRequest { Gabarito = "c", Motivo = "Recurso aceito" };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => AlterarAsync(2, alteracao));
+        Assert.True(prova.RecalculoPendente);
+        await _provas.DidNotReceiveWithAnyArgs().ConcluirRecalculoAsync(default, default, default);
+
+        // O mesmo PATCH, repetido: já não muda nada, mas consome o marcador.
+        var resposta = await AlterarAsync(2, alteracao);
+
+        Assert.Equal(job, resposta.JobId);
+        await _trabalho.Received(1).SalvarAsync(Arg.Any<CancellationToken>());
+        await _provas.Received(1).ConcluirRecalculoAsync(_simulado.Id, prova.Revisao, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Alterar_no_rascunho_sem_motivo_nao_grava_historico_nem_recalcula()
     {
         ProvaPronta();

@@ -50,6 +50,16 @@ public interface IConsultaAvaliacoes
     Task<bool> TemplateEmUsoAsync(long templateId, CancellationToken ct);
 }
 
+/// <summary>O marcador que uma alteração de gabarito deixa quando o pedido de recálculo não entra na fila.</summary>
+public interface IRecalculoPendente
+{
+    /// <summary>Revisão da prova com recálculo pendente; nulo se não há.</summary>
+    Task<int?> LerAsync(long simuladoId, CancellationToken ct);
+
+    /// <summary>Tira o marcador, se a prova não mudou desde a revisão lida.</summary>
+    Task ConcluirAsync(long simuladoId, int revisao, CancellationToken ct);
+}
+
 /// <summary>O que a leitura grava nas avaliações. Os dois métodos salvam na hora e são idempotentes.</summary>
 public interface IParticipacaoAvaliacoes
 {

@@ -31,6 +31,12 @@ public sealed class Prova : EntidadeDeTenant
     /// <summary>Fixada na primeira geração de cartões ou leitura (RN-34).</summary>
     public long? LayoutVersaoId { get; private set; }
 
+    /// <summary>Uma alteração do gabarito ainda não virou pedido de recálculo.</summary>
+    public bool RecalculoPendente { get; private set; }
+
+    /// <summary>Sobe a cada alteração do gabarito, inclusive quando só as questões mudam.</summary>
+    public int Revisao { get; private set; }
+
     public IReadOnlyCollection<ProvaQuestao> Questoes => _questoes;
 
     public bool GabaritoCompleto => _questoes.Count > 0 && _questoes.All(q => q.Gabarito is not null);
@@ -66,7 +72,19 @@ public sealed class Prova : EntidadeDeTenant
             }
         }
 
+        Revisao++;
         return trocouTemplate;
+    }
+
+    /// <summary>
+    /// Altera uma linha do gabarito. Com <paramref name="recalcular"/>, deixa o marcador que só sai depois de o
+    /// pedido de recálculo entrar na fila.
+    /// </summary>
+    public void AlterarQuestao(ProvaQuestao questao, DadosDaQuestao dados, bool recalcular)
+    {
+        questao.Definir(dados);
+        RecalculoPendente |= recalcular;
+        Revisao++;
     }
 
     public void FixarLayout(long layoutVersaoId) => LayoutVersaoId ??= layoutVersaoId;

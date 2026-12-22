@@ -105,6 +105,11 @@ public sealed class ProvaRepositorio(AppDbContext db, TimeProvider relogio) : IP
             .FirstOrDefaultAsync(ct);
     }
 
+    public Task ConcluirRecalculoAsync(long simuladoId, int revisao, CancellationToken ct)
+        => db.Set<Prova>()
+            .Where(p => p.SimuladoId == simuladoId && p.Revisao == revisao && p.RecalculoPendente)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.RecalculoPendente, false), ct);
+
     public async Task<Pagina<ProvaQuestaoHistorico>> ListarHistoricoAsync(long provaId, Consulta consulta, CancellationToken ct)
     {
         var query = db.Set<ProvaQuestaoHistorico>().AsNoTracking().Where(h => h.ProvaId == provaId);

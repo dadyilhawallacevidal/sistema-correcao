@@ -62,6 +62,13 @@ public sealed class ImportacaoAlunos : EntidadeDeTenant
         Prontas = Avisos = Erros = 0;
     }
 
+    /// <summary>
+    /// A conferência não entrou na fila: volta a <c>Enviada</c>, porque o mapeamento novo já apagou as linhas da
+    /// conferência anterior.
+    /// </summary>
+    public void DesfazerMapeamento()
+        => Transitar(EstadoImportacao.Enviada, "A importação não está em validação.", EstadoImportacao.Validando);
+
     public void ConcluirValidacao(int prontas, int avisos, int erros)
     {
         Transitar(EstadoImportacao.Validada, "A importação não está em validação.", EstadoImportacao.Validando);
@@ -70,6 +77,10 @@ public sealed class ImportacaoAlunos : EntidadeDeTenant
 
     public void Confirmar()
         => Transitar(EstadoImportacao.Importando, "Valide a planilha antes de importar.", EstadoImportacao.Validada);
+
+    /// <summary>A gravação não entrou na fila: a conferência continua valendo.</summary>
+    public void DesfazerConfirmacao()
+        => Transitar(EstadoImportacao.Validada, "A importação não está em andamento.", EstadoImportacao.Importando);
 
     public void ConcluirImportacao(int importadas, DateTime agora)
     {

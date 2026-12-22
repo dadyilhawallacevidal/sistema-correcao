@@ -96,10 +96,11 @@ public sealed class ProvaService(
         var mudancas = ProvaQuestaoHistorico.Comparar(antes, depois);
         if (mudancas.Count == 0)
         {
-            return new QuestaoAlteradaResponse(questao.ToResponse(), null);
+            // Repetir a alteração é o que consome um recálculo que não entrou na fila.
+            return new QuestaoAlteradaResponse(questao.ToResponse(), await RecalcularPendenteAsync(prova, ct));
         }
 
-        questao.Definir(depois);
+        prova.AlterarQuestao(questao, depois, recalcular: iniciado);
         if (motivo is not null)
         {
             var agora = relogio.GetUtcNow().UtcDateTime;
@@ -110,12 +111,7 @@ public sealed class ProvaService(
         await unidadeDeTrabalho.SalvarAsync(ct);
         await AuditarAsync($"simulado {simulado.PublicId}: questão {numero} alterada", ct);
 
-        // Só há o que recalcular com cartão lido; o pedido vai depois de salvar, fora de transação.
-        Guid? jobId = iniciado && (await leitura.CartoesLidosAsync([simulado.Id], ct)).GetValueOrDefault(simulado.Id) > 0
-            ? await correcao.SolicitarAsync(simulado.Id, null, ct)
-            : null;
-
-        return new QuestaoAlteradaResponse(questao.ToResponse(), jobId);
+        return new QuestaoAlteradaResponse(questao.ToResponse(), await RecalcularPendenteAsync(prova, ct));
     }
 
     public async Task<ResultadoPaginado<HistoricoResponse>> HistoricoAsync(
@@ -136,6 +132,25 @@ public sealed class ProvaService(
             pagina.Total,
             filtro.Pagina,
             filtro.Tamanho);
+    }
+
+    /// <summary>
+    /// O pedido vai depois de salvar, fora de transação; o marcador só sai depois que ele entra na fila. Sem cartão
+    /// lido não há o que recalcular.
+    /// </summary>
+    private async Task<Guid?> RecalcularPendenteAsync(Prova prova, CancellationToken ct)
+    {
+        if (!prova.RecalculoPendente)
+        {
+            return null;
+        }
+
+        var lidos = await leitura.CartoesLidosAsync([prova.SimuladoId], ct);
+        Guid? jobId = lidos.GetValueOrDefault(prova.SimuladoId) > 0
+            ? await correcao.SolicitarAsync(prova.SimuladoId, null, ct)
+            : null;
+        await provas.ConcluirRecalculoAsync(prova.SimuladoId, prova.Revisao, ct);
+        return jobId;
     }
 
     private static DadosDaQuestao Alterar(

@@ -113,7 +113,8 @@ public sealed class ImportacaoService(
             ct);
 
         return await EnfileirarAsync(
-            importacao, TipoJob.ValidarImportacao, new ValidarImportacaoParametros(importacao.PublicId), ct);
+            importacao, TipoJob.ValidarImportacao, new ValidarImportacaoParametros(importacao.PublicId),
+            importacao.DesfazerMapeamento, ct);
     }
 
     public async Task<ResultadoPaginado<LinhaImportacaoResponse>> ListarLinhasAsync(
@@ -167,7 +168,8 @@ public sealed class ImportacaoService(
         await trabalho.SalvarAsync(ct);
         await AuditarAsync(TiposAuditoria.ImportacaoConfirmada, importacao, ct);
         return await EnfileirarAsync(
-            importacao, TipoJob.ImportarAlunos, new ImportarAlunosParametros(importacao.PublicId, ignorarAvisos), ct);
+            importacao, TipoJob.ImportarAlunos, new ImportarAlunosParametros(importacao.PublicId, ignorarAvisos),
+            importacao.DesfazerConfirmacao, ct);
     }
 
     public async Task CancelarAsync(Guid id, CancellationToken ct)
@@ -246,13 +248,27 @@ public sealed class ImportacaoService(
             .ToDictionary(p => MapeamentoImportacaoValidator.Campo(p.Key)!.Value, p => p.Value!);
     }
 
-    /// <summary>Só depois do commit: o servidor de jobs não enxerga transação aberta.</summary>
+    /// <summary>
+    /// Só depois do commit: o servidor de jobs não enxerga transação aberta. Se o job não entrar na fila,
+    /// <paramref name="desfazer"/> devolve a importação a um estado do qual dá para tentar de novo ou cancelar.
+    /// </summary>
     private async Task<Guid> EnfileirarAsync<TParametros>(
-        ImportacaoAlunos importacao, TipoJob tipo, TParametros parametros, CancellationToken ct)
+        ImportacaoAlunos importacao, TipoJob tipo, TParametros parametros, Action desfazer, CancellationToken ct)
         where TParametros : class
     {
-        var jobId = await fila.EnfileirarAsync(
-            new NovoJob<TParametros>(tipo, Referencia, importacao.PublicId, parametros), ct);
+        Guid jobId;
+        try
+        {
+            jobId = await fila.EnfileirarAsync(
+                new NovoJob<TParametros>(tipo, Referencia, importacao.PublicId, parametros), ct);
+        }
+        catch
+        {
+            desfazer();
+            await trabalho.SalvarAsync(CancellationToken.None);
+            throw;
+        }
+
         await importacoes.DefinirJobAsync(importacao.Id, jobId, ct);
         return jobId;
     }

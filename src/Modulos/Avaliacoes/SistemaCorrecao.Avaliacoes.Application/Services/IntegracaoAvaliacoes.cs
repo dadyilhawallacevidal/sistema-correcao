@@ -35,6 +35,16 @@ public sealed class ConsultaAvaliacoes(
         => provas.TemplateEmUsoAsync(templateId, ct);
 }
 
+/// <summary>Porta do <c>POST /recalcular</c> para consumir o marcador deixado pela alteração do gabarito.</summary>
+public sealed class RecalculoPendenteDaProva(IProvaRepositorio provas) : IRecalculoPendente
+{
+    public async Task<int?> LerAsync(long simuladoId, CancellationToken ct)
+        => await provas.ObterDoSimuladoAsync(simuladoId, ct) is { RecalculoPendente: true } prova ? prova.Revisao : null;
+
+    public Task ConcluirAsync(long simuladoId, int revisao, CancellationToken ct)
+        => provas.ConcluirRecalculoAsync(simuladoId, revisao, ct);
+}
+
 /// <summary>Porta de escrita usada pela leitura (e pela geração de cartões).</summary>
 public sealed class ParticipacaoAvaliacoes(
     IProvaRepositorio provas,

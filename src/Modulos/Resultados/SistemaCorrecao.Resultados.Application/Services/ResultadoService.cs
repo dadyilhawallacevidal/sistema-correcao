@@ -20,6 +20,7 @@ public sealed class ResultadoService(
     IResultadoRepositorio resultados,
     IPedidoDeCorrecaoRepositorio pedidos,
     ICorrecao correcao,
+    IRecalculoPendente pendente,
     IRegistroAuditoria auditoria,
     IContextoAtual contexto) : IResultadoService
 {
@@ -166,7 +167,13 @@ public sealed class ResultadoService(
             throw Erro.EstadoInvalido("O simulado está em rascunho: não há o que recalcular.");
         }
 
+        var revisao = await pendente.LerAsync(simulado.Id, ct);
         var jobId = await correcao.SolicitarAsync(simulado.Id, null, ct);
+        if (revisao is { } pendencia)
+        {
+            await pendente.ConcluirAsync(simulado.Id, pendencia, ct);
+        }
+
         await auditoria.RegistrarAsync(
             new EventoAuditoria(
                 TiposAuditoria.Reprocessamento,

@@ -156,6 +156,14 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasColumnType("integer")
                         .HasColumnName("qtd_questoes");
 
+                    b.Property<bool>("RecalculoPendente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("recalculo_pendente");
+
+                    b.Property<int>("Revisao")
+                        .HasColumnType("integer")
+                        .HasColumnName("revisao");
+
                     b.Property<long>("SimuladoId")
                         .HasColumnType("bigint")
                         .HasColumnName("simulado_id");

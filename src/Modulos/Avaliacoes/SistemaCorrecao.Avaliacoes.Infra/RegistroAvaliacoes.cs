@@ -34,6 +34,7 @@ public static class RegistroAvaliacoes
         // Portas que os outros módulos consomem.
         services.AddScoped<IConsultaAvaliacoes, ConsultaAvaliacoes>();
         services.AddScoped<IParticipacaoAvaliacoes, ParticipacaoAvaliacoes>();
+        services.AddScoped<IRecalculoPendente, RecalculoPendenteDaProva>();
 
         services.AddSingleton<IValidator<FiltroSimuladosRequest>, FiltroSimuladosRequestValidator>();
         services.AddSingleton<IValidator<FiltroHistoricoRequest>, FiltroHistoricoRequestValidator>();

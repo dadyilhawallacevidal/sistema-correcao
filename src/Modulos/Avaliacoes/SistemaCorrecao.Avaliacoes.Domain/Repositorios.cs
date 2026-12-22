@@ -37,6 +37,9 @@ public interface IProvaRepositorio
     /// <summary>Grava o layout só se a prova ainda não tiver um (atômico) e devolve o que vale.</summary>
     Task<long?> FixarLayoutAsync(long simuladoId, long layoutVersaoId, CancellationToken ct);
 
+    /// <summary>Tira o marcador de recálculo, se a prova não mudou desde a revisão informada.</summary>
+    Task ConcluirRecalculoAsync(long simuladoId, int revisao, CancellationToken ct);
+
     Task<Pagina<ProvaQuestaoHistorico>> ListarHistoricoAsync(long provaId, Consulta consulta, CancellationToken ct);
 
     void Adicionar(Prova prova);

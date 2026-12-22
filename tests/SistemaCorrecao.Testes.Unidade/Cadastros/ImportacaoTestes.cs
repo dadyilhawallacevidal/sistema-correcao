@@ -122,6 +122,36 @@ public class ImportacaoTestes
     }
 
     [Fact]
+    public async Task Mapear_SemConseguirEnfileirar_DeveVoltarAEnviada()
+    {
+        var importacao = Importacao(EstadoImportacao.Validada);
+        _c.Fila.EnfileirarAsync(Arg.Any<NovoJob<ValidarImportacaoParametros>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<Guid>(new InvalidOperationException("fila fora do ar")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _c.ImportacaoService.MapearAsync(importacao.PublicId, Mapeamento(), Ct));
+
+        Assert.Equal(EstadoImportacao.Enviada, importacao.Estado);
+        await _c.Trabalho.Received().SalvarAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Confirmar_SemConseguirEnfileirar_DeveVoltarAValidada()
+    {
+        var importacao = Importacao(EstadoImportacao.Validada);
+        ComLinhas(Linha(2, "M-1"));
+        ComAlunos();
+        _c.Fila.EnfileirarAsync(Arg.Any<NovoJob<ImportarAlunosParametros>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<Guid>(new InvalidOperationException("fila fora do ar")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _c.ImportacaoService.ConfirmarAsync(importacao.PublicId, new ConfirmarImportacaoRequest(false), Ct));
+
+        Assert.Equal(EstadoImportacao.Validada, importacao.Estado);
+        await _c.Trabalho.Received().SalvarAsync(CancellationToken.None);
+    }
+
+    [Fact]
     public async Task Obter_DeOutraUnidadeComAcessoRestrito_DeveResponderNaoEncontrado()
     {
         var importacao = Importacao(EstadoImportacao.Enviada, unidade: null);

@@ -22,6 +22,8 @@ public sealed class ResultadoServiceTestes
     private readonly IConsultaLeitura _leitura = Substitute.For<IConsultaLeitura>();
     private readonly IResultadoRepositorio _resultados = Substitute.For<IResultadoRepositorio>();
     private readonly IContextoAtual _contexto = Substitute.For<IContextoAtual>();
+    private readonly ICorrecao _correcao = Substitute.For<ICorrecao>();
+    private readonly IRecalculoPendente _pendente = Substitute.For<IRecalculoPendente>();
     private readonly SimuladoRef _simulado = new(1, Guid.NewGuid(), 7, "S", 2027, SituacaoSimulado.EmAplicacao, true);
     private readonly AlunoRef _aluno = new(
         10, Guid.NewGuid(), "A1", "Ana Exemplo", 100, SituacaoAluno.Ativo, true, DateTime.UtcNow);
@@ -42,8 +44,24 @@ public sealed class ResultadoServiceTestes
 
     private ResultadoService Servico => new(
         new ParticipantesDoSimulado(_avaliacoes, _cadastros, _resultados, _contexto), _avaliacoes, _leitura, _resultados,
-        Substitute.For<IPedidoDeCorrecaoRepositorio>(), Substitute.For<ICorrecao>(), Substitute.For<IRegistroAuditoria>(),
+        Substitute.For<IPedidoDeCorrecaoRepositorio>(), _correcao, _pendente, Substitute.For<IRegistroAuditoria>(),
         _contexto);
+
+    [Fact]
+    public async Task Recalcular_consome_o_marcador_so_depois_de_entrar_na_fila()
+    {
+        _contexto.Usuario.Returns(new UsuarioAtual(1, Guid.NewGuid(), Perfil.AdminCliente, 1, "a@b.c"));
+        _pendente.LerAsync(1, Ct).Returns(4);
+        _correcao.SolicitarAsync(1, null, Ct)
+            .Returns(Task.FromException<Guid>(new InvalidOperationException("fila fora do ar")), Task.FromResult(Guid.NewGuid()));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Servico.RecalcularAsync(_simulado.PublicId, Ct));
+        await _pendente.DidNotReceiveWithAnyArgs().ConcluirAsync(default, default, default);
+
+        await Servico.RecalcularAsync(_simulado.PublicId, Ct);
+
+        await _pendente.Received(1).ConcluirAsync(1, 4, Ct);
+    }
 
     [Fact]
     public async Task Detalhe_consulta_so_o_aluno_pedido()

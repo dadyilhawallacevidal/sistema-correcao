@@ -111,6 +111,8 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
                     qtd_questoes = table.Column<int>(type: "integer", nullable: false),
                     qtd_alternativas = table.Column<int>(type: "integer", nullable: false),
                     layout_versao_id = table.Column<long>(type: "bigint", nullable: true),
+                    recalculo_pendente = table.Column<bool>(type: "boolean", nullable: false),
+                    revisao = table.Column<int>(type: "integer", nullable: false),
                     public_id = table.Column<Guid>(type: "uuid", nullable: false),
                     criado_em = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     atualizado_em = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
