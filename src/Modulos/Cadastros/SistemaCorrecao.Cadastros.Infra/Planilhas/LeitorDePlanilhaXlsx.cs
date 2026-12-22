@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using ClosedXML.Excel;
 using SistemaCorrecao.Cadastros.Application.Portas;
+using SistemaCorrecao.Cadastros.Domain;
 using SistemaCorrecao.Compartilhado.Erros;
 
 namespace SistemaCorrecao.Cadastros.Infra.Planilhas;
@@ -31,7 +32,7 @@ public sealed class LeitorDePlanilhaXlsx(LimitesDePlanilha limites) : ILeitorDeP
     {
         // Coluna sem título não entra; título repetido fica com a primeira.
         var cabecalho = aba.Row(1).CellsUsed()
-            .Select(c => (Numero: c.Address.ColumnNumber, Titulo: Texto(c)))
+            .Select(c => (Numero: c.Address.ColumnNumber, Titulo: Titulo(c)))
             .Where(c => c.Titulo is not null)
             .DistinctBy(c => c.Titulo, StringComparer.Ordinal)
             .ToList();
@@ -104,6 +105,12 @@ public sealed class LeitorDePlanilhaXlsx(LimitesDePlanilha limites) : ILeitorDeP
 
         conteudo.Position = 0;
     }
+
+    /// <summary>O título é o nome da coluna no mapeamento, que tem limite de tamanho.</summary>
+    private static string? Titulo(IXLCell celula)
+        => Texto(celula) is { Length: > ImportacaoColuna.NomeMaximo } longo
+            ? longo[..ImportacaoColuna.NomeMaximo].TrimEnd()
+            : Texto(celula);
 
     private static string? Texto(IXLCell celula)
     {
