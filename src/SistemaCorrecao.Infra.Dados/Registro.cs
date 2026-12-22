@@ -9,8 +9,8 @@ namespace SistemaCorrecao.Infra.Dados;
 
 public static class RegistroDados
 {
-    /// <summary>Versão mínima suportada; evita abrir conexão só para detectá-la.</summary>
-    private static readonly MySqlServerVersion VersaoServidor = new(new Version(8, 0, 36));
+    /// <summary>Versão mínima suportada do PostgreSQL; o SQL gerado não usa recursos mais novos.</summary>
+    private static readonly Version VersaoServidor = new(16, 0);
 
     public static IServiceCollection AdicionarDados(this IServiceCollection services, Func<IServiceProvider, string> stringDeConexao)
     {
@@ -24,7 +24,9 @@ public static class RegistroDados
     }
 
     internal static DbContextOptionsBuilder Configurar(DbContextOptionsBuilder opcoes, string stringDeConexao)
-        => opcoes.UseMySql(stringDeConexao, VersaoServidor).UseSnakeCaseNamingConvention();
+        => opcoes
+            .UseNpgsql(stringDeConexao, o => o.SetPostgresVersion(VersaoServidor))
+            .UseSnakeCaseNamingConvention();
 }
 
 /// <summary>Usado só pela ferramenta <c>dotnet ef</c>.</summary>
@@ -33,7 +35,7 @@ public sealed class AppDbContextDesignFactory : IDesignTimeDbContextFactory<AppD
     public AppDbContext CreateDbContext(string[] args)
     {
         var conexao = Environment.GetEnvironmentVariable("ConnectionStrings__Principal")
-            ?? "Server=localhost;Port=3306;Database=sistema_correcao;User=root;Password=dev-apenas";
+            ?? "Host=localhost;Port=5432;Database=sistema_correcao;Username=postgres;Password=dev-apenas";
         var opcoes = new DbContextOptionsBuilder<AppDbContext>();
         RegistroDados.Configurar(opcoes, conexao);
         return new AppDbContext(opcoes.Options, new ContextoAtual());

@@ -2,9 +2,9 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using SistemaCorrecao.Infra.Dados;
 
 #nullable disable
@@ -12,7 +12,7 @@ using SistemaCorrecao.Infra.Dados;
 namespace SistemaCorrecao.Infra.Dados.Migracoes
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261221232426_Inicial")]
+    [Migration("20261222012830_Inicial")]
     partial class Inicial
     {
         /// <inheritdoc />
@@ -20,12 +20,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .UseCollation("utf8mb4_0900_ai_ci")
-                .HasAnnotation("ProductVersion", "9.0.23")
-                .HasAnnotation("Relational:MaxIdentifierLength", 64);
+                .HasAnnotation("Npgsql:CollationDefinition:sc_nome", "und-u-ks-level2,und-u-ks-level2,icu,False")
+                .HasAnnotation("ProductVersion", "10.0.16")
+                .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            MySqlModelBuilderExtensions.HasCharSet(modelBuilder, "utf8mb4");
-            MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
+            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("SistemaCorrecao.Identidade.Domain.AuditoriaEvento", b =>
                 {
@@ -34,24 +34,24 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("ClienteId")
                         .HasColumnType("bigint")
                         .HasColumnName("cliente_id");
 
                     b.Property<DateTime>("CriadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
                     b.Property<string>("Detalhe")
                         .HasMaxLength(500)
-                        .HasColumnType("varchar(500)")
+                        .HasColumnType("character varying(500)")
                         .HasColumnName("detalhe");
 
                     b.Property<string>("Email")
                         .HasMaxLength(254)
-                        .HasColumnType("varchar(254)")
+                        .HasColumnType("character varying(254)")
                         .HasColumnName("email");
 
                     b.Property<long?>("EmpresaId")
@@ -61,7 +61,7 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                     b.Property<string>("Tipo")
                         .IsRequired()
                         .HasMaxLength(40)
-                        .HasColumnType("varchar(40)")
+                        .HasColumnType("character varying(40)")
                         .HasColumnName("tipo");
 
                     b.Property<long?>("UsuarioId")
@@ -84,23 +84,23 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                 {
                     b.Property<string>("Codigo")
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)")
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("codigo");
 
                     b.Property<string>("Nivel")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)")
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("nivel");
 
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("varchar(60)")
+                        .HasColumnType("character varying(60)")
                         .HasColumnName("nome");
 
                     b.Property<int>("Ordem")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasColumnName("ordem");
 
                     b.HasKey("Codigo")
@@ -153,50 +153,48 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("ClienteAtivoId")
                         .HasColumnType("bigint")
                         .HasColumnName("cliente_ativo_id");
 
                     b.Property<DateTime>("CriadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
                     b.Property<DateTime>("ExpiraEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("expira_em");
 
                     b.Property<string>("Jti")
                         .IsRequired()
                         .HasMaxLength(36)
-                        .HasColumnType("varchar(36)")
+                        .HasColumnType("character varying(36)")
                         .HasColumnName("jti");
 
                     b.Property<bool>("Persistente")
-                        .HasColumnType("tinyint(1)")
+                        .HasColumnType("boolean")
                         .HasColumnName("persistente");
 
                     b.Property<DateTime?>("RevogadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("revogado_em");
 
                     b.Property<Guid>("SessaoId")
-                        .HasColumnType("char(36)")
+                        .HasColumnType("uuid")
                         .HasColumnName("sessao_id");
 
                     b.Property<string>("SubstituidoPor")
                         .HasMaxLength(64)
-                        .HasColumnType("char(64)")
-                        .HasColumnName("substituido_por")
-                        .IsFixedLength();
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("substituido_por");
 
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(64)
-                        .HasColumnType("char(64)")
-                        .HasColumnName("token_hash")
-                        .IsFixedLength();
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
 
                     b.Property<long?>("UnidadeId")
                         .HasColumnType("bigint")
@@ -229,19 +227,19 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                 {
                     b.Property<string>("Email")
                         .HasMaxLength(254)
-                        .HasColumnType("varchar(254)")
+                        .HasColumnType("character varying(254)")
                         .HasColumnName("email");
 
                     b.Property<DateTime>("AtualizadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");
 
                     b.Property<DateTime?>("BloqueadoAte")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("bloqueado_ate");
 
                     b.Property<int>("Falhas")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasColumnName("falhas");
 
                     b.HasKey("Email")
@@ -257,24 +255,24 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<bool>("Ativo")
-                        .HasColumnType("tinyint(1)")
+                        .HasColumnType("boolean")
                         .HasColumnName("ativo");
 
                     b.Property<DateTime>("AtualizadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");
 
                     b.Property<DateTime>("CriadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
-                        .HasColumnType("varchar(254)")
+                        .HasColumnType("character varying(254)")
                         .HasColumnName("email");
 
                     b.Property<long?>("EmpresaId")
@@ -284,31 +282,32 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("varchar(150)")
-                        .HasColumnName("nome");
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nome")
+                        .UseCollation("sc_nome");
 
                     b.Property<string>("Perfil")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)")
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("perfil");
 
                     b.Property<Guid>("PublicId")
-                        .HasColumnType("char(36)")
+                        .HasColumnType("uuid")
                         .HasColumnName("public_id");
 
                     b.Property<string>("SenhaHash")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .HasColumnName("senha_hash");
 
                     b.Property<bool>("TrocaSenhaObrigatoria")
-                        .HasColumnType("tinyint(1)")
+                        .HasColumnType("boolean")
                         .HasColumnName("troca_senha_obrigatoria");
 
                     b.Property<DateTime?>("UltimoAcessoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("ultimo_acesso_em");
 
                     b.HasKey("Id")
@@ -338,10 +337,10 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<DateTime>("AtualizadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");
 
                     b.Property<long>("ClienteId")
@@ -349,11 +348,11 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasColumnName("cliente_id");
 
                     b.Property<DateTime>("CriadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
                     b.Property<Guid>("PublicId")
-                        .HasColumnType("char(36)")
+                        .HasColumnType("uuid")
                         .HasColumnName("public_id");
 
                     b.Property<long?>("UnidadeId")
@@ -388,33 +387,33 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<bool>("Ativo")
-                        .HasColumnType("tinyint(1)")
+                        .HasColumnType("boolean")
                         .HasColumnName("ativo");
 
                     b.Property<DateTime>("AtualizadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");
 
                     b.Property<string>("CorPrimaria")
                         .HasMaxLength(7)
-                        .HasColumnType("varchar(7)")
+                        .HasColumnType("character varying(7)")
                         .HasColumnName("cor_primaria");
 
                     b.Property<string>("CorSecundaria")
                         .HasMaxLength(7)
-                        .HasColumnType("varchar(7)")
+                        .HasColumnType("character varying(7)")
                         .HasColumnName("cor_secundaria");
 
                     b.Property<DateTime>("CriadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
                     b.Property<string>("Dominio")
                         .HasMaxLength(253)
-                        .HasColumnType("varchar(253)")
+                        .HasColumnType("character varying(253)")
                         .HasColumnName("dominio");
 
                     b.Property<long>("EmpresaId")
@@ -423,34 +422,33 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
 
                     b.Property<string>("LogoHash")
                         .HasMaxLength(64)
-                        .HasColumnType("char(64)")
-                        .HasColumnName("logo_hash")
-                        .IsFixedLength();
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("logo_hash");
 
                     b.Property<int?>("LogoTamanho")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasColumnName("logo_tamanho");
 
                     b.Property<string>("LogoTipo")
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)")
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("logo_tipo");
 
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("varchar(150)")
+                        .HasColumnType("character varying(150)")
                         .HasColumnName("nome")
-                        .UseCollation("utf8mb4_0900_as_ci");
+                        .UseCollation("sc_nome");
 
                     b.Property<Guid>("PublicId")
-                        .HasColumnType("char(36)")
+                        .HasColumnType("uuid")
                         .HasColumnName("public_id");
 
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("varchar(50)")
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("slug");
 
                     b.HasKey("Id")
@@ -482,70 +480,69 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<bool>("Ativo")
-                        .HasColumnType("tinyint(1)")
+                        .HasColumnType("boolean")
                         .HasColumnName("ativo");
 
                     b.Property<DateTime>("AtualizadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");
 
                     b.Property<string>("CorPrimaria")
                         .HasMaxLength(7)
-                        .HasColumnType("varchar(7)")
+                        .HasColumnType("character varying(7)")
                         .HasColumnName("cor_primaria");
 
                     b.Property<string>("CorSecundaria")
                         .HasMaxLength(7)
-                        .HasColumnType("varchar(7)")
+                        .HasColumnType("character varying(7)")
                         .HasColumnName("cor_secundaria");
 
                     b.Property<DateTime>("CriadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
                     b.Property<string>("Dominio")
                         .HasMaxLength(253)
-                        .HasColumnType("varchar(253)")
+                        .HasColumnType("character varying(253)")
                         .HasColumnName("dominio");
 
                     b.Property<string>("EmailRemetente")
                         .HasMaxLength(254)
-                        .HasColumnType("varchar(254)")
+                        .HasColumnType("character varying(254)")
                         .HasColumnName("email_remetente");
 
                     b.Property<string>("LogoHash")
                         .HasMaxLength(64)
-                        .HasColumnType("char(64)")
-                        .HasColumnName("logo_hash")
-                        .IsFixedLength();
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("logo_hash");
 
                     b.Property<int?>("LogoTamanho")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasColumnName("logo_tamanho");
 
                     b.Property<string>("LogoTipo")
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)")
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("logo_tipo");
 
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("varchar(150)")
+                        .HasColumnType("character varying(150)")
                         .HasColumnName("nome")
-                        .UseCollation("utf8mb4_0900_as_ci");
+                        .UseCollation("sc_nome");
 
                     b.Property<Guid>("PublicId")
-                        .HasColumnType("char(36)")
+                        .HasColumnType("uuid")
                         .HasColumnName("public_id");
 
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("varchar(50)")
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("slug");
 
                     b.HasKey("Id")
@@ -577,40 +574,40 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<bool>("Ativo")
-                        .HasColumnType("tinyint(1)")
+                        .HasColumnType("boolean")
                         .HasColumnName("ativo");
 
                     b.Property<DateTime>("AtualizadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");
 
                     b.Property<string>("CodigoInep")
                         .HasMaxLength(8)
-                        .HasColumnType("char(8)")
-                        .HasColumnName("codigo_inep")
-                        .IsFixedLength();
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("codigo_inep");
 
                     b.Property<DateTime>("CriadoEm")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
                     b.Property<string>("Distrito")
                         .HasMaxLength(100)
-                        .HasColumnType("varchar(100)")
-                        .HasColumnName("distrito");
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("distrito")
+                        .UseCollation("sc_nome");
 
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("varchar(150)")
+                        .HasColumnType("character varying(150)")
                         .HasColumnName("nome")
-                        .UseCollation("utf8mb4_0900_as_ci");
+                        .UseCollation("sc_nome");
 
                     b.Property<Guid>("PublicId")
-                        .HasColumnType("char(36)")
+                        .HasColumnType("uuid")
                         .HasColumnName("public_id");
 
                     b.Property<long>("TenantId")
@@ -619,6 +616,9 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
 
                     b.HasKey("Id")
                         .HasName("pk_unidade");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_unidade_tenant_id_id");
 
                     b.HasIndex("PublicId")
                         .IsUnique()
@@ -630,10 +630,6 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
 
                     b.HasIndex("TenantId", "Distrito")
                         .HasDatabaseName("ix_unidade_tenant_id_distrito");
-
-                    b.HasIndex("TenantId", "Id")
-                        .IsUnique()
-                        .HasDatabaseName("ix_unidade_tenant_id_id");
 
                     b.HasIndex("TenantId", "Nome")
                         .IsUnique()
@@ -683,6 +679,13 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_vinculo_usuario_cliente_usuario_usuario_id");
+
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Unidade", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId", "UnidadeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_vinculo_unidade_do_mesmo_cliente");
                 });
 
             modelBuilder.Entity("SistemaCorrecao.Tenancy.Domain.Cliente", b =>

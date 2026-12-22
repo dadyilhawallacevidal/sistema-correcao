@@ -23,7 +23,7 @@ jobs:
       - run: dotnet build SistemaCorrecao.slnx --no-restore --configuration Release
       - name: Testes de unidade
         run: dotnet test --project tests/SistemaCorrecao.Testes.Unidade --no-build --configuration Release
-      - name: Testes de integração (MySQL 8 via Testcontainers)
+      - name: Testes de integração (PostgreSQL via Testcontainers)
         run: dotnet test --project tests/SistemaCorrecao.Testes.Integracao --no-build --configuration Release
 
   frontend:

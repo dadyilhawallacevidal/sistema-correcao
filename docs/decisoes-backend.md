@@ -35,10 +35,11 @@ Três regras são **mais restritivas** que o texto do contrato. Foram adotadas p
 
 ## Dados
 
-- Pomelo 9 exige EF Core 9; os projetos são `net10.0` com EF Core 9. `MySqlConnector` e `Microsoft.Bcl.Cryptography` estão fixados em versões sem os avisos de vulnerabilidade das dependências transitivas.
-- O vínculo liga usuário e cliente por `cliente_id` e **não** tem filtro global: é dado de identidade que atravessa clientes, com escopo explícito na aplicação. Só `unidade` é dado de tenant nesta fase (`tenant_id`, filtro global e interceptor).
-- FK composta `(cliente_id, unidade_id)` → `unidade(tenant_id, id)` escrita à mão na migração inicial.
-- Nomes únicos ignoram caixa e **distinguem** acentos (`utf8mb4_0900_as_ci`); a busca ignora os dois.
+- Banco: **PostgreSQL** (Npgsql + EF Core 10; versão mínima 16). `Microsoft.Bcl.Cryptography` fica fixado acima do mínimo transitivo por causa de aviso de vulnerabilidade.
+- O vínculo liga usuário e cliente por `cliente_id` e **não** tem filtro global: é dado de identidade que atravessa clientes, com escopo explícito na aplicação. Só as entidades `IDeTenant` têm o filtro (nomeado `tenant`).
+- FK composta `(cliente_id, unidade_id)` → `unidade(tenant_id, id)`, modelada no EF sobre a chave alternativa da unidade.
+- Nomes usam a colação ICU `sc_nome` (`und-u-ks-level2`, não determinística): únicos ignoram caixa e **distinguem** acentos, e a ordenação é a de um texto em português. A busca ignora caixa e acentos (`unaccent` + `ILIKE`, em `BuscaHelper`). E-mail, slug e domínio são gravados em minúsculas pela aplicação.
+- `DateTime` é `timestamptz` e sempre UTC.
 - A unicidade de domínio **entre** empresas e clientes é conferida pela aplicação; duas criações simultâneas podem passar (dentro de cada tabela há índice único).
 - `GET /empresas` devolve o tema efetivo (com os padrões da plataforma); o cliente devolve `tema` (pode ter `null`) e `temaEfetivo`.
 

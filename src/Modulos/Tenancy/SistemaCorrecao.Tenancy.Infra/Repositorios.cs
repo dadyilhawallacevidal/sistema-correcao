@@ -43,11 +43,7 @@ public sealed class EmpresaRepositorio(AppDbContext db) : IEmpresaRepositorio
 
         if (consulta.Busca is { } busca)
         {
-            var padrao = BuscaHelper.Contem(busca);
-            query = query.Where(e =>
-                EF.Functions.Like(EF.Functions.Collate(e.Nome, AppDbContext.ColacaoBusca), padrao, BuscaHelper.Escape)
-                || EF.Functions.Like(e.Slug, padrao, BuscaHelper.Escape)
-                || EF.Functions.Like(e.Dominio!, padrao, BuscaHelper.Escape));
+            query = query.Buscar(busca, e => e.Nome, e => e.Slug, e => e.Dominio);
         }
 
         var total = await query.CountAsync(ct);
@@ -109,11 +105,7 @@ public sealed class ClienteRepositorio(AppDbContext db) : IClienteRepositorio
 
         if (consulta.Busca is { } busca)
         {
-            var padrao = BuscaHelper.Contem(busca);
-            query = query.Where(c =>
-                EF.Functions.Like(EF.Functions.Collate(c.Nome, AppDbContext.ColacaoBusca), padrao, BuscaHelper.Escape)
-                || EF.Functions.Like(c.Slug, padrao, BuscaHelper.Escape)
-                || EF.Functions.Like(c.Dominio!, padrao, BuscaHelper.Escape));
+            query = query.Buscar(busca, c => c.Nome, c => c.Slug, c => c.Dominio);
         }
 
         var total = await query.CountAsync(ct);
@@ -167,10 +159,7 @@ public sealed class UnidadeRepositorio(AppDbContext db) : IUnidadeRepositorio
 
         if (consulta.Busca is { } busca)
         {
-            var padrao = BuscaHelper.Contem(busca);
-            query = query.Where(u =>
-                EF.Functions.Like(EF.Functions.Collate(u.Nome, AppDbContext.ColacaoBusca), padrao, BuscaHelper.Escape)
-                || EF.Functions.Like(u.CodigoInep!, padrao, BuscaHelper.Escape));
+            query = query.Buscar(busca, u => u.Nome, u => u.CodigoInep);
         }
 
         var total = await query.CountAsync(ct);

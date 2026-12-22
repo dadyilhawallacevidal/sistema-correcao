@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Testcontainers.MySql;
+using Testcontainers.PostgreSql;
 
 namespace SistemaCorrecao.Testes.Integracao.Apoio;
 
-/// <summary>Um MySQL 8 em container e a API inteira em memória, compartilhados pela suíte.</summary>
+/// <summary>Um PostgreSQL em container e a API inteira em memória, compartilhados pela suíte.</summary>
 public sealed class ApiFixture : IAsyncLifetime
 {
     public const string EmailAdmin = "admin@plataforma.test";
@@ -12,9 +12,10 @@ public sealed class ApiFixture : IAsyncLifetime
     public const string ChaveJwt = "chave-exclusiva-dos-testes-de-integracao-0123456789";
     private const string SenhaSemeada = "Senha-Plataforma-1";
 
-    // Banco descartável: sem fsync por transação, a suíte roda muito mais rápido.
-    private readonly MySqlContainer _banco = new MySqlBuilder("mysql:8.0.36")
-        .WithCommand("--innodb-flush-log-at-trx-commit=0", "--skip-log-bin", "--innodb-doublewrite=0")
+    // Banco descartável: sem fsync, a suíte roda muito mais rápido. Várias fábricas da API usam o
+    // mesmo banco, cada uma com seu pool, daí o limite de conexões maior.
+    private readonly PostgreSqlContainer _banco = new PostgreSqlBuilder("postgres:16-alpine")
+        .WithCommand("-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=300")
         .Build();
     private WebApplicationFactory<Program>? _fabrica;
 

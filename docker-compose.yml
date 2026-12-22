@@ -1,21 +1,20 @@
-# MySQL 8 para desenvolvimento local. Os padrões abaixo são APENAS de desenvolvimento.
+# PostgreSQL para desenvolvimento local. Os padrões abaixo são APENAS de desenvolvimento.
 services:
-  mysql:
-    image: mysql:8.0.36
+  postgres:
+    image: postgres:16-alpine
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-dev-apenas}
-      MYSQL_DATABASE: sistema_correcao
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev-apenas}
+      POSTGRES_DB: sistema_correcao
       TZ: UTC
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
     ports:
-      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - mysql-dados:/var/lib/mysql
+      - postgres-dados:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sistema_correcao"]
       interval: 5s
       timeout: 3s
       retries: 30
 
 volumes:
-  mysql-dados:
+  postgres-dados:

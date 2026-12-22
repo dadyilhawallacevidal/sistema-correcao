@@ -65,9 +65,11 @@ public sealed class InterceptorTenantEAuditoria(ITenantAtual tenant, TimeProvide
 
         if (entrada.State == EntityState.Added)
         {
-            if ((long)coluna.CurrentValue! == 0)
+            // Não informado é zero; numa chave composta (tenant_id, id) o EF o troca por um temporário.
+            if (coluna.IsTemporary || (long)coluna.CurrentValue! == 0)
             {
                 coluna.CurrentValue = atual;
+                coluna.IsTemporary = false;
             }
         }
         else if ((long)coluna.OriginalValue! != atual)

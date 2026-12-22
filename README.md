@@ -7,13 +7,13 @@ A fase 2 entrega identidade e tenancy: empresas, clientes (tenants), unidades, u
 ## Requisitos
 
 - SDK do .NET 10
-- Docker (MySQL 8 de desenvolvimento e testes de integração)
+- Docker (PostgreSQL de desenvolvimento e testes de integração)
 - Node 24 e npm 11, só para o `ClientApp`
 
 ## Como rodar
 
 ```bash
-docker compose up -d --wait                  # MySQL 8 em 127.0.0.1:3306
+docker compose up -d --wait                  # PostgreSQL 16 em 127.0.0.1:5432
 dotnet run --project src/SistemaCorrecao.Api # http://localhost:5000
 ```
 
@@ -46,7 +46,7 @@ cd ClientApp && npm ci && npm start          # http://localhost:4200, com proxy 
 
 | Variável | Obrigatória | Padrão | Para que serve |
 |---|---|---|---|
-| `ConnectionStrings__Principal` | sim (fora de Development) | banco do compose em Development | Conexão MySQL |
+| `ConnectionStrings__Principal` | sim (fora de Development) | banco do compose em Development | Conexão PostgreSQL (`Host=…;Port=5432;Database=…;Username=…;Password=…`). O usuário precisa ser dono do banco (a migração cria a extensão `unaccent` e uma colação ICU) |
 | `Jwt__Chave` | sim (fora de Development) | chave de dev, marcada `APENAS-DESENVOLVIMENTO` | Assinatura HS256; mínimo 32 bytes. A chave de dev impede a subida fora de Development |
 | `Jwt__Emissor` / `Jwt__Audiencia` | não | `sistema-correcao` / `sistema-correcao-web` | Claims `iss` e `aud` |
 | `AdminGeral__Email` / `__Senha` / `__Nome` | no primeiro uso | gerados em Development | Primeiro administrador da plataforma |
@@ -64,17 +64,18 @@ A API não termina TLS: em produção, publique-a atrás de um proxy com HTTPS, 
 
 ```bash
 dotnet tool restore
-dotnet ef migrations add NomeDaMudanca --project src/SistemaCorrecao.Infra.Dados --output-dir Migracoes
-dotnet ef database update --project src/SistemaCorrecao.Infra.Dados   # usa ConnectionStrings__Principal
+dotnet ef migrations add NomeDaMudanca --context AppDbContext \
+  --project src/SistemaCorrecao.Infra.Dados --startup-project src/SistemaCorrecao.Api --output-dir Migracoes
+dotnet ef database update --project src/SistemaCorrecao.Infra.Dados --startup-project src/SistemaCorrecao.Api
 ```
 
-A migração inicial tem um trecho escrito à mão: a chave estrangeira composta `fk_vinculo_unidade_do_mesmo_cliente`, que impede um vínculo apontar para unidade de outro cliente. O modelo do EF não a conhece; não a perca ao recriar migrações.
+As migrações não têm SQL escrito à mão: até a chave estrangeira composta `fk_vinculo_unidade_do_mesmo_cliente` (um vínculo nunca aponta para unidade de outro cliente) está no modelo.
 
 ## Testes
 
 ```bash
 dotnet test --project tests/SistemaCorrecao.Testes.Unidade     # domínio, aplicação e arquivos, sem I/O externo
-dotnet test --project tests/SistemaCorrecao.Testes.Integracao  # API completa sobre MySQL 8 em container
+dotnet test --project tests/SistemaCorrecao.Testes.Integracao  # API completa sobre PostgreSQL em container
 ```
 
 A integração inclui a bateria de isolamento (`IsolamentoTestes`). Ela falha se surgir uma rota que ninguém classificou: ao criar um endpoint, acrescente o ataque correspondente.
@@ -85,7 +86,7 @@ A integração inclui a bateria de isolamento (`IsolamentoTestes`). Ela falha se
 src/
   SistemaCorrecao.Api/             host, controllers, autenticação, ProblemDetails, health
   SistemaCorrecao.Compartilhado/   tipos base, erros, paginação, contexto de tenant
-  SistemaCorrecao.Infra.Dados/     DbContext MySQL, migrações, filtro de tenant, auditoria
+  SistemaCorrecao.Infra.Dados/     DbContext PostgreSQL, migrações, filtro de tenant, auditoria
   SistemaCorrecao.Infra.Arquivos/  logos em disco, validação de imagem, sanitização de SVG
   Modulos/{Identidade,Tenancy}/    Contracts, Domain, Application, Infra
 tests/

@@ -105,7 +105,7 @@ public sealed class BancoTestes(ApiFixture api) : TesteDeApi(api)
         Assert.All(tipos, t => Assert.NotNull(t.FindPrimaryKey()));
         Assert.All(
             tipos.Where(t => typeof(IDeTenant).IsAssignableFrom(t.ClrType)),
-            t => Assert.NotNull(t.GetQueryFilter()));
+            t => Assert.NotNull(t.FindDeclaredQueryFilter(AppDbContext.FiltroDeTenant)));
         Assert.All(
             tipos.Where(t => t.GetProperties().Any(p => p.GetColumnName() == "tenant_id")),
             t => Assert.True(typeof(IDeTenant).IsAssignableFrom(t.ClrType), t.Name));

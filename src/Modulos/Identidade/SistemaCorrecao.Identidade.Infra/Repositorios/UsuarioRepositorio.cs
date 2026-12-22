@@ -62,9 +62,7 @@ public sealed class UsuarioRepositorio(AppDbContext db) : IUsuarioRepositorio
 
         if (consulta.Busca is { } busca)
         {
-            var padrao = BuscaHelper.Contem(busca);
-            query = query.Where(u =>
-                EF.Functions.Like(u.Nome, padrao, BuscaHelper.Escape) || EF.Functions.Like(u.Email, padrao, BuscaHelper.Escape));
+            query = query.Buscar(busca, u => u.Nome, u => u.Email);
         }
 
         var total = await query.CountAsync(ct);

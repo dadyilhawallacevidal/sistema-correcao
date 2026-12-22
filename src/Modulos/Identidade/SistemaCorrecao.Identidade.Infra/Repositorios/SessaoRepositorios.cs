@@ -103,13 +103,12 @@ public sealed class TentativaLoginRepositorio(AppDbContext db) : ITentativaLogin
         while (true)
         {
             await db.Database.ExecuteSqlAsync(
-                $"INSERT INTO tentativa_login (email, falhas, bloqueado_ate, atualizado_em) VALUES ({email}, 0, NULL, {agora}) ON DUPLICATE KEY UPDATE falhas = falhas",
+                $"INSERT INTO tentativa_login (email, falhas, bloqueado_ate, atualizado_em) VALUES ({email}, 0, NULL, {agora}) ON CONFLICT (email) DO NOTHING",
                 ct);
 
-            // O UPDATE trava a linha, então as simultâneas entram uma a uma. O MySQL aplica o SET em
-            // ordem: bloqueado_ate ainda vê o valor antigo de falhas.
+            // O UPDATE trava a linha, então as simultâneas entram uma a uma (e reavaliam o WHERE).
             var contadas = await db.Database.ExecuteSqlAsync(
-                $"UPDATE tentativa_login SET bloqueado_ate = IF(falhas + 1 >= {TentativaLogin.MaximoFalhas}, {bloqueadoAte}, NULL), falhas = IF(falhas + 1 >= {TentativaLogin.MaximoFalhas}, 0, falhas + 1), atualizado_em = {agora} WHERE email = {email} AND (bloqueado_ate IS NULL OR bloqueado_ate <= {agora})",
+                $"UPDATE tentativa_login SET bloqueado_ate = CASE WHEN falhas + 1 >= {TentativaLogin.MaximoFalhas} THEN {bloqueadoAte} ELSE NULL END, falhas = CASE WHEN falhas + 1 >= {TentativaLogin.MaximoFalhas} THEN 0 ELSE falhas + 1 END, atualizado_em = {agora} WHERE email = {email} AND (bloqueado_ate IS NULL OR bloqueado_ate <= {agora})",
                 ct);
             if (contadas == 1)
             {

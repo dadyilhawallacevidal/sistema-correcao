@@ -6,7 +6,7 @@ namespace SistemaCorrecao.Testes.Integracao;
 public sealed class InfraestruturaTestes(ApiFixture api)
 {
     private const string BancoForaDoAr =
-        "Server=127.0.0.1;Port=1;Database=nenhum;User=ninguem;Password=nada;Connection Timeout=2";
+        "Host=127.0.0.1;Port=1;Database=nenhum;Username=ninguem;Password=nada;Timeout=2";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -42,7 +42,7 @@ public sealed class InfraestruturaTestes(ApiFixture api)
 
         var erro = await http.Enviar("POST", "/auth/login", new { email = "a@b.test", senha = "Qualquer-123" }).Json(500);
         Assert.Equal("erro-interno", erro.Texto("codigo"));
-        foreach (var vazamento in new[] { "127.0.0.1", "ninguem", "MySql", "Exception", " at " })
+        foreach (var vazamento in new[] { "127.0.0.1", "ninguem", "Npgsql", "Postgres", "Exception", " at " })
         {
             Assert.DoesNotContain(vazamento, erro.GetRawText(), StringComparison.OrdinalIgnoreCase);
         }

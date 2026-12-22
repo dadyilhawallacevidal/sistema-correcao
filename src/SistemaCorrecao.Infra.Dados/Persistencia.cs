@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using MySqlConnector;
+using Npgsql;
 using SistemaCorrecao.Compartilhado.Auditoria;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Persistencia;
@@ -16,7 +16,7 @@ public sealed class UnidadeDeTrabalho(AppDbContext db) : IUnidadeDeTrabalho
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException erro) when (erro.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry })
+        catch (DbUpdateException erro) when (erro.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // Duas requisições passaram juntas pela checagem de unicidade.
             throw Erro.Duplicado("Já existe um registro com esses dados.");

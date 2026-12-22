@@ -11,11 +11,14 @@ namespace SistemaCorrecao.Infra.Dados;
 /// <summary>Banco único. Toda entidade <see cref="IDeTenant"/> recebe o filtro global por tenant.</summary>
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantAtual tenant) : DbContext(options)
 {
-    /// <summary>Colação para nomes únicos: ignora caixa, mas distingue acentos.</summary>
-    public const string ColacaoNome = "utf8mb4_0900_as_ci";
+    /// <summary>
+    /// Colação ICU dos nomes: ignora caixa, mas distingue acentos (inclusive nos índices únicos) e ordena
+    /// como se espera em português. A busca sem acento usa <c>unaccent</c> (ver <c>BuscaHelper</c>).
+    /// </summary>
+    public const string ColacaoNome = "sc_nome";
 
-    /// <summary>Colação para busca: ignora caixa e acentos.</summary>
-    public const string ColacaoBusca = "utf8mb4_0900_ai_ci";
+    /// <summary>Nome do filtro global de tenant; filtros próprios de módulo precisam de outro nome.</summary>
+    public const string FiltroDeTenant = "tenant";
 
     /// <summary>Lido a cada consulta; nulo não casa com nenhuma linha.</summary>
     public long? TenantIdAtual => tenant.TenantId;
@@ -45,7 +48,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.HasCharSet("utf8mb4").UseCollation(ColacaoBusca);
+        modelBuilder.HasPostgresExtension("unaccent");
+        modelBuilder.HasCollation(ColacaoNome, locale: "und-u-ks-level2", provider: "icu", deterministic: false);
 
         modelBuilder.Entity<Empresa>(b =>
         {
@@ -72,21 +76,21 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
             b.ToTable("unidade");
             ConfigurarPublicId(b);
             b.Property(u => u.Nome).HasMaxLength(RegrasTenancy.NomeMaximo).UseCollation(ColacaoNome);
-            b.Property(u => u.CodigoInep).HasMaxLength(8).IsFixedLength();
-            b.Property(u => u.Distrito).HasMaxLength(RegrasTenancy.DistritoMaximo);
+            b.Property(u => u.CodigoInep).HasMaxLength(8);
+            b.Property(u => u.Distrito).HasMaxLength(RegrasTenancy.DistritoMaximo).UseCollation(ColacaoNome);
             b.HasOne<Cliente>().WithMany().HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(u => new { u.TenantId, u.Nome }).IsUnique();
             b.HasIndex(u => new { u.TenantId, u.CodigoInep }).IsUnique();
             b.HasIndex(u => new { u.TenantId, u.Distrito });
-            // Referenciado pela FK composta (tenant_id, unidade_id) do vínculo.
-            b.HasIndex(u => new { u.TenantId, u.Id }).IsUnique();
+            // Principal das FKs compostas (tenant_id, unidade_id): vínculo e cadastros.
+            b.HasAlternateKey(u => new { u.TenantId, u.Id });
         });
 
         modelBuilder.Entity<Usuario>(b =>
         {
             b.ToTable("usuario");
             ConfigurarPublicId(b);
-            b.Property(u => u.Nome).HasMaxLength(Usuario.NomeMaximo);
+            b.Property(u => u.Nome).HasMaxLength(Usuario.NomeMaximo).UseCollation(ColacaoNome);
             b.Property(u => u.Email).HasMaxLength(Usuario.EmailMaximo);
             b.Property(u => u.Perfil).HasConversion<string>().HasMaxLength(20);
             b.Property(u => u.SenhaHash).HasMaxLength(256);
@@ -103,6 +107,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
             b.HasOne<Cliente>().WithMany().HasForeignKey(v => v.ClienteId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(v => new { v.UsuarioId, v.ClienteId }).IsUnique();
             b.HasIndex(v => new { v.ClienteId, v.UnidadeId });
+            // Composta de propósito: o vínculo nunca aponta para unidade de outro cliente.
+            b.HasOne<Unidade>()
+                .WithMany()
+                .HasForeignKey(v => new { v.ClienteId, v.UnidadeId })
+                .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                .HasConstraintName("fk_vinculo_unidade_do_mesmo_cliente")
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PerfilCatalogo>(b =>
@@ -118,9 +129,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         modelBuilder.Entity<RefreshToken>(b =>
         {
             b.ToTable("refresh_token");
-            b.Property(t => t.TokenHash).HasMaxLength(64).IsFixedLength();
+            b.Property(t => t.TokenHash).HasMaxLength(64);
             b.Property(t => t.Jti).HasMaxLength(36);
-            b.Property(t => t.SubstituidoPor).HasMaxLength(64).IsFixedLength();
+            b.Property(t => t.SubstituidoPor).HasMaxLength(64);
             b.HasIndex(t => t.TokenHash).IsUnique();
             b.HasIndex(t => t.Jti);
             b.HasIndex(t => t.SessaoId);
@@ -164,7 +175,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         b.Property(m => m.CorPrimaria).HasMaxLength(7);
         b.Property(m => m.CorSecundaria).HasMaxLength(7);
         b.Property(m => m.LogoTipo).HasMaxLength(20);
-        b.Property(m => m.LogoHash).HasMaxLength(64).IsFixedLength();
+        b.Property(m => m.LogoHash).HasMaxLength(64);
     }
 
     private void AplicarFiltroDeTenant(ModelBuilder modelBuilder)
@@ -184,9 +195,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
     private void FiltrarPorTenant<T>(ModelBuilder modelBuilder)
         where T : class, IDeTenant
-        => modelBuilder.Entity<T>().HasQueryFilter(e => e.TenantId == TenantIdAtual);
+        => modelBuilder.Entity<T>().HasQueryFilter(FiltroDeTenant, e => e.TenantId == TenantIdAtual);
 
+    /// <summary><c>timestamptz</c> só aceita UTC; o sistema só produz UTC (ou local, que é convertido).</summary>
     private sealed class ConversorUtc() : ValueConverter<DateTime, DateTime>(
-        valor => valor,
+        valor => valor.Kind == DateTimeKind.Local ? valor.ToUniversalTime() : DateTime.SpecifyKind(valor, DateTimeKind.Utc),
         valor => DateTime.SpecifyKind(valor, DateTimeKind.Utc));
 }
