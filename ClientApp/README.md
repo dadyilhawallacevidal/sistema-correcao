@@ -9,6 +9,7 @@ npm ci
 npm run start:mock   # sem backend, http://localhost:4200
 npm start            # contra a API, via proxy.conf.json
 npm test             # vitest (jsdom), execução única
+npm run e2e          # Playwright contra a API real (ver "Testes ponta a ponta")
 npm run build        # produção em dist/ClientApp/browser
 npm run build:mock   # build estático com a API mock (demonstração)
 ```
@@ -43,6 +44,18 @@ O valor fica na aba até ela ser fechada.
 A identidade e o login usam o domínio do navegador. Em `localhost` ele não está cadastrado (404 `dominio-desconhecido`, e só o AdminGeral consegue entrar): abra com `?dominio=<domínio cadastrado>` ou fixe `dominio` em `src/environments/environment.development.ts`.
 
 Em produção o app espera a API na mesma origem (`/api/v1`). Para outra origem, altere `apiUrl` em `environment.ts` e libere a origem no CORS da API.
+
+## Testes ponta a ponta
+
+`e2e/*.e2e.ts` (Playwright, Chromium headless) usa o frontend e a API **reais**; o `npm test` não os executa. Antes, suba o MySQL e a API (README da raiz). O `ng serve` é reaproveitado se já estiver no ar, senão o Playwright o inicia.
+
+```bash
+npx playwright install chromium   # uma vez
+E2E_ADMIN_EMAIL=eu@exemplo.test E2E_ADMIN_SENHA='<senha do AdminGeral>' \
+  E2E_ADMIN_SENHA_NOVA='<senha definitiva>' npm run e2e
+```
+
+`E2E_ADMIN_SENHA` é a senha do AdminGeral (a mesma de `AdminGeral__Senha` no primeiro acesso). Se a troca for obrigatória, o teste a faz usando `E2E_ADMIN_SENHA_NOVA`; nas rodadas seguintes, essa é a senha que vale. Sem e-mail e senha o teste é pulado. Cada rodada cria uma empresa nova no banco: use um banco de desenvolvimento.
 
 ## Estrutura
 
