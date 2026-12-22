@@ -293,6 +293,7 @@ public sealed class UsuarioService(
 
         var vinculo = await vinculos.ObterAsync(usuario.Id, cliente.Id, ct);
         var criado = vinculo is null;
+        var mudouUnidade = vinculo is not null && vinculo.UnidadeId != unidade?.Id;
         if (vinculo is null)
         {
             vinculos.Adicionar(VinculoFactory.Create(usuario.Id, cliente.Id, unidade?.Id));
@@ -302,7 +303,19 @@ public sealed class UsuarioService(
             vinculo.DefinirUnidade(unidade?.Id);
         }
 
-        await unidadeDeTrabalho.SalvarAsync(ct);
+        await unidadeDeTrabalho.EmTransacaoAsync(
+            async () =>
+            {
+                await unidadeDeTrabalho.SalvarAsync(ct);
+                // A unidade vai no token: as sessões naquele cliente precisam ser emitidas de novo.
+                if (mudouUnidade)
+                {
+                    await sessoes.RevogarPorClienteAsync(usuario.Id, cliente.Id, Agora, ct);
+                }
+
+                return true;
+            },
+            ct);
 
         var salvo = (await vinculos.ListarAsync(usuario.Id, ct)).Single(v => v.Vinculo.ClienteId == cliente.Id);
         return (salvo.ToResponse(), criado);

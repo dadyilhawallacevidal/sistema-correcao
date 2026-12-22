@@ -277,4 +277,40 @@ public sealed class AutenticacaoTestes(ApiFixture api) : TesteDeApi(api)
         Assert.Contains(TiposAuditoria.AcessoNegado, doLeitor);
         Assert.Contains(TiposAuditoria.TrocaCliente, eventos.Where(e => e.UsuarioId == multi.Id).Select(e => e.Tipo));
     }
+
+    [Fact]
+    public async Task Mudar_a_unidade_do_vinculo_derruba_na_hora_as_sessoes_naquele_cliente()
+    {
+        var conta = M.A1.Leitor;
+        var rota = $"/usuarios/{conta.Id}/vinculos/{M.A1.Id}";
+
+        // Restringir, mover e ampliar: o token emitido antes não vale mais.
+        var sessao = (conta.Http, conta.RefreshToken);
+        foreach (var unidadeId in new[] { M.A1.Unidade1, M.A1.Unidade2, null })
+        {
+            await M.X.Admin.Http.Enviar("PUT", rota, new { unidadeId }).Json(200);
+
+            await sessao.Http.Enviar("GET", "/unidades").Json(401);
+            await Refresh(sessao.RefreshToken, 401);
+
+            var login = await Login(conta.Email, conta.Senha, M.A1.Dominio, 200);
+            sessao = (Api.ComToken(login.Texto("accessToken")), login.Texto("refreshToken"));
+            await sessao.Http.Enviar("GET", "/unidades").Json(200);
+        }
+
+        // Regravar a mesma unidade não derruba ninguém.
+        await M.X.Admin.Http.Enviar("PUT", rota, new { unidadeId = (string?)null }).Json(200);
+        await sessao.Http.Enviar("GET", "/unidades").Json(200);
+    }
+
+    [Fact]
+    public async Task Mudar_o_vinculo_de_um_cliente_nao_derruba_a_sessao_em_outro()
+    {
+        var emA2 = await M.EmClienteAsync(M.Multi.Email, M.Multi.Senha, M.Multi.Dominio, M.A2.Id);
+
+        await M.X.Admin.Http.Enviar("PUT", $"/usuarios/{M.Multi.Id}/vinculos/{M.A1.Id}", new { unidadeId = M.A1.Unidade1 }).Json(200);
+
+        await emA2.Enviar("GET", "/unidades").Json(200);
+        await M.Multi.Http.Enviar("GET", "/unidades").Json(401);
+    }
 }
