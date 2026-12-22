@@ -1,0 +1,3 @@
+[submodule "externos/omr-engine"]
+	path = externos/omr-engine
+	url = git@github.com:dadyilhawallacevidal/OMR-Engine.git
