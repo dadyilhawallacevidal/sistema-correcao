@@ -27,6 +27,9 @@ public sealed class PortasFalsas :
 
     public long? LayoutFixado { get; private set; }
 
+    /// <summary>Diferente das 32 do layout, simula um template trocado por engano.</summary>
+    public int QuestoesDaProva { get; set; } = 32;
+
     public Task<Guid> SolicitarAsync(long simuladoId, long? alunoId, CancellationToken ct)
     {
         Correcoes.Enqueue((simuladoId, alunoId));
@@ -43,7 +46,7 @@ public sealed class PortasFalsas :
         => Task.FromResult(Simulados.FirstOrDefault(s => s.Codigo == codigo));
 
     public Task<ProvaRef?> ProvaAsync(long simuladoId, CancellationToken ct)
-        => Task.FromResult<ProvaRef?>(new ProvaRef(simuladoId, Templates[0].Id, 32, 4, LayoutFixado, []));
+        => Task.FromResult<ProvaRef?>(new ProvaRef(simuladoId, Templates[0].Id, QuestoesDaProva, 4, LayoutFixado, []));
 
     public Task<IReadOnlyList<ParticipanteRef>> ParticipantesAsync(long simuladoId, CancellationToken ct)
         => Task.FromResult<IReadOnlyList<ParticipanteRef>>([]);

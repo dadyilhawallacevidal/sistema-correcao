@@ -111,4 +111,27 @@ public sealed class LotesTestes(ApiFixture api) : TesteDeApi(api)
         cenario.Portas.Simulados[0] = cenario.Portas.Simulados[0] with { Situacao = SituacaoSimulado.Encerrado };
         await cenario.Operador.Enviar("POST", rota, pedido).Json(409);
     }
+
+    [Fact]
+    public async Task Layout_que_nao_bate_com_a_prova_deixa_o_cartao_em_erro_e_o_reprocesso_recupera()
+    {
+        await using var cenario = await Cenario.CriarAsync(Api, M);
+        cenario.Portas.QuestoesDaProva = 20;
+
+        var (lote, cartoes) = await cenario.LoteLidoAsync(new Pagina(Cenario.Qr(Cenario.Ana)));
+
+        Assert.Equal("Erro", (await cenario.CartaoAsync(cartoes[0])).Texto("estado"));
+        var detalhe = await cenario.Operador.Enviar("GET", $"/lotes/{lote}").Json(200);
+        Assert.Equal("ConcluidoComPendencias", detalhe.Texto("estado"));
+        var resumo = await cenario.Operador.Enviar("GET", $"/alertas/resumo?loteId={lote}").Json(200);
+        Assert.Equal(1, resumo.GetProperty("erro").GetInt32());
+
+        cenario.Portas.QuestoesDaProva = 32;
+        var reprocessado = await cenario.Operador
+            .Enviar("POST", $"/lotes/{lote}/reprocessar", new { apenas = new[] { "Erro" }, motivo = "Template corrigido." })
+            .Json(202);
+        await cenario.AguardarJobAsync(reprocessado.Texto("jobId"));
+
+        Assert.Equal("Lido", (await cenario.CartaoAsync(cartoes[0])).Texto("estado"));
+    }
 }
