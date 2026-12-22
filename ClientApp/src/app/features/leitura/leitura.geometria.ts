@@ -1,7 +1,6 @@
 /*
- * O contrato (item 55) não devolve a posição das bolhas na imagem alinhada. Os
- * campos `regiao` são uma extensão opcional proposta ao backend: sem eles a
- * imagem aparece normalmente, só sem os retângulos.
+ * `regiao` de cada questão e marca (adendo, Leitura 1). Vem `null` quando não há
+ * como calcular: a imagem aparece normalmente, só sem os retângulos.
  */
 import { Marcacao } from '@shared/components/visualizador-imagem';
 import { CartaoDetalhe, MarcaBolha, QuestaoCartao } from './models/leitura.model';

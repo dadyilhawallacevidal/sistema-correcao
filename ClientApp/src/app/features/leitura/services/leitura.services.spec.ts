@@ -57,6 +57,14 @@ describe('reading services against the mock', () => {
     expect(lista.itens.map((l) => l.id)).toContain(resposta!.id);
   });
 
+  it('refuses a batch without any PDF, saying why in errors.arquivos', async () => {
+    const corpo = new NovoLoteForm().corpo([new File(['x'], 'foto.txt')]);
+    await expect(firstValueFrom(lotes.enviar(corpo).pipe(last()))).rejects.toMatchObject({
+      status: 400,
+      error: { errors: { arquivos: ['foto.txt: O arquivo não é um PDF.'] } },
+    });
+  });
+
   it('walks the queue, wrapping around and filtering by class', async () => {
     const primeiro = await firstValueFrom(cartoes.proximo({}));
     expect(primeiro).toMatchObject({ numero: 921, restantes: 2 });
