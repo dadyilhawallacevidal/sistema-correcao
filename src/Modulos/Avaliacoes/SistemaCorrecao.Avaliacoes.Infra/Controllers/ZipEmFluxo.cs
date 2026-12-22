@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 using SistemaCorrecao.Avaliacoes.Contracts;
@@ -18,6 +19,12 @@ internal sealed class ZipEmFluxo(ZipDeDocumentos zip, IArmazenamentoArquivos arm
         var disposicao = new ContentDispositionHeaderValue("attachment");
         disposicao.SetHttpFileName(zip.Nome);
         resposta.Headers.ContentDisposition = disposicao.ToString();
+        // Os arquivos são copiados de forma assíncrona, mas o ZipArchive descarrega o fim de cada entrada
+        // ao descartá-la, com escrita síncrona, que o servidor recusa por padrão.
+        if (context.HttpContext.Features.Get<IHttpBodyControlFeature>() is { } controle)
+        {
+            controle.AllowSynchronousIO = true;
+        }
 
         await using var arquivoZip = await ZipArchive.CreateAsync(
             resposta.Body, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, ct);

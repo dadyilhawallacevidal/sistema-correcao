@@ -159,7 +159,8 @@ public sealed class DocumentoService(
     /// <summary>Nome de pasta ou arquivo sem acento, separador ou caractere especial (nada de zip slip).</summary>
     public static string NomeDeArquivo(string texto)
     {
-        var semAcento = texto.Normalize(NormalizationForm.FormD)
+        // Forma de compatibilidade: além dos acentos, "5º" vira "5o".
+        var semAcento = texto.Normalize(NormalizationForm.FormKD)
             .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
             .Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : ' ');
         var nome = string.Join('-', new string([.. semAcento]).Split(' ', StringSplitOptions.RemoveEmptyEntries));
