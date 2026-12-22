@@ -152,7 +152,7 @@ public sealed class AcaoDeCartaoService(
     private Task<Guid> LerAsync(Cartao cartao, CancellationToken ct)
         => fila.EnfileirarAsync(
             new NovoJob<ParametrosLerCartao>(
-                TipoJob.LerCartao, ReferenciasDeJob.Cartao, cartao.PublicId, new(cartao.PublicId)),
+                TipoJob.LerCartao, ReferenciasDeJob.Cartao, cartao.PublicId, ParametrosLerCartao.De(cartao)),
             ct);
 
     /// <summary>O aluno perdeu o cartão que valia: a nota dele muda.</summary>

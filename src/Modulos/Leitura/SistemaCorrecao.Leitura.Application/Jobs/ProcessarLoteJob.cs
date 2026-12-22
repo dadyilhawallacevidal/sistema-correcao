@@ -47,7 +47,7 @@ public sealed class ProcessarLoteJob(
         lote.IniciarLeitura(todos.Count);
         await unidadeDeTrabalho.SalvarAsync(ct);
 
-        var aLer = todos.Where(c => c.Estado == EstadoCartao.Recebido).Select(c => c.PublicId).ToList();
+        var aLer = todos.Where(c => c.Estado == EstadoCartao.Recebido).Select(ParametrosLerCartao.De).ToList();
         await contexto.DefinirTotalAsync(aLer.Count, ct);
         if (aLer.Count == 0)
         {
@@ -55,10 +55,10 @@ public sealed class ProcessarLoteJob(
         }
 
         contexto.AguardarFilhos();
-        foreach (var id in aLer)
+        foreach (var leitura in aLer)
         {
             await fila.EnfileirarAsync(
-                new NovoJob<ParametrosLerCartao>(TipoJob.LerCartao, ReferenciasDeJob.Cartao, id, new(id))
+                new NovoJob<ParametrosLerCartao>(TipoJob.LerCartao, ReferenciasDeJob.Cartao, leitura.CartaoId, leitura)
                 {
                     PaiId = contexto.JobId,
                     ReaproveitarNaFila = true,

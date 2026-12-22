@@ -362,7 +362,8 @@ public sealed class ProcessamentoDeCartao(
         Cartao cartao, EstadoCartao estado, (long? Simulado, long? Aluno) anterior, CancellationToken ct)
     {
         var alvos = new HashSet<(long, long)>();
-        if (estado is EstadoCartao.Lido or EstadoCartao.Revisado)
+        // Em revisão também vale: o resultado passa a Pendente, em vez de o aluno parecer sem cartão.
+        if (estado is EstadoCartao.Lido or EstadoCartao.Revisado or EstadoCartao.RequerRevisao)
         {
             alvos.Add((cartao.SimuladoId!.Value, cartao.AlunoId!.Value));
         }

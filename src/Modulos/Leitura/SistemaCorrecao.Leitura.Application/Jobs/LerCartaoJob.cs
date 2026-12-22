@@ -26,10 +26,9 @@ public sealed class LerCartaoJob(
         if (!cartao.AguardaLeitura && cartao.Estado != EstadoCartao.Erro)
         {
             // Tentativa anterior gravou a leitura e caiu antes de pedir a correção.
-            if (contexto.Tentativa > 1
-                && cartao is { Estado: EstadoCartao.Lido or EstadoCartao.Revisado, SimuladoId: { } simulado, AlunoId: { } aluno })
+            if (contexto.Tentativa > 1)
             {
-                await correcao.SolicitarAsync(simulado, aluno, ct);
+                await RepetirCorrecaoAsync(cartao, parametros, ct);
             }
 
             return;
@@ -47,6 +46,31 @@ public sealed class LerCartaoJob(
         }
 
         await processamento.ProcessarAsync(cartao, ct);
+    }
+
+    private async Task RepetirCorrecaoAsync(Cartao cartao, ParametrosLerCartao parametros, CancellationToken ct)
+    {
+        var alvos = new HashSet<(long, long)>();
+        if (cartao is
+            {
+                Estado: EstadoCartao.Lido or EstadoCartao.Revisado or EstadoCartao.RequerRevisao or EstadoCartao.Duplicado,
+                SimuladoId: { } simulado,
+                AlunoId: { } aluno,
+            })
+        {
+            alvos.Add((simulado, aluno));
+        }
+
+        // Quem perdeu o cartão nesta leitura já não aparece nele.
+        if (parametros is { SimuladoAnterior: { } antes, AlunoAnterior: { } anterior })
+        {
+            alvos.Add((antes, anterior));
+        }
+
+        foreach (var (simuladoId, alunoId) in alvos)
+        {
+            await correcao.SolicitarAsync(simuladoId, alunoId, ct);
+        }
     }
 
     public async Task AoFalharAsync(ParametrosLerCartao parametros, IContextoJob contexto, CancellationToken ct)
