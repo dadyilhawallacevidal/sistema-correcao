@@ -33,6 +33,9 @@ public sealed class ProcessamentoDeCartao(
     IUnidadeDeTrabalho unidadeDeTrabalho,
     AcessoALeitura acesso) : IProcessamentoDeCartao
 {
+    /// <summary>Texto do motor 0.2.0 para o QR não decodificado.</summary>
+    private const string AvisoDeQrAusente = "Não foi possível decodificar o QR Code.";
+
     public async Task ProcessarAsync(Cartao cartao, CancellationToken ct)
     {
         var pagina = await arquivos.LerBytesAsync(cartao.ImagemPagina, ct)
@@ -213,9 +216,16 @@ public sealed class ProcessamentoDeCartao(
         await PedirCorrecaoAsync(cartao, estado, anterior, ct);
     }
 
-    /// <summary>A regra do motor, menos o QR ausente (aqui ele já foi tratado), mais o quadro contraditório.</summary>
+    /// <summary>
+    /// A regra do motor, menos o QR ausente (aqui ele já foi resolvido: sem ele o cartão vira alerta, e só
+    /// chega a valer se uma pessoa o identificar), mais o quadro contraditório (RN-09).
+    /// </summary>
     private static bool RequerRevisao(LeituraCartao leitura)
-        => (leitura with { QrCode = leitura.QrCode ?? string.Empty }).RequerRevisao
+        => (leitura with
+        {
+            QrCode = leitura.QrCode ?? string.Empty,
+            Avisos = [.. leitura.Avisos.Where(a => a != AvisoDeQrAusente)],
+        }).RequerRevisao
             || RegrasDeLeitura.FlagsContraditorias([.. leitura.Flags.Values]);
 
     private async Task<LeituraCompleta> GravarLeituraAsync(Cartao cartao, LeituraFeita lida, CancellationToken ct)
