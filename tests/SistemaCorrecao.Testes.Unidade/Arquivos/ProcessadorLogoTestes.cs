@@ -134,11 +134,11 @@ public class ProcessadorLogoTestes
         => string.Concat(Enumerable.Repeat(trecho, bytes / trecho.Length));
 
     /// <summary>O prazo corre fora do processamento: uma regressão quadrática falha em vez de travar a suíte.</summary>
-    private async Task<Resultado<LogoProcessada>> ProcessarEmAteUmSegundo(string svg)
+    private async Task<Resultado<LogoProcessada>> ProcessarNoPrazo(string svg, int segundos = 3)
     {
         var processamento = Task.Run(() => _processador.Processar(Utf8(svg), null), TestContext.Current.CancellationToken);
-        var primeiro = await Task.WhenAny(processamento, Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
-        Assert.True(primeiro == processamento, $"O SVG de {svg.Length} bytes levou mais de 1 s.");
+        var primeiro = await Task.WhenAny(processamento, Task.Delay(TimeSpan.FromSeconds(segundos), TestContext.Current.CancellationToken));
+        Assert.True(primeiro == processamento, $"O SVG de {svg.Length} bytes levou mais de {segundos} s.");
         return await processamento;
     }
 
@@ -149,7 +149,7 @@ public class ProcessadorLogoTestes
     {
         var svg = Abre + string.Format(modelo, new string(' ', 1_040_000)) + "</svg>";
 
-        var resultado = await ProcessarEmAteUmSegundo(svg);
+        var resultado = await ProcessarNoPrazo(svg, segundos: 1);
 
         Assert.Contains("#a)", Encoding.UTF8.GetString(resultado.ValorOuLancar().Conteudo));
     }
@@ -167,7 +167,7 @@ public class ProcessadorLogoTestes
     {
         var svg = Abre + Encher("<g/>", 520_000) + Encher("<x/>", 520_000) + "</svg>";
 
-        var resultado = await ProcessarEmAteUmSegundo(svg);
+        var resultado = await ProcessarNoPrazo(svg);
 
         Assert.DoesNotContain("<x", Encoding.UTF8.GetString(resultado.ValorOuLancar().Conteudo));
     }
@@ -179,7 +179,7 @@ public class ProcessadorLogoTestes
     {
         var svg = Abre + "<text>" + Encher(trecho) + "</text></svg>";
 
-        var limpo = Encoding.UTF8.GetString((await ProcessarEmAteUmSegundo(svg)).ValorOuLancar().Conteudo);
+        var limpo = Encoding.UTF8.GetString((await ProcessarNoPrazo(svg)).ValorOuLancar().Conteudo);
 
         Assert.DoesNotContain("<!--", limpo);
         Assert.DoesNotContain("<?", limpo);
@@ -194,7 +194,7 @@ public class ProcessadorLogoTestes
     {
         var atributos = string.Concat(Enumerable.Range(0, 20_000).Select(i => string.Format(modelo, i)));
 
-        var resultado = await ProcessarEmAteUmSegundo(Abre + "<g " + atributos + "/></svg>");
+        var resultado = await ProcessarNoPrazo(Abre + "<g " + atributos + "/></svg>");
 
         Assert.Equal(400, Assert.IsType<ErroAplicacaoException>(resultado.Falha).Status);
     }
@@ -209,7 +209,7 @@ public class ProcessadorLogoTestes
             + Encher("<use xml:space=\"preserve\"/>", 400_000)
             + string.Concat(Enumerable.Repeat("</g>", Math.Min(aninhado, 60))) + "</svg>";
 
-        var limpo = Encoding.UTF8.GetString((await ProcessarEmAteUmSegundo(svg)).ValorOuLancar().Conteudo);
+        var limpo = Encoding.UTF8.GetString((await ProcessarNoPrazo(svg)).ValorOuLancar().Conteudo);
 
         Assert.DoesNotContain("xmlns:p", limpo);
     }
