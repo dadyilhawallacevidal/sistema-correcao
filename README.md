@@ -50,7 +50,7 @@ cd ClientApp && npm ci && npm start          # http://localhost:4200, com proxy 
 | `Jwt__Chave` | sim (fora de Development) | chave de dev, marcada `APENAS-DESENVOLVIMENTO` | Assinatura HS256; mínimo 32 bytes. A chave de dev impede a subida fora de Development |
 | `Jwt__Emissor` / `Jwt__Audiencia` | não | `sistema-correcao` / `sistema-correcao-web` | Claims `iss` e `aud` |
 | `AdminGeral__Email` / `__Senha` / `__Nome` | no primeiro uso | gerados em Development | Primeiro administrador da plataforma |
-| `Armazenamento__Caminho` | sim (fora de Development) | `armazenamento-dev` em Development | Pasta das logos; relativa à pasta da aplicação |
+| `Armazenamento__Caminho` | não | `/dados/armazenamento`; `.dados` em Development | Pasta dos arquivos (logos, masters, PDFs, imagens); relativa à pasta da aplicação |
 | `Banco__MigrarNaInicializacao` | não | `true` em Development, `false` fora | Aplica as migrações ao subir |
 | `Cors__Origens__0` | sim, fora de Development | `http://localhost:4200` só em Development | Origens liberadas (`__1`, `__2`… para mais); sem ela a API não sobe |
 | `Seguranca__IteracoesHash` | não | `600000` | Iterações do PBKDF2 |
@@ -87,7 +87,7 @@ src/
   SistemaCorrecao.Api/             host, controllers, autenticação, ProblemDetails, health
   SistemaCorrecao.Compartilhado/   tipos base, erros, paginação, contexto de tenant
   SistemaCorrecao.Infra.Dados/     DbContext PostgreSQL, migrações, filtro de tenant, auditoria
-  SistemaCorrecao.Infra.Arquivos/  logos em disco, validação de imagem, sanitização de SVG
+  SistemaCorrecao.Infra.Arquivos/  arquivos em disco, validação de imagem, sanitização de SVG
   Modulos/{Identidade,Tenancy}/    Contracts, Domain, Application, Infra
 tests/
   SistemaCorrecao.Testes.Unidade/

@@ -19,3 +19,4 @@ dist/
 appsettings.Local.json
 /armazenamento/
 **/armazenamento-dev/
+**/.dados/

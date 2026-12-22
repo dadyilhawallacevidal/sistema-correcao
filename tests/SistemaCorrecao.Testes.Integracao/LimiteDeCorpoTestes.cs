@@ -17,6 +17,19 @@ public sealed class LimiteDeCorpoTestes(ApiFixture api) : TesteDeApi(api)
         return fabrica;
     }
 
+    /// <summary>
+    /// Com a máquina carregada, o prazo padrão de 1 s do <c>Expect: 100-continue</c> vence, o corpo sobe
+    /// mesmo assim e o teste falha com "broken pipe" em vez de ler o 413.
+    /// </summary>
+    private static HttpClient Cliente(WebApplicationFactory<Program> fabrica)
+    {
+        using var modelo = fabrica.CreateClient();
+        return new HttpClient(new SocketsHttpHandler { Expect100ContinueTimeout = TimeSpan.FromSeconds(60) })
+        {
+            BaseAddress = modelo.BaseAddress,
+        };
+    }
+
     private static async Task<HttpResponseMessage> Enviar(
         HttpClient http, HttpMethod metodo, string rota, HttpContent corpo, string? token = null)
     {
@@ -42,7 +55,7 @@ public sealed class LimiteDeCorpoTestes(ApiFixture api) : TesteDeApi(api)
     {
         await using var fabrica = NoKestrel();
 
-        using var resposta = await Enviar(fabrica.CreateClient(), HttpMethod.Post, rota, Login(bytes));
+        using var resposta = await Enviar(Cliente(fabrica), HttpMethod.Post, rota, Login(bytes));
 
         Assert.Equal(413, (int)resposta.StatusCode);
         var corpo = await resposta.Content.ReadAsStringAsync(Ct);
@@ -58,7 +71,7 @@ public sealed class LimiteDeCorpoTestes(ApiFixture api) : TesteDeApi(api)
             + new string('a', 700 * 1024) + "</title></svg>";
 
         using var resposta = await Enviar(
-            fabrica.CreateClient(),
+            Cliente(fabrica),
             HttpMethod.Put,
             $"/clientes/{M.A1.Id}/logo",
             HttpDeTeste.Arquivo(Encoding.UTF8.GetBytes(svg), "image/svg+xml"),

@@ -29,7 +29,7 @@ public sealed class LogoService(
         var marca = await ObterParaEscritaAsync(dono, id, ct);
         var logo = processador.Processar(conteudo, tipoDeclarado).ValorOuLancar();
 
-        await armazenamento.GravarAsync(Chave(dono, marca.PublicId), logo.Conteudo, ct);
+        await armazenamento.SalvarAsync(Chave(dono, marca.PublicId), logo.Conteudo, ct);
         marca.DefinirLogo(new Logo(logo.TipoConteudo, logo.Hash, logo.Conteudo.Length));
         await unidadeDeTrabalho.SalvarAsync(ct);
 
@@ -49,7 +49,7 @@ public sealed class LogoService(
 
         marca.RemoverLogo();
         await unidadeDeTrabalho.SalvarAsync(ct);
-        await armazenamento.ExcluirAsync(Chave(dono, marca.PublicId), ct);
+        await armazenamento.ApagarAsync(Chave(dono, marca.PublicId), ct);
     }
 
     /// <summary>Anônimo de propósito: a tela de login precisa da logo.</summary>
@@ -61,7 +61,7 @@ public sealed class LogoService(
             throw Erro.NaoEncontrado();
         }
 
-        var conteudo = await armazenamento.LerAsync(Chave(dono, marca.PublicId), ct) ?? throw Erro.NaoEncontrado();
+        var conteudo = await armazenamento.LerBytesAsync(Chave(dono, marca.PublicId), ct) ?? throw Erro.NaoEncontrado();
         return new LogoArquivo(conteudo, tipo, hash);
     }
 
