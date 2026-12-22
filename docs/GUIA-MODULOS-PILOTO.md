@@ -42,7 +42,7 @@ internal sealed class TurmaConfiguracao : IEntityTypeConfiguration<Turma>
 - Unidade já existe (Tenancy): pode referenciar.
 - Busca sem acento: `query.Buscar(termo, x => x.Nome, x => x.Matricula)`.
 - Código sequencial por cliente (vai no QR): `ISequenciaTenant.ProximoAsync(Sequencias.Turma, ct)`.
-- Duplicidade e concorrência: chave única no banco; a violação já vira 409.
+- Duplicidade e concorrência: chave única no banco; a violação já vira 409. Raiz alterada por operações concorrentes leva `b.ComTokenDeConcorrencia()` (`xmin`; também vira 409) — se a operação só muda filhas, mude a raiz junto.
 - Transação: `IUnidadeDeTrabalho.EmTransacaoAsync`.
 
 ## 3. Migração (uma por módulo)
@@ -125,6 +125,7 @@ var jobId = await fila.EnfileirarAsync(
 - `referenciaId` de `ExtrairLayout` é o id do template (adendo). `LerCartao` só aparece em `GET /jobs` com `referenciaId`.
 - `ReaproveitarNaFila = true` para o recálculo de edições seguidas.
 - Não use o Hangfire direto.
+- `EnfileirarAsync` pode lançar depois do commit: desfaça o estado que esperava o job (ou deixe um marcador que a próxima tentativa consome).
 - Manutenção diária sem usuário (expurgo): `ITarefaDiaria` + `services.AdicionarTarefaDiaria<T>()`; roda uma vez por cliente.
 
 ## 7. Testes
@@ -163,3 +164,10 @@ PDF é pelo SkiaSharp (o PDFsharp 6.5 exige licença); a imagem Docker tem as fo
 - `AddOmrEngine()` já está registrado. **Não use o `IOmrReader`/`OmrReader` singleton dele**: é um leitor por combinação de calibração (contrato, 6.3).
 - Templates implementa o `ILayoutRepository` (contrato, 6.2; chave em `LayoutRef.Chave`) e substitui o embutido (`services.Replace(...)`). Ele é síncrono e fica em cache entre requisições: trate o tenant a partir da chave, abrindo o próprio escopo.
 - **Limite atual:** no commit fixado, a extração de layout (`ExtratorLayoutCirculos`) é interna e a leitura não devolve a transformação de alinhamento. As duas entram no motor 0.2.0 (contrato, 6.1); o submódulo será atualizado. Até lá, isole essas duas chamadas atrás de uma interface do seu módulo.
+
+## 10. Decisões
+
+Desvios aceitos no piloto, achados na revisão do backend.
+
+- **`Infra` referencia o `Domain` de outro módulo (item 11).** Só para declarar as FKs compostas (RN-30): `Avaliacoes.Infra` vê Cadastros e Templates; `Resultados.Infra` vê Avaliacoes e Cadastros. `Application` e `Domain` continuam conversando só pelas portas de `Contracts`; não use essas referências para consultar tabela alheia fora delas.
+- **Calibração em `jsonb` (item 14).** O contrato, 1.2, descreve uma coluna por parâmetro em `template_calibracao`; a tabela guarda os valores juntos numa coluna `jsonb`, com os nomes das `OpcoesLeitura` do motor. A API não muda. As faixas são validadas só na aplicação (o banco não as confere) e consultar um parâmetro em SQL exige operadores de JSON.
