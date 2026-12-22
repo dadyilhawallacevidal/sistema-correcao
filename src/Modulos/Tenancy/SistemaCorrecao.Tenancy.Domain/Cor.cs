@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using SistemaCorrecao.Compartilhado.Validacao;
 
 namespace SistemaCorrecao.Tenancy.Domain;
 
@@ -7,7 +8,7 @@ public static partial class Cor
 {
     public const double ContrasteMinimo = 4.5;
 
-    [GeneratedRegex(@"\A#[0-9A-Fa-f]{6}\z")]
+    [GeneratedRegex(@"\A#[0-9A-Fa-f]{6}\z", RegexOptions.None, matchTimeoutMilliseconds: LimiteRegex.Milissegundos)]
     private static partial Regex Formato();
 
     public static bool EhValida(string cor) => Formato().IsMatch(cor);

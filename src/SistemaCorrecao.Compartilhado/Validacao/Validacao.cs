@@ -8,7 +8,7 @@ public static partial class EmailHelper
 {
     public const int Maximo = 254;
 
-    [GeneratedRegex(@"\A[^@\s]+@[^@\s.]+(\.[^@\s.]+)+\z")]
+    [GeneratedRegex(@"\A[^@\s]+@[^@\s.]+(\.[^@\s.]+)+\z", RegexOptions.None, matchTimeoutMilliseconds: LimiteRegex.Milissegundos)]
     private static partial Regex Formato();
 
     public static bool Valido(string? email) => email is { Length: <= Maximo } && Formato().IsMatch(email.Trim());

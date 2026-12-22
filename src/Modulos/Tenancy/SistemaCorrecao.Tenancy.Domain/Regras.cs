@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Helpers;
+using SistemaCorrecao.Compartilhado.Validacao;
 
 namespace SistemaCorrecao.Tenancy.Domain;
 
@@ -15,13 +16,13 @@ public static partial class RegrasTenancy
     public const int EmailMaximo = 254;
     public const int DistritoMaximo = 100;
 
-    [GeneratedRegex(@"\A[a-z0-9]+(-[a-z0-9]+)*\z")]
+    [GeneratedRegex(@"\A[a-z0-9]+(-[a-z0-9]+)*\z", RegexOptions.None, matchTimeoutMilliseconds: LimiteRegex.Milissegundos)]
     private static partial Regex Slug();
 
-    [GeneratedRegex(@"\A(?=.{1,253}\z)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\z")]
+    [GeneratedRegex(@"\A(?=.{1,253}\z)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\z", RegexOptions.None, matchTimeoutMilliseconds: LimiteRegex.Milissegundos)]
     private static partial Regex Hostname();
 
-    [GeneratedRegex(@"\A[0-9]{8}\z")]
+    [GeneratedRegex(@"\A[0-9]{8}\z", RegexOptions.None, matchTimeoutMilliseconds: LimiteRegex.Milissegundos)]
     private static partial Regex Inep();
 
     public static bool NomeValido(string? nome) => nome?.Trim().Length is >= NomeMinimo and <= NomeMaximo;

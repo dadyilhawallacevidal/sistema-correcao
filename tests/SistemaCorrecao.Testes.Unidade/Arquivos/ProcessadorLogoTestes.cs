@@ -1,5 +1,7 @@
 using System.Text;
+using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Compartilhado.Erros;
+using SistemaCorrecao.Compartilhado.Resultados;
 using SistemaCorrecao.Infra.Arquivos;
 using SistemaCorrecao.Testes.Unidade.Apoio;
 using Xunit;
@@ -123,5 +125,92 @@ public class ProcessadorLogoTestes
             + string.Concat(Enumerable.Repeat("<g>", 200)) + string.Concat(Enumerable.Repeat("</g>", 200)) + "</svg>";
 
         Assert.Equal(400, Status(Utf8(svg)));
+    }
+
+    private const string Abre = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\">";
+
+    /// <summary>Repete o trecho até encostar no limite de 1 MB do upload.</summary>
+    private static string Encher(string trecho, int bytes = 1_040_000)
+        => string.Concat(Enumerable.Repeat(trecho, bytes / trecho.Length));
+
+    /// <summary>O prazo corre fora do processamento: uma regressão quadrática falha em vez de travar a suíte.</summary>
+    private async Task<Resultado<LogoProcessada>> ProcessarEmAteUmSegundo(string svg)
+    {
+        var processamento = Task.Run(() => _processador.Processar(Utf8(svg), null), TestContext.Current.CancellationToken);
+        var primeiro = await Task.WhenAny(processamento, Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+        Assert.True(primeiro == processamento, $"O SVG de {svg.Length} bytes levou mais de 1 s.");
+        return await processamento;
+    }
+
+    [Theory]
+    [InlineData("<rect fill=\"url({0}#a)\"/>")]
+    [InlineData("<style>.a{{fill:url({0}#a)}}</style>")]
+    public async Task Processar_SvgComEspacosDentroDeUrl_DeveTerminarRapido(string modelo)
+    {
+        var svg = Abre + string.Format(modelo, new string(' ', 1_040_000)) + "</svg>";
+
+        var resultado = await ProcessarEmAteUmSegundo(svg);
+
+        Assert.Contains("#a)", Encoding.UTF8.GetString(resultado.ValorOuLancar().Conteudo));
+    }
+
+    [Theory]
+    [InlineData("<rect fill='url( \"#a\")'/>")]
+    [InlineData("<rect fill=\"url(  '#a')\"/>")]
+    [InlineData("<rect style=\"fill:url( #a)\"/>")]
+    [InlineData("<style>.a{fill:url( \"#a\")}</style>")]
+    public void Processar_SvgComUrlLocalComEspacos_DevePreservar(string trecho)
+        => Assert.Contains("#a", Sanitizar(Abre + trecho + "</svg>"));
+
+    [Fact]
+    public async Task Processar_SvgComMilharesDeElementosRecusados_DeveTerminarRapido()
+    {
+        var svg = Abre + Encher("<g/>", 520_000) + Encher("<x/>", 520_000) + "</svg>";
+
+        var resultado = await ProcessarEmAteUmSegundo(svg);
+
+        Assert.DoesNotContain("<x", Encoding.UTF8.GetString(resultado.ValorOuLancar().Conteudo));
+    }
+
+    [Theory]
+    [InlineData("a<!---->")]
+    [InlineData("a<?p?>")]
+    public async Task Processar_SvgComTextoPicadoPorComentarios_DeveTerminarRapido(string trecho)
+    {
+        var svg = Abre + "<text>" + Encher(trecho) + "</text></svg>";
+
+        var limpo = Encoding.UTF8.GetString((await ProcessarEmAteUmSegundo(svg)).ValorOuLancar().Conteudo);
+
+        Assert.DoesNotContain("<!--", limpo);
+        Assert.DoesNotContain("<?", limpo);
+        Assert.Contains("aaaa", limpo);
+    }
+
+    [Theory]
+    [InlineData("a{0}=\"\" ")]
+    [InlineData("on{0}=\"\" ")]
+    [InlineData("xmlns:p{0}=\"http://www.w3.org/2000/svg\" ")]
+    public async Task Processar_SvgComElementoCheioDeAtributos_DeveRecusarRapido(string modelo)
+    {
+        var atributos = string.Concat(Enumerable.Range(0, 20_000).Select(i => string.Format(modelo, i)));
+
+        var resultado = await ProcessarEmAteUmSegundo(Abre + "<g " + atributos + "/></svg>");
+
+        Assert.Equal(400, Assert.IsType<ErroAplicacaoException>(resultado.Falha).Status);
+    }
+
+    [Fact]
+    public async Task Processar_SvgComDeclaracoesDeNamespaceRepetidas_DeveTerminarRapido()
+    {
+        var declaracoes = string.Concat(Enumerable.Range(0, 200)
+            .Select(i => $"xmlns:p{i}=\"http://www.w3.org/1999/xlink\" "));
+        var aninhado = Encher("<g " + declaracoes + ">", 500_000).Length / (declaracoes.Length + 4);
+        var svg = Abre + string.Concat(Enumerable.Repeat("<g " + declaracoes + ">", Math.Min(aninhado, 60)))
+            + Encher("<use xml:space=\"preserve\"/>", 400_000)
+            + string.Concat(Enumerable.Repeat("</g>", Math.Min(aninhado, 60))) + "</svg>";
+
+        var limpo = Encoding.UTF8.GetString((await ProcessarEmAteUmSegundo(svg)).ValorOuLancar().Conteudo);
+
+        Assert.DoesNotContain("xmlns:p", limpo);
     }
 }

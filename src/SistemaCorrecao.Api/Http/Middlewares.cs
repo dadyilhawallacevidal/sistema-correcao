@@ -5,6 +5,7 @@ using Serilog.Context;
 using SistemaCorrecao.Api.Seguranca;
 using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Erros;
+using SistemaCorrecao.Compartilhado.Validacao;
 using SistemaCorrecao.Identidade.Application.Services;
 
 namespace SistemaCorrecao.Api.Http;
@@ -14,7 +15,7 @@ public sealed partial class CorrelacaoMiddleware(RequestDelegate proximo)
 {
     public const string Cabecalho = "X-Correlation-Id";
 
-    [GeneratedRegex(@"\A[A-Za-z0-9._-]{1,64}\z")]
+    [GeneratedRegex(@"\A[A-Za-z0-9._-]{1,64}\z", RegexOptions.None, matchTimeoutMilliseconds: LimiteRegex.Milissegundos)]
     private static partial Regex IdAceito();
 
     public async Task InvokeAsync(HttpContext http)

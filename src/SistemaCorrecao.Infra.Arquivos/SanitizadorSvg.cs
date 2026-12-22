@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using SistemaCorrecao.Compartilhado.Erros;
+using SistemaCorrecao.Compartilhado.Validacao;
 
 namespace SistemaCorrecao.Infra.Arquivos;
 
@@ -13,6 +14,9 @@ namespace SistemaCorrecao.Infra.Arquivos;
 internal static partial class SanitizadorSvg
 {
     private const int ProfundidadeMaxima = 64;
+
+    /// <summary>A árvore guarda atributos em lista: remover muitos do mesmo elemento é quadrático.</summary>
+    private const int AtributosMaximos = 256;
 
     private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
     private static readonly XNamespace XLink = "http://www.w3.org/1999/xlink";
@@ -27,8 +31,11 @@ internal static partial class SanitizadorSvg
         "feMorphology", "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile", "feTurbulence",
     };
 
-    /// <summary>url(...) cujo alvo não é um fragmento local.</summary>
-    [GeneratedRegex(@"url\s*\(\s*(?![""']?\s*#)", RegexOptions.IgnoreCase)]
+    /// <summary>
+    /// url(...) cujo alvo não é um fragmento local. O grupo atômico impede que o motor redistribua
+    /// os espaços entre o parêntese e o alvo (backtracking quadrático).
+    /// </summary>
+    [GeneratedRegex(@"url\s*\((?>\s*)(?![""']?\s*#)", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: LimiteRegex.Milissegundos)]
     private static partial Regex UrlExterna();
 
     public static bool PareceSvg(byte[] conteudo)
@@ -65,7 +72,14 @@ internal static partial class SanitizadorSvg
             }
         }
 
-        Limpar(raiz);
+        try
+        {
+            Limpar(raiz);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            throw Invalido("O SVG é complexo demais para ser conferido.");
+        }
 
         var saida = new XmlWriterSettings { Encoding = new UTF8Encoding(false), OmitXmlDeclaration = true };
         using var memoria = new MemoryStream();
@@ -86,15 +100,17 @@ internal static partial class SanitizadorSvg
             DtdProcessing = DtdProcessing.Ignore,
             XmlResolver = null,
             MaxCharactersInDocument = ProcessadorLogo.TamanhoMaximo,
-            IgnoreProcessingInstructions = true,
-            IgnoreComments = true,
+            // Comentários e instruções ficam na árvore e saem em Limpar: ignorados na leitura, os
+            // trechos de texto entre eles seriam concatenados um a um (quadrático).
+            IgnoreProcessingInstructions = false,
+            IgnoreComments = false,
         });
 
     private static XDocument Carregar(byte[] conteudo)
     {
         try
         {
-            // Primeira passada só para limitar a profundidade antes de montar a árvore.
+            // Primeira passada só para impor os limites antes de montar a árvore.
             using (var leitor = CriarLeitor(conteudo))
             {
                 while (leitor.Read())
@@ -102,6 +118,11 @@ internal static partial class SanitizadorSvg
                     if (leitor.Depth > ProfundidadeMaxima)
                     {
                         throw Invalido("O SVG tem aninhamento demais.");
+                    }
+
+                    if (leitor.NodeType == XmlNodeType.Element && leitor.AttributeCount > AtributosMaximos)
+                    {
+                        throw Invalido("O SVG tem atributos demais em um elemento.");
                     }
                 }
             }
@@ -121,16 +142,22 @@ internal static partial class SanitizadorSvg
     {
         LimparAtributos(elemento);
 
-        foreach (var filho in elemento.Elements().ToList())
+        // Remover um a um é quadrático; os filhos aceitos são repostos de uma vez.
+        List<XNode> aceitos = [];
+        foreach (var no in elemento.Nodes())
         {
-            if (!Permitido(filho))
+            if (no is XText)
             {
-                filho.Remove();
-                continue;
+                aceitos.Add(no);
             }
-
-            Limpar(filho);
+            else if (no is XElement filho && Permitido(filho))
+            {
+                Limpar(filho);
+                aceitos.Add(filho);
+            }
         }
+
+        elemento.ReplaceNodes(aceitos);
     }
 
     private static bool Permitido(XElement elemento)
@@ -153,7 +180,13 @@ internal static partial class SanitizadorSvg
     {
         if (atributo.IsNamespaceDeclaration)
         {
-            return atributo.Value == Svg.NamespaceName || atributo.Value == XLink.NamespaceName;
+            // Só as declarações usuais: a escrita procura o prefixo em todas as que estão no escopo.
+            return atributo.Name.LocalName switch
+            {
+                "xmlns" or "svg" => atributo.Value == Svg.NamespaceName,
+                "xlink" => atributo.Value == XLink.NamespaceName,
+                _ => false,
+            };
         }
 
         var nome = atributo.Name.LocalName;

@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using SistemaCorrecao.Compartilhado.Arquivos;
+using SistemaCorrecao.Compartilhado.Validacao;
 
 namespace SistemaCorrecao.Infra.Arquivos;
 
@@ -22,7 +23,7 @@ public sealed partial class ArmazenamentoEmDisco : IArmazenamentoArquivos
         _raiz = Path.GetFullPath(opcoes.Value.Caminho);
     }
 
-    [GeneratedRegex(@"\A[a-z0-9-]+(/[a-z0-9-]+)*\z")]
+    [GeneratedRegex(@"\A[a-z0-9-]+(/[a-z0-9-]+)*\z", RegexOptions.None, matchTimeoutMilliseconds: LimiteRegex.Milissegundos)]
     private static partial Regex ChaveValida();
 
     public async Task GravarAsync(string chave, ReadOnlyMemory<byte> conteudo, CancellationToken ct)
