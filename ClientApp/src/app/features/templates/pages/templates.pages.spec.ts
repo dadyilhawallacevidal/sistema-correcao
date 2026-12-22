@@ -97,7 +97,6 @@ describe('templates pages', () => {
 
   it('extracts, follows the job, publishes, activates and saves the calibration', async () => {
     await entrar(GESTOR);
-    process.stdout.write('PASSO 1\n');
     const service = TestBed.inject(TemplatesService);
     const criado = await firstValueFrom(
       service.criar({
@@ -108,98 +107,66 @@ describe('templates pages', () => {
         qtdAlternativas: 4,
       }),
     );
-    process.stdout.write('PASSO 2\n');
     const png = new Uint8Array(24);
     png.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
-    process.stdout.write('PASSO 3\n');
     new DataView(png.buffer).setUint32(16, 2480);
-    process.stdout.write('PASSO 4\n');
     new DataView(png.buffer).setUint32(20, 3508);
-    process.stdout.write('PASSO 5\n');
     await lastValueFrom(service.enviarMaster(criado.id, new File([png], 'master.png')));
-    process.stdout.write('PASSO 6\n');
 
     const fixture = await renderizar(TemplateDetalheComponent, { id: criado.id });
     const tela = fixture.nativeElement as HTMLElement;
+    // O toast de sucesso dura 6 s e seguraria `whenStable`: assenta a tela à mão.
+    const assentar = async () => {
+      for (let i = 0; i < 5; i++) {
+        await new Promise((resolver) => setTimeout(resolver));
+        fixture.detectChanges();
+      }
+    };
     const confirmar = async () => {
       TestBed.inject(DialogoService).atual()!.responder(true);
-    process.stdout.write('PASSO 7\n');
-      await atualizar(fixture);
-    process.stdout.write('PASSO 8\n');
+      await assentar();
     };
     expect(textoDe(fixture)).toContain('Nenhuma versão');
-    process.stdout.write('PASSO 9\n');
 
     vi.useFakeTimers();
-    process.stdout.write('PASSO 10\n');
     try {
       const motivo = elemento<HTMLTextAreaElement>(fixture, '#campo-motivo');
       motivo.value = 'Primeira extração';
-    process.stdout.write('PASSO 11\n');
       motivo.dispatchEvent(new Event('input'));
-    process.stdout.write('PASSO 12\n');
       botao(tela, 'Extrair layout').click();
-    process.stdout.write('PASSO 13\n');
       fixture.detectChanges();
-    process.stdout.write('PASSO 14\n');
       await vi.advanceTimersByTimeAsync(0);
-    process.stdout.write('PASSO 15\n');
       fixture.detectChanges();
-    process.stdout.write('PASSO 16\n');
       expect(textoDe(fixture)).toContain('Extração em andamento');
-    process.stdout.write('PASSO 17\n');
       await vi.advanceTimersByTimeAsync(10_000);
-    process.stdout.write('PASSO 18\n');
       fixture.detectChanges();
-    process.stdout.write('PASSO 19\n');
     } finally {
       // Timers agendados pelo Angular enquanto falsos precisam rodar, senão `whenStable` trava.
       await vi.runOnlyPendingTimersAsync();
-    process.stdout.write('PASSO 20\n');
       vi.useRealTimers();
-    process.stdout.write('PASSO 21\n');
     }
     await atualizar(fixture);
-    process.stdout.write('PASSO 22\n');
     expect(textoDe(fixture)).toContain('Versão 1: pré-visualização');
-    process.stdout.write('PASSO 23\n');
     expect(textoDe(fixture)).toContain('Confere com o cadastro');
-    process.stdout.write('PASSO 24\n');
 
     botao(tela, 'Publicar').click();
-    process.stdout.write('PASSO 25\n');
     await confirmar();
-    process.stdout.write('PASSO 26\n');
     expect(textoDe(fixture)).toContain('Publicada');
-    process.stdout.write('PASSO 27\n');
 
     fixture.componentRef.setInput('aba', 'situacao');
-    process.stdout.write('PASSO 28\n');
-    await atualizar(fixture);
-    process.stdout.write('PASSO 29\n');
+    await assentar();
     botao(tela, 'Ativar').click();
-    process.stdout.write('PASSO 30\n');
     await confirmar();
-    process.stdout.write('PASSO 31\n');
     expect((await firstValueFrom(service.detalhar(criado.id))).situacao).toBe('Ativo');
-    process.stdout.write('PASSO 32\n');
 
     fixture.componentRef.setInput('aba', 'calibracao');
-    process.stdout.write('PASSO 33\n');
-    await atualizar(fixture);
-    process.stdout.write('PASSO 34\n');
+    await assentar();
     const limiar = elemento<HTMLInputElement>(fixture, '#campo-limiarMarcada');
     limiar.value = '0.55';
-    process.stdout.write('PASSO 35\n');
     limiar.dispatchEvent(new Event('input'));
-    process.stdout.write('PASSO 36\n');
     botao(tela, 'Salvar calibração').click();
-    process.stdout.write('PASSO 37\n');
-    await atualizar(fixture);
-    process.stdout.write('PASSO 38\n');
+    await assentar();
     expect(textoDe(fixture)).toContain('Calibração (versão 1)');
-    process.stdout.write('PASSO 39\n');
     expect(textoDe(fixture)).toContain('Em vigor: 0,55.');
-    process.stdout.write('PASSO 40\n');
   });
 });
