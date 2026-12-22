@@ -45,10 +45,28 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Resultados
                     table.PrimaryKey("pk_resultado", x => x.id);
                     table.UniqueConstraint("ak_resultado_tenant_id_id", x => new { x.tenant_id, x.id });
                     table.ForeignKey(
+                        name: "fk_resultado_aluno_tenant_id_aluno_id",
+                        columns: x => new { x.tenant_id, x.aluno_id },
+                        principalTable: "aluno",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "fk_resultado_cliente_tenant_id",
                         column: x => x.tenant_id,
                         principalTable: "cliente",
                         principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_resultado_simulado_tenant_id_simulado_id",
+                        columns: x => new { x.tenant_id, x.simulado_id },
+                        principalTable: "simulado",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_resultado_turma_tenant_id_turma_id",
+                        columns: x => new { x.tenant_id, x.turma_id },
+                        principalTable: "turma",
+                        principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_resultado_unidade_tenant_id_unidade_id",
@@ -80,6 +98,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Resultados
                         column: x => x.tenant_id,
                         principalTable: "cliente",
                         principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_resultado_pedido_simulado_tenant_id_simulado_id",
+                        columns: x => new { x.tenant_id, x.simulado_id },
+                        principalTable: "simulado",
+                        principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Restrict);
                 });
 
@@ -153,10 +177,20 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Resultados
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_resultado_tenant_id_aluno_id",
+                table: "resultado",
+                columns: new[] { "tenant_id", "aluno_id" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_resultado_tenant_id_simulado_id_aluno_id",
                 table: "resultado",
                 columns: new[] { "tenant_id", "simulado_id", "aluno_id" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_resultado_tenant_id_turma_id",
+                table: "resultado",
+                columns: new[] { "tenant_id", "turma_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_resultado_tenant_id_unidade_id",

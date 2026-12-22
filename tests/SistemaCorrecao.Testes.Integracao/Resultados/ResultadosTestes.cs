@@ -57,7 +57,7 @@ public sealed class ResultadosTestes(ApiFixture api) : TesteDeApi(api)
         var itens = pagina.GetProperty("itens").EnumerateArray().ToDictionary(i => i.Texto("nome"));
 
         var ana = itens["Ana Exemplo"];
-        Assert.Equal(c.AlunoId(CenarioDeResultados.Ana).ToString(), ana.Texto("alunoId"));
+        Assert.Equal(c.AlunoId(c.Ana).ToString(), ana.Texto("alunoId"));
         Assert.Equal("2019000001", ana.Texto("matricula"));
         Assert.Equal("5º ano A", ana.Texto("turmaNome"));
         Assert.Equal("Corrigido", ana.Texto("situacao"));
@@ -136,7 +136,7 @@ public sealed class ResultadosTestes(ApiFixture api) : TesteDeApi(api)
     {
         await using var c = await CorrigidoAsync();
         var deB = c.Como(M.B.Admin.Http);
-        string[] rotas = [.. Leituras, $"resultados/{c.AlunoId(CenarioDeResultados.Ana)}"];
+        string[] rotas = [.. Leituras, $"resultados/{c.AlunoId(c.Ana)}"];
 
         foreach (var rota in rotas)
         {
@@ -175,8 +175,8 @@ public sealed class ResultadosTestes(ApiFixture api) : TesteDeApi(api)
 
         var pagina = await restrito.Enviar("GET", c.Rota("resultados")).Json(200);
         Assert.Equal(["Ana Exemplo", "Bruno Exemplo"], Nomes(pagina));
-        await restrito.Enviar("GET", c.Rota($"resultados/{c.AlunoId(CenarioDeResultados.Ana)}")).Json(200);
-        await restrito.Enviar("GET", c.Rota($"resultados/{c.AlunoId(CenarioDeResultados.Carla)}")).Json(404);
+        await restrito.Enviar("GET", c.Rota($"resultados/{c.AlunoId(c.Ana)}")).Json(200);
+        await restrito.Enviar("GET", c.Rota($"resultados/{c.AlunoId(c.Carla)}")).Json(404);
         Assert.Empty(Nomes(await restrito.Enviar("GET", c.Rota($"resultados?unidadeId={c.UnidadeId(2)}")).Json(200)));
 
         var resumo = await restrito.Enviar("GET", c.Rota("resumo")).Json(200);
@@ -189,7 +189,7 @@ public sealed class ResultadosTestes(ApiFixture api) : TesteDeApi(api)
         Assert.DoesNotContain("Carla", csv, StringComparison.Ordinal);
 
         // Simulado só com participantes de outra unidade não existe para ele.
-        c.Dados.Participantes[CenarioDeResultados.Simulado].RemoveAll(p => p.AlunoId <= CenarioDeResultados.Bruno);
+        c.Dados.Participantes[c.Simulado].RemoveAll(p => p.AlunoId <= c.Bruno);
         foreach (var rota in Leituras)
         {
             await restrito.Enviar("GET", c.Rota(rota)).Json(404);
@@ -218,7 +218,7 @@ public sealed class ResultadosTestes(ApiFixture api) : TesteDeApi(api)
     {
         await using var c = await CorrigidoAsync();
 
-        var bruno = await c.Admin.Enviar("GET", c.Rota($"resultados/{c.AlunoId(CenarioDeResultados.Bruno)}")).Json(200);
+        var bruno = await c.Admin.Enviar("GET", c.Rota($"resultados/{c.AlunoId(c.Bruno)}")).Json(200);
 
         Assert.Equal("Bruno Exemplo", bruno.Texto("aluno.nome"));
         Assert.Equal("2019000002", bruno.Texto("aluno.matricula"));
@@ -236,20 +236,20 @@ public sealed class ResultadosTestes(ApiFixture api) : TesteDeApi(api)
         Assert.False(questoes[0].Em("revisada").GetBoolean());
         Assert.Equal(JsonValueKind.Null, questoes[2].Em("resposta").ValueKind);
 
-        var carla = await c.Admin.Enviar("GET", c.Rota($"resultados/{c.AlunoId(CenarioDeResultados.Carla)}")).Json(200);
+        var carla = await c.Admin.Enviar("GET", c.Rota($"resultados/{c.AlunoId(c.Carla)}")).Json(200);
         Assert.Equal("NaoCorrigido", carla.Texto("situacao"));
         Assert.Equal("ausente", carla.Texto("motivo"));
         Assert.Equal(["ausente"], carla.GetProperty("flags").EnumerateArray().Select(f => f.GetString()));
         Assert.Empty(carla.GetProperty("questoes").EnumerateArray());
 
-        var davi = await c.Admin.Enviar("GET", c.Rota($"resultados/{c.AlunoId(CenarioDeResultados.Davi)}")).Json(200);
+        var davi = await c.Admin.Enviar("GET", c.Rota($"resultados/{c.AlunoId(c.Davi)}")).Json(200);
         Assert.Equal("SemCartao", davi.Texto("situacao"));
         Assert.Equal(JsonValueKind.Null, davi.Em("cartaoId").ValueKind);
         Assert.Equal(JsonValueKind.Null, davi.Em("calculadoEm").ValueKind);
         Assert.Empty(davi.GetProperty("flags").EnumerateArray());
 
         await c.Admin.Enviar("GET", c.Rota($"resultados/{Guid.NewGuid()}")).Json(404);
-        await c.Admin.Enviar("GET", $"/simulados/{Guid.NewGuid()}/resultados/{c.AlunoId(CenarioDeResultados.Ana)}").Json(404);
+        await c.Admin.Enviar("GET", $"/simulados/{Guid.NewGuid()}/resultados/{c.AlunoId(c.Ana)}").Json(404);
     }
 
     [Fact]
@@ -409,7 +409,7 @@ public sealed class ResultadosTestes(ApiFixture api) : TesteDeApi(api)
     public async Task Gabarito_alterado_recalcula_pelo_endpoint()
     {
         await using var c = await CorrigidoAsync();
-        var rotaDoBruno = c.Rota($"resultados/{c.AlunoId(CenarioDeResultados.Bruno)}");
+        var rotaDoBruno = c.Rota($"resultados/{c.AlunoId(c.Bruno)}");
         var antes = await c.Admin.Enviar("GET", rotaDoBruno).Json(200);
         c.Gabarito("ABCD", 3);
 
@@ -439,7 +439,7 @@ public sealed class ResultadosTestes(ApiFixture api) : TesteDeApi(api)
     {
         await using var c = await CorrigidoAsync();
         await c.CorrigirAsync();
-        await c.CorrigirAsync(CenarioDeResultados.Ana);
+        await c.CorrigirAsync(c.Ana);
 
         await using var escopo = await c.Fabrica.EscopoDoClienteAsync(M.A1.Admin, M.A1);
         var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -453,40 +453,40 @@ public sealed class ResultadosTestes(ApiFixture api) : TesteDeApi(api)
     public async Task Correcao_de_um_aluno_mexe_so_no_dele_e_cartao_descartado_apaga()
     {
         await using var c = await CorrigidoAsync();
-        c.DarCartao(CenarioDeResultados.Ana, "DCBA");
-        c.DarCartao(CenarioDeResultados.Bruno, "DCBA");
+        c.DarCartao(c.Ana, "DCBA");
+        c.DarCartao(c.Bruno, "DCBA");
 
-        await c.CorrigirAsync(CenarioDeResultados.Ana);
+        await c.CorrigirAsync(c.Ana);
 
         async Task<JsonElement> Aluno(long id)
             => await c.Admin.Enviar("GET", c.Rota($"resultados/{c.AlunoId(id)}")).Json(200);
-        Assert.Equal(0m, Numero(await Aluno(CenarioDeResultados.Ana), "nota"));
-        Assert.Equal(7.5m, Numero(await Aluno(CenarioDeResultados.Bruno), "nota"));
+        Assert.Equal(0m, Numero(await Aluno(c.Ana), "nota"));
+        Assert.Equal(7.5m, Numero(await Aluno(c.Bruno), "nota"));
 
-        c.Dados.Cartoes[CenarioDeResultados.Simulado].RemoveAll(x => x.AlunoId == CenarioDeResultados.Ana);
-        await c.CorrigirAsync(CenarioDeResultados.Ana);
+        c.Dados.Cartoes[c.Simulado].RemoveAll(x => x.AlunoId == c.Ana);
+        await c.CorrigirAsync(c.Ana);
 
-        Assert.Equal("SemCartao", (await Aluno(CenarioDeResultados.Ana)).Texto("situacao"));
-        Assert.Equal("Corrigido", (await Aluno(CenarioDeResultados.Bruno)).Texto("situacao"));
+        Assert.Equal("SemCartao", (await Aluno(c.Ana)).Texto("situacao"));
+        Assert.Equal("Corrigido", (await Aluno(c.Bruno)).Texto("situacao"));
     }
 
     [Fact]
     public async Task Cartao_duvidoso_fica_fora_ate_ser_revisado_e_divergencia_vira_erro()
     {
         await using var c = await CenarioAsync();
-        c.DarCartao(CenarioDeResultados.Ana, "AB?D", EstadoCartao.RequerRevisao);
-        c.DarCartao(CenarioDeResultados.Bruno, "ABC");
+        c.DarCartao(c.Ana, "AB?D", EstadoCartao.RequerRevisao);
+        c.DarCartao(c.Bruno, "ABC");
         await c.CorrigirAsync();
 
         var resumo = await c.Admin.Enviar("GET", c.Rota("resumo")).Json(200);
         Assert.Equal((0, 1, 1), (resumo.Em("corrigidos").GetInt32(), resumo.Em("pendentes").GetInt32(), resumo.Em("erros").GetInt32()));
         Assert.Null(Numero(resumo, "media"));
-        var bruno = await c.Admin.Enviar("GET", c.Rota($"resultados/{c.AlunoId(CenarioDeResultados.Bruno)}")).Json(200);
+        var bruno = await c.Admin.Enviar("GET", c.Rota($"resultados/{c.AlunoId(c.Bruno)}")).Json(200);
         Assert.Equal(("Erro", "gabaritoDivergente"), (bruno.Texto("situacao"), bruno.Texto("motivo")));
         Assert.Null(Numero(bruno, "nota"));
 
-        c.DarCartao(CenarioDeResultados.Ana, "ABCD", EstadoCartao.Revisado);
-        await c.CorrigirAsync(CenarioDeResultados.Ana);
+        c.DarCartao(c.Ana, "ABCD", EstadoCartao.Revisado);
+        await c.CorrigirAsync(c.Ana);
 
         var depois = await c.Admin.Enviar("GET", c.Rota("resumo")).Json(200);
         Assert.Equal((1, 0), (depois.Em("corrigidos").GetInt32(), depois.Em("pendentes").GetInt32()));
@@ -503,7 +503,7 @@ public sealed class ResultadosTestes(ApiFixture api) : TesteDeApi(api)
         Assert.Equal(0, pagina.Em("total").GetInt32());
         var resumo = await c.Admin.Enviar("GET", c.Rota("resumo")).Json(200);
         Assert.Equal(0, resumo.Em("participantes").GetInt32());
-        await c.Admin.Enviar("GET", c.Rota($"resultados/{c.AlunoId(CenarioDeResultados.Ana)}")).Json(404);
+        await c.Admin.Enviar("GET", c.Rota($"resultados/{c.AlunoId(c.Ana)}")).Json(404);
         var erro = await c.Admin.Enviar("POST", c.Rota("recalcular")).Json(409);
         Assert.Equal("estado-invalido", erro.Texto("codigo"));
         await c.Admin.Enviar("POST", "/simulados/abc/recalcular").Json(400);

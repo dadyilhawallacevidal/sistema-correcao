@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SistemaCorrecao.Avaliacoes.Domain;
+using SistemaCorrecao.Cadastros.Domain;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Resultados.Domain;
@@ -7,7 +9,10 @@ using SistemaCorrecao.Tenancy.Domain;
 
 namespace SistemaCorrecao.Resultados.Infra;
 
-/// <summary>Simulado, aluno, cartão e turma são de outros módulos: ids sem FK até a integração.</summary>
+/// <summary>
+/// As FKs para simulado, aluno e turma (RN-30) são a única razão para este projeto ver o Domain de outros
+/// módulos. <c>cartao_id</c> fica sem FK: a tabela é do módulo Leitura.
+/// </summary>
 internal sealed class ResultadoConfiguracao : IEntityTypeConfiguration<Resultado>
 {
     public void Configure(EntityTypeBuilder<Resultado> b)
@@ -20,6 +25,9 @@ internal sealed class ResultadoConfiguracao : IEntityTypeConfiguration<Resultado
         b.Property(r => r.VersaoGabarito).HasMaxLength(Resultado.VersaoGabaritoTamanho);
         b.HasIndex(r => new { r.TenantId, r.SimuladoId, r.AlunoId }).IsUnique();
         b.ReferenciaNoTenant<Resultado, Unidade>(nameof(Resultado.UnidadeId));
+        b.ReferenciaNoTenant<Resultado, Simulado>(nameof(Resultado.SimuladoId));
+        b.ReferenciaNoTenant<Resultado, Aluno>(nameof(Resultado.AlunoId));
+        b.ReferenciaNoTenant<Resultado, Turma>(nameof(Resultado.TurmaId));
 
         b.HasMany(r => r.Questoes)
             .WithOne()
@@ -71,5 +79,7 @@ internal sealed class PedidoDeCorrecaoConfiguracao : IEntityTypeConfiguration<Pe
         b.ToTable("resultado_pedido");
         b.HasIndex(p => new { p.TenantId, p.SimuladoId, p.AlunoId }).IsUnique();
         b.HasOne<Cliente>().WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
+        // aluno_id sem FK: 0 é o pedido do simulado inteiro.
+        b.ReferenciaNoTenant<PedidoDeCorrecao, Simulado>(nameof(PedidoDeCorrecao.SimuladoId));
     }
 }

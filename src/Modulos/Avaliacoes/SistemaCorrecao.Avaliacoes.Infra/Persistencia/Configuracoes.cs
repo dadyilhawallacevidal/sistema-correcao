@@ -1,13 +1,17 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SistemaCorrecao.Avaliacoes.Domain;
+using SistemaCorrecao.Cadastros.Domain;
 using SistemaCorrecao.Compartilhado.Dominio;
+using SistemaCorrecao.Identidade.Domain;
 using SistemaCorrecao.Infra.Dados;
+using SistemaCorrecao.Templates.Domain;
 using UnidadeEscolar = SistemaCorrecao.Tenancy.Domain.Unidade;
 
 namespace SistemaCorrecao.Avaliacoes.Infra.Persistencia;
 
-// Ids de outros módulos (turma_id, aluno_id, template_id, layout_versao_id, usuario_id) ficam sem FK até a integração.
+// As FKs para tabelas de outros módulos (RN-30) são a única razão para este projeto ver o Domain deles.
+// prova_questao_historico.usuario_id é FK simples: usuário não é dado de cliente.
 
 internal sealed class SimuladoConfiguracao : IEntityTypeConfiguration<Simulado>
 {
@@ -32,6 +36,7 @@ internal sealed class SimuladoTurmaConfiguracao : IEntityTypeConfiguration<Simul
             .HasPrincipalKey(s => new { s.TenantId, s.Id })
             .OnDelete(DeleteBehavior.Cascade);
         b.ReferenciaNoTenant<SimuladoTurma, UnidadeEscolar>(nameof(SimuladoTurma.UnidadeId));
+        b.ReferenciaNoTenant<SimuladoTurma, Turma>(nameof(SimuladoTurma.TurmaId));
         b.HasIndex(t => new { t.TenantId, t.SimuladoId, t.TurmaId }).IsUnique();
     }
 }
@@ -43,6 +48,8 @@ internal sealed class SimuladoParticipanteConfiguracao : IEntityTypeConfiguratio
         b.EhDeTenant("simulado_participante");
         b.ReferenciaNoTenant<SimuladoParticipante, Simulado>(nameof(SimuladoParticipante.SimuladoId));
         b.ReferenciaNoTenant<SimuladoParticipante, UnidadeEscolar>(nameof(SimuladoParticipante.UnidadeId));
+        b.ReferenciaNoTenant<SimuladoParticipante, Turma>(nameof(SimuladoParticipante.TurmaId));
+        b.ReferenciaNoTenant<SimuladoParticipante, Aluno>(nameof(SimuladoParticipante.AlunoId));
         b.HasIndex(p => new { p.TenantId, p.SimuladoId, p.AlunoId }).IsUnique();
     }
 }
@@ -55,6 +62,8 @@ internal sealed class ProvaConfiguracao : IEntityTypeConfiguration<Prova>
         b.Ignore(p => p.GabaritoCompleto);
         b.Ignore(p => p.PesoTotal);
         b.ReferenciaNoTenant<Prova, Simulado>(nameof(Prova.SimuladoId));
+        b.ReferenciaNoTenant<Prova, Template>(nameof(Prova.TemplateId));
+        b.ReferenciaNoTenant<Prova, VersaoLayout>(nameof(Prova.LayoutVersaoId));
         b.HasIndex(p => new { p.TenantId, p.SimuladoId }).IsUnique();
         b.HasIndex(p => new { p.TenantId, p.TemplateId });
     }
@@ -88,6 +97,7 @@ internal sealed class ProvaQuestaoHistoricoConfiguracao : IEntityTypeConfigurati
         b.Property(h => h.ValorNovo).HasMaxLength(RegrasGabarito.AssuntoMaximo);
         b.Property(h => h.Motivo).HasMaxLength(ProvaQuestaoHistorico.MotivoMaximo);
         b.ReferenciaNoTenant<ProvaQuestaoHistorico, Prova>(nameof(ProvaQuestaoHistorico.ProvaId));
+        b.HasOne<Usuario>().WithMany().HasForeignKey(h => h.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(h => new { h.TenantId, h.ProvaId, h.Em });
     }
 }
@@ -101,6 +111,8 @@ internal sealed class DocumentoConfiguracao : IEntityTypeConfiguration<Documento
         b.Property(d => d.Arquivo).HasMaxLength(300);
         b.ReferenciaNoTenant<Documento, Simulado>(nameof(Documento.SimuladoId));
         b.ReferenciaNoTenant<Documento, UnidadeEscolar>(nameof(Documento.UnidadeId));
+        b.ReferenciaNoTenant<Documento, Turma>(nameof(Documento.TurmaId));
+        b.ReferenciaNoTenant<Documento, VersaoLayout>(nameof(Documento.LayoutVersaoId));
         b.HasIndex(d => new { d.TenantId, d.SimuladoId, d.Tipo, d.TurmaId }).IsUnique();
     }
 }

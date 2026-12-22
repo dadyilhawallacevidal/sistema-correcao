@@ -68,18 +68,21 @@ public sealed class IsolamentoAvaliacoesTestes(ApiFixture api) : TesteDeApi(api)
         Assert.False(await consulta.TemplateEmUsoAsync(c.NovoTemplate().Id, ct));
 
         var participacao = deA1.ServiceProvider.GetRequiredService<IParticipacaoAvaliacoes>();
-        Assert.Equal(50, await participacao.FixarLayoutAsync(interno, 50, ct));
-        Assert.Equal(50, await participacao.FixarLayoutAsync(interno, 60, ct));
+        var primeiro = c.NovoTemplate().LayoutPublicadoId!.Value;
+        var segundo = c.NovoTemplate().LayoutPublicadoId!.Value;
+        Assert.Equal(primeiro, await participacao.FixarLayoutAsync(interno, primeiro, ct));
+        Assert.Equal(primeiro, await participacao.FixarLayoutAsync(interno, segundo, ct));
         var turma = c.TurmaA;
+        var aluno = c.NovoAluno(turma, "Fábio Exemplo", "2027123").Id;
 
         // Leituras paralelas do mesmo aluno: um participante só.
         var paralelas = await Task.WhenAll(Enumerable.Range(0, 4).Select(async _ =>
         {
             await using var escopo = await c.Fabrica.EscopoDoClienteAsync(M.A1.Admin, M.A1);
             return await escopo.ServiceProvider.GetRequiredService<IParticipacaoAvaliacoes>()
-                .GarantirParticipanteAsync(interno, 123, turma.Id, turma.UnidadeId, ct);
+                .GarantirParticipanteAsync(interno, aluno, turma.Id, turma.UnidadeId, ct);
         }));
-        Assert.All(paralelas, p => Assert.Equal(new ParticipanteRef(123, turma.Id, turma.UnidadeId), p));
+        Assert.All(paralelas, p => Assert.Equal(new ParticipanteRef(aluno, turma.Id, turma.UnidadeId), p));
         Assert.Single(await consulta.ParticipantesAsync(interno, ct));
 
         await using var deB = await c.Fabrica.EscopoDoClienteAsync(M.B.Admin, M.B);
@@ -89,7 +92,7 @@ public sealed class IsolamentoAvaliacoesTestes(ApiFixture api) : TesteDeApi(api)
         Assert.Empty(await alheia.ParticipantesAsync(interno, ct));
         Assert.False(await alheia.TemplateEmUsoAsync(c.Template.Id, ct));
         await Assert.ThrowsAnyAsync<Exception>(() => deB.ServiceProvider.GetRequiredService<IParticipacaoAvaliacoes>()
-            .FixarLayoutAsync(interno, 70, ct));
+            .FixarLayoutAsync(interno, segundo, ct));
     }
 
     private static async Task<string> PrimeiroDocumentoAsync(Cenario c, string id)

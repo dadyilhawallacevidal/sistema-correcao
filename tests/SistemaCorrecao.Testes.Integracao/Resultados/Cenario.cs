@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SistemaCorrecao.Avaliacoes.Contracts;
+using SistemaCorrecao.Avaliacoes.Domain;
 using SistemaCorrecao.Cadastros.Contracts;
+using SistemaCorrecao.Cadastros.Domain;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Leitura.Contracts;
@@ -17,15 +19,6 @@ namespace SistemaCorrecao.Testes.Integracao.Resultados;
 /// </summary>
 public sealed class CenarioDeResultados : IAsyncDisposable
 {
-    public const long Simulado = 700;
-    public const long Ana = 1;
-    public const long Bruno = 2;
-    public const long Carla = 3;
-    public const long Davi = 4;
-
-    private const long TurmaA = 11;
-    private const long TurmaB = 12;
-
     private readonly Mundo _mundo;
 
     private CenarioDeResultados(Mundo mundo, WebApplicationFactory<Program> fabrica, DadosFalsos dados)
@@ -38,6 +31,17 @@ public sealed class CenarioDeResultados : IAsyncDisposable
     public WebApplicationFactory<Program> Fabrica { get; }
 
     public DadosFalsos Dados { get; }
+
+    // Ids internos das linhas reais que sustentam as FKs; os dados lidos continuam vindo das portas falsas.
+    public long Simulado { get; private set; }
+
+    public long Ana { get; private set; }
+
+    public long Bruno { get; private set; }
+
+    public long Carla { get; private set; }
+
+    public long Davi { get; private set; }
 
     public Guid SimuladoId { get; } = Guid.CreateVersion7();
 
@@ -154,25 +158,42 @@ public sealed class CenarioDeResultados : IAsyncDisposable
         var unidade1 = await Unidade(UnidadeId(1));
         var unidade2 = await Unidade(UnidadeId(2));
 
-        TurmaRef Turma(long id, int codigo, string nome, long unidade, int numero)
-            => new(id, Guid.CreateVersion7(), codigo, "5º ano", nome, Turno.Matutino, 2027, unidade, UnidadeId(numero), numero,
+        async Task<TurmaRef> Turma(int codigo, string nome, long unidade, int numero)
+        {
+            var linha = new Turma(Dados.Tenant, codigo, unidade, 2027, "5º ano", nome, Turno.Matutino);
+            db.Add(linha);
+            await db.SaveChangesAsync(ct);
+            return new(linha.Id, linha.PublicId, codigo, "5º ano", nome, Turno.Matutino, 2027, unidade, UnidadeId(numero), numero,
                 numero == 1 ? "E.M. Monte Alegre" : "E.M. Vale Verde", true, DateTime.UtcNow);
+        }
 
-        Dados.Turmas.AddRange([Turma(TurmaA, 11, "A", unidade1, 1), Turma(TurmaB, 12, "B", unidade2, 2)]);
+        var turmaA = await Turma(11, "A", unidade1, 1);
+        var turmaB = await Turma(12, "B", unidade2, 2);
+        Dados.Turmas.AddRange([turmaA, turmaB]);
 
-        AlunoRef Aluno(long id, string matricula, string nome, long turma)
-            => new(id, Guid.CreateVersion7(), matricula, nome, turma, SituacaoAluno.Ativo, true, DateTime.UtcNow);
+        async Task<long> Aluno(string matricula, string nome, long turma)
+        {
+            var linha = new Aluno(Dados.Tenant, matricula, nome, null, turma, SituacaoAluno.Ativo);
+            db.Add(linha);
+            await db.SaveChangesAsync(ct);
+            Dados.Alunos.Add(new(linha.Id, linha.PublicId, matricula, nome, turma, SituacaoAluno.Ativo, true, DateTime.UtcNow));
+            return linha.Id;
+        }
 
-        Dados.Alunos.AddRange(
-        [
-            Aluno(Ana, "2019000001", "Ana Exemplo", TurmaA),
-            Aluno(Bruno, "2019000002", "Bruno Exemplo", TurmaA),
-            Aluno(Carla, "2019000003", "Carla Exemplo", TurmaB),
-            Aluno(Davi, "2019000004", "=Davi Exemplo", TurmaB),
-        ]);
+        Ana = await Aluno("2019000001", "Ana Exemplo", turmaA.Id);
+        Bruno = await Aluno("2019000002", "Bruno Exemplo", turmaA.Id);
+        Carla = await Aluno("2019000003", "Carla Exemplo", turmaB.Id);
+        Davi = await Aluno("2019000004", "=Davi Exemplo", turmaB.Id);
+
+        var simulado = new Simulado(Dados.Tenant, 7, "Diagnóstica", 2027, new DateOnly(2027, 3, 9), new DateOnly(2027, 3, 13));
+        db.Add(simulado);
+        await db.SaveChangesAsync(ct);
+        Simulado = simulado.Id;
+
         Dados.Participantes[Simulado] =
         [
-            new(Ana, TurmaA, unidade1), new(Bruno, TurmaA, unidade1), new(Carla, TurmaB, unidade2), new(Davi, TurmaB, unidade2),
+            new(Ana, turmaA.Id, unidade1), new(Bruno, turmaA.Id, unidade1),
+            new(Carla, turmaB.Id, unidade2), new(Davi, turmaB.Id, unidade2),
         ];
         Dados.Simulados.Add(new SimuladoRef(Simulado, SimuladoId, 7, "Diagnóstica", 2027, SituacaoSimulado.EmAplicacao, true));
         Gabarito("ABCD");

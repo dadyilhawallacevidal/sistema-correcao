@@ -81,6 +81,18 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
                         principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
+                        name: "fk_documento_template_layout_tenant_id_layout_versao_id",
+                        columns: x => new { x.tenant_id, x.layout_versao_id },
+                        principalTable: "template_layout",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_documento_turma_tenant_id_turma_id",
+                        columns: x => new { x.tenant_id, x.turma_id },
+                        principalTable: "turma",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "fk_documento_unidade_tenant_id_unidade_id",
                         columns: x => new { x.tenant_id, x.unidade_id },
                         principalTable: "unidade",
@@ -120,6 +132,18 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
                         principalTable: "simulado",
                         principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_prova_template_layout_tenant_id_layout_versao_id",
+                        columns: x => new { x.tenant_id, x.layout_versao_id },
+                        principalTable: "template_layout",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_prova_template_tenant_id_template_id",
+                        columns: x => new { x.tenant_id, x.template_id },
+                        principalTable: "template",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -142,6 +166,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
                     table.PrimaryKey("pk_simulado_participante", x => x.id);
                     table.UniqueConstraint("ak_simulado_participante_tenant_id_id", x => new { x.tenant_id, x.id });
                     table.ForeignKey(
+                        name: "fk_simulado_participante_aluno_tenant_id_aluno_id",
+                        columns: x => new { x.tenant_id, x.aluno_id },
+                        principalTable: "aluno",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "fk_simulado_participante_cliente_tenant_id",
                         column: x => x.tenant_id,
                         principalTable: "cliente",
@@ -151,6 +181,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
                         name: "fk_simulado_participante_simulado_tenant_id_simulado_id",
                         columns: x => new { x.tenant_id, x.simulado_id },
                         principalTable: "simulado",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_simulado_participante_turma_tenant_id_turma_id",
+                        columns: x => new { x.tenant_id, x.turma_id },
+                        principalTable: "turma",
                         principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
@@ -191,6 +227,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
                         principalTable: "simulado",
                         principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "fk_simulado_turma_turma_tenant_id_turma_id",
+                        columns: x => new { x.tenant_id, x.turma_id },
+                        principalTable: "turma",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_simulado_turma_unidade_tenant_id_unidade_id",
                         columns: x => new { x.tenant_id, x.unidade_id },
@@ -270,6 +312,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
                         principalTable: "prova",
                         principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_prova_questao_historico_usuario_usuario_id",
+                        column: x => x.usuario_id,
+                        principalTable: "usuario",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateIndex(
@@ -279,10 +327,20 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_documento_tenant_id_layout_versao_id",
+                table: "documento",
+                columns: new[] { "tenant_id", "layout_versao_id" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_documento_tenant_id_simulado_id_tipo_turma_id",
                 table: "documento",
                 columns: new[] { "tenant_id", "simulado_id", "tipo", "turma_id" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_documento_tenant_id_turma_id",
+                table: "documento",
+                columns: new[] { "tenant_id", "turma_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_documento_tenant_id_unidade_id",
@@ -294,6 +352,11 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
                 table: "prova",
                 column: "public_id",
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_prova_tenant_id_layout_versao_id",
+                table: "prova",
+                columns: new[] { "tenant_id", "layout_versao_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_prova_tenant_id_simulado_id",
@@ -330,6 +393,11 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
                 columns: new[] { "tenant_id", "prova_id", "em" });
 
             migrationBuilder.CreateIndex(
+                name: "ix_prova_questao_historico_usuario_id",
+                table: "prova_questao_historico",
+                column: "usuario_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_simulado_public_id",
                 table: "simulado",
                 column: "public_id",
@@ -353,10 +421,20 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_simulado_participante_tenant_id_aluno_id",
+                table: "simulado_participante",
+                columns: new[] { "tenant_id", "aluno_id" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_simulado_participante_tenant_id_simulado_id_aluno_id",
                 table: "simulado_participante",
                 columns: new[] { "tenant_id", "simulado_id", "aluno_id" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_simulado_participante_tenant_id_turma_id",
+                table: "simulado_participante",
+                columns: new[] { "tenant_id", "turma_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_simulado_participante_tenant_id_unidade_id",
@@ -374,6 +452,11 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Avaliacoes
                 table: "simulado_turma",
                 columns: new[] { "tenant_id", "simulado_id", "turma_id" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_simulado_turma_tenant_id_turma_id",
+                table: "simulado_turma",
+                columns: new[] { "tenant_id", "turma_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_simulado_turma_tenant_id_unidade_id",

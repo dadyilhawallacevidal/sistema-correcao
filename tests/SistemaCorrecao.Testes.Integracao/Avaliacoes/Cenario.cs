@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SistemaCorrecao.Cadastros.Contracts;
+using SistemaCorrecao.Cadastros.Domain;
 using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Dominio;
@@ -9,6 +10,7 @@ using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Leitura.Contracts;
 using SistemaCorrecao.Resultados.Contracts;
 using SistemaCorrecao.Templates.Contracts;
+using SistemaCorrecao.Templates.Domain;
 using SkiaSharp;
 
 namespace SistemaCorrecao.Testes.Integracao.Avaliacoes;
@@ -23,7 +25,7 @@ public sealed class Cenario : IAsyncDisposable
     public const int AlturaDoMaster = 1754;
     public const int CodigoQr = 34;
 
-    private static long _proximoId = 1000;
+    private static int _sequencia = 1000;
 
     private Cenario(WebApplicationFactory<Program> fabrica, FonteFalsa fonte)
     {
@@ -135,8 +137,8 @@ public sealed class Cenario : IAsyncDisposable
 
     public AlunoRef NovoAluno(TurmaRef turma, string nome, string matricula, SituacaoAluno situacao = SituacaoAluno.Ativo, bool ativo = true)
     {
-        var id = Interlocked.Increment(ref _proximoId);
-        var aluno = new AlunoRef(id, Guid.CreateVersion7(), matricula, nome, turma.Id, situacao, ativo, DateTime.UtcNow.AddMinutes(-5));
+        var linha = Gravar(new Aluno(Tenant, matricula, nome, null, turma.Id, situacao));
+        var aluno = new AlunoRef(linha.Id, linha.PublicId, matricula, nome, turma.Id, situacao, ativo, DateTime.UtcNow.AddMinutes(-5));
         Fonte.Alunos.Add((Tenant, aluno));
         return aluno;
     }
@@ -148,13 +150,17 @@ public sealed class Cenario : IAsyncDisposable
         bool temMaster = true,
         int codigoQr = CodigoQr)
     {
-        var id = Interlocked.Increment(ref _proximoId);
+        // A linha real só sustenta as FKs; o código QR dela é único, o da porta é o pedido pelo teste.
+        var unico = Interlocked.Increment(ref _sequencia);
+        var linha = Gravar(new Template(tipo, unico, $"Objetiva {unico}", 5, alternativas, "1.2"));
+        var layout = Gravar(VersaoLayout.Extracao(linha.Id, 1, "Semeado pelo teste", new Area(900, 60, 260, 260)));
+        var id = linha.Id;
         var template = new TemplateRef(
-            id, Guid.CreateVersion7(), tipo, codigoQr, $"Objetiva {id}", 5, alternativas, "1.2", situacao, temMaster, id + 100_000);
+            id, linha.PublicId, tipo, codigoQr, linha.Nome, 5, alternativas, "1.2", situacao, temMaster, layout.Id);
         Fonte.Templates.Add((Tenant, template));
         Fonte.Modelos[id] = new ModeloDeCartao(
             MasterDe(id),
-            new LayoutRef(id + 100_000, Guid.CreateVersion7(), id, 1, "chave", LarguraDoMaster, AlturaDoMaster),
+            new LayoutRef(layout.Id, layout.PublicId, id, 1, "chave", LarguraDoMaster, AlturaDoMaster),
             [
                 new(CampoDoCartao.Qr, 900, 60, 260, 260, 10),
                 new(CampoDoCartao.Nome, 100, 90, 750, 40, 12),
@@ -163,6 +169,18 @@ public sealed class Cenario : IAsyncDisposable
                 new(CampoDoCartao.Unidade, 100, 240, 750, 40, 10),
             ]);
         return template;
+    }
+
+    private T Gravar<T>(T entidade)
+        where T : class
+    {
+        using var escopo = Fabrica.Services.CreateScope();
+        escopo.ServiceProvider.GetRequiredService<ContextoAtual>()
+            .Definir(new UsuarioAtual(0, Guid.Empty, Perfil.Leitor, null, string.Empty), Tenant);
+        var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Add(entidade);
+        db.SaveChanges();
+        return entidade;
     }
 
     private static string MasterDe(long templateId) => $"clientes/teste/templates/{templateId}/master.png";
@@ -186,8 +204,9 @@ public sealed class Cenario : IAsyncDisposable
         {
             var unidade = await db.Set<UnidadeEscolar>().AsNoTracking()
                 .SingleAsync(u => u.PublicId == Guid.Parse(unidadePublicId), ct);
+            var linha = Gravar(new Turma(Tenant, codigo, unidade.Id, 2027, "5º ano", nome, Turno.Matutino));
             var turma = new TurmaRef(
-                Interlocked.Increment(ref _proximoId), Guid.CreateVersion7(), codigo, "5º ano", nome, Turno.Matutino, 2027,
+                linha.Id, linha.PublicId, codigo, "5º ano", nome, Turno.Matutino, 2027,
                 unidade.Id, unidade.PublicId, unidade.Codigo, unidade.Nome, true, DateTime.UtcNow.AddMinutes(-5));
             Fonte.Turmas.Add((Tenant, turma));
             return turma;
