@@ -239,4 +239,24 @@ public sealed class TenancyTestes(ApiFixture api) : TesteDeApi(api)
 
         await M.X.Admin.Http.Enviar("GET", "/usuarios?perfil=Chefe").Json(400);
     }
+
+    [Fact]
+    public async Task Listas_trazem_o_que_e_do_chamador()
+    {
+        var clientes = await M.X.Admin.Http.Enviar("GET", "/clientes").Json(200);
+        Assert.Equal([M.A1.Id, M.A2.Id], clientes.Ids());
+
+        var vinculos = await M.X.Admin.Http.Enviar("GET", $"/usuarios/{M.Multi.Id}/vinculos").Json(200);
+        Assert.Equal([M.A1.Id, M.A2.Id], vinculos.EnumerateArray().Select(v => v.Texto("clienteId")));
+    }
+
+    [Fact]
+    public async Task Logo_da_empresa_pode_ser_removida()
+    {
+        await M.X.Admin.Http.Enviar("DELETE", $"/empresas/{M.X.Id}/logo").Json(204);
+
+        await Api.Anonimo().Enviar("GET", $"/empresas/{M.X.Id}/logo").Json(404);
+        var empresa = await M.X.Admin.Http.Enviar("GET", $"/empresas/{M.X.Id}").Json(200);
+        Assert.Equal(JsonValueKind.Null, empresa.GetProperty("logoUrl").ValueKind);
+    }
 }
