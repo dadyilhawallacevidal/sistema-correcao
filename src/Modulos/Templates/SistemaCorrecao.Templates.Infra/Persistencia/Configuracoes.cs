@@ -36,6 +36,7 @@ internal sealed class VersaoLayoutConfiguracao : IEntityTypeConfiguration<Versao
         b.Property(l => l.ArquivoLayout).HasMaxLength(300);
         b.Property(l => l.ArquivoReferencia).HasMaxLength(300);
         b.Property(l => l.Hash).HasMaxLength(64);
+        b.Property(l => l.MasterHash).HasMaxLength(64);
         b.HasIndex(l => new { l.TemplateId, l.Versao }).IsUnique();
         // No máximo uma publicada e uma extração em andamento por template, também sob concorrência.
         b.HasIndex(l => l.TemplateId, "ix_template_layout_publicada")

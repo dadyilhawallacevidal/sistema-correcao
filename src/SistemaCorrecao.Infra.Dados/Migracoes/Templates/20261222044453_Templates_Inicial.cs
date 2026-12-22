@@ -105,6 +105,7 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Templates
                     arquivo_layout = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
                     arquivo_referencia = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
                     hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    master_hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                     publicado_em = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     publicado_por = table.Column<long>(type: "bigint", nullable: true),
                     mensagem_de_erro = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),

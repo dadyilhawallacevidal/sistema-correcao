@@ -2237,6 +2237,11 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasColumnType("integer")
                         .HasColumnName("largura");
 
+                    b.Property<string>("MasterHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("master_hash");
+
                     b.Property<string>("MensagemDeErro")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")

@@ -11,7 +11,7 @@ internal static class ModeloDeTeste
     public static ResumoLayout Resumo(int questoes = 20, int alternativas = 4)
         => new(2480, 3508, questoes, alternativas, 4, 10, 2, new Area(100, 100, 540, 540));
 
-    public static ArquivosDoLayout Arquivos { get; } = new("clientes/a/templates/b/layouts/v1/layout.json", "x/ref.png", "abc");
+    public static ArquivosDoLayout Arquivos { get; } = new("clientes/a/templates/b/layouts/v1/layout.json", "x/ref.png", "abc", null);
 
     public static VersaoLayout Rascunho(Template template, int questoes = 20, int alternativas = 4)
     {

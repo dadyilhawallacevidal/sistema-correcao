@@ -93,15 +93,29 @@ public sealed class TemplateService(
         var cliente = await acesso.ClienteAsync(ct);
         var arquivo = await armazenamento.SalvarAsync(ChavesDeTemplateHelper.Master(cliente, template.PublicId), imagem.Png, ct);
         template.DefinirMaster(arquivo.Chave, imagem.Largura, imagem.Altura, arquivo.Sha256);
+        var versoes = await layouts.ListarAsync(template.Id, ct);
+        var superadas = versoes.Where(l => l.SuperadoPeloMaster(template)).ToList();
+        foreach (var layout in superadas)
+        {
+            layout.Arquivar();
+        }
+
         await unidadeDeTrabalho.SalvarAsync(ct);
 
         // As prévias guardadas foram desenhadas sobre o master anterior (ou sobre a referência).
-        foreach (var layout in await layouts.ListarAsync(template.Id, ct))
+        foreach (var layout in versoes)
         {
             await armazenamento.ApagarAsync(ChavesDeTemplateHelper.Previa(cliente, template.PublicId, layout.Versao), ct);
         }
 
         await acesso.AuditarAsync(TiposAuditoria.Alteracao, $"template {template.CodigoQr}: master", ct);
+        foreach (var layout in superadas)
+        {
+            await acesso.AuditarAsync(
+                TiposAuditoria.Alteracao,
+                $"template {template.CodigoQr}: layout {layout.Versao} arquivado (master trocado)",
+                ct);
+        }
 
         return new MasterResponse(true, imagem.Largura, imagem.Altura);
     }

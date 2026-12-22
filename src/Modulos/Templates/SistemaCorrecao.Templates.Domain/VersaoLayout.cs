@@ -15,7 +15,11 @@ public sealed record ResumoLayout(
     Area Qr);
 
 /// <summary>Chaves no armazenamento: a geometria é o documento do motor, guardado como arquivo.</summary>
-public sealed record ArquivosDoLayout(string Layout, string Referencia, string Hash);
+/// <param name="Layout">Chave do <c>layout.json</c>.</param>
+/// <param name="Referencia">Chave da referência de alinhamento.</param>
+/// <param name="Hash">SHA-256 do <c>layout.json</c>.</param>
+/// <param name="HashDoMaster">SHA-256 do master de onde saiu a geometria; nulo sem master (carga inicial).</param>
+public sealed record ArquivosDoLayout(string Layout, string Referencia, string Hash, string? HashDoMaster);
 
 /// <summary>Uma versão do layout de um template (<c>template_layout</c>). Publicada é imutável (RN-34).</summary>
 public sealed class VersaoLayout : EntidadeDeTenant
@@ -74,6 +78,9 @@ public sealed class VersaoLayout : EntidadeDeTenant
     public string? ArquivoReferencia { get; private set; }
 
     public string? Hash { get; private set; }
+
+    /// <summary>SHA-256 do master de onde a geometria foi extraída.</summary>
+    public string? MasterHash { get; private set; }
 
     public DateTime? PublicadoEm { get; private set; }
 
@@ -168,11 +175,21 @@ public sealed class VersaoLayout : EntidadeDeTenant
             throw Erro.EstadoInvalido("Só um rascunho consistente pode ser publicado.");
         }
 
+        if (MasterHash != template.MasterHash)
+        {
+            throw Erro.EstadoInvalido(
+                "O master mudou depois desta extração.", "Extraia o layout de novo a partir do master atual.");
+        }
+
         Situacao = SituacaoLayout.Publicada;
         PublicadoEm = agora;
         PublicadoPor = usuarioId;
         Consistente = true;
     }
+
+    /// <summary>Rascunho cuja geometria não é a do master atual do template.</summary>
+    public bool SuperadoPeloMaster(Template template)
+        => Situacao == SituacaoLayout.Rascunho && MasterHash != template.MasterHash;
 
     /// <summary>A trava da única publicada de um template ativo é da aplicação (depende do template).</summary>
     public void Arquivar()
@@ -203,7 +220,8 @@ public sealed class VersaoLayout : EntidadeDeTenant
         QtdCodigoDeficiencia = resumo.QtdCodigoDeficiencia;
         CirculosIgnorados = resumo.CirculosIgnorados;
         DefinirQr(resumo.Qr);
-        (ArquivoLayout, ArquivoReferencia, Hash) = (arquivos.Layout, arquivos.Referencia, arquivos.Hash);
+        (ArquivoLayout, ArquivoReferencia, Hash, MasterHash) =
+            (arquivos.Layout, arquivos.Referencia, arquivos.Hash, arquivos.HashDoMaster);
         Consistente = Divergencias(template).Count == 0;
     }
 

@@ -76,7 +76,7 @@ public sealed class CargaInicialService(
         layouts.Adicionar(VersaoLayout.CargaInicial(
             template,
             embutido.Layout.Resumo,
-            new ArquivosDoLayout(json.Chave, referencia.Chave, json.Sha256),
+            new ArquivosDoLayout(json.Chave, referencia.Chave, json.Sha256, template.MasterHash),
             agora,
             acesso.UsuarioId));
         template.RegistrarPublicacao(agora);

@@ -1,5 +1,6 @@
 using System.Text;
 using SistemaCorrecao.Compartilhado.Arquivos;
+using SistemaCorrecao.Compartilhado.Helpers;
 using SistemaCorrecao.Compartilhado.Jobs;
 using SistemaCorrecao.Compartilhado.Persistencia;
 using SistemaCorrecao.Templates.Application.Helpers;
@@ -75,7 +76,11 @@ public sealed class ExtrairLayoutJob(
 
         await armazenamento.SalvarAsync(
             ChavesDeTemplateHelper.Previa(cliente, template.PublicId, layout.Versao), motor.Previa(master, gerado.Json), ct);
-        layout.ConcluirExtracao(gerado.Resumo, new ArquivosDoLayout(json.Chave, referencia.Chave, json.Sha256), template);
+        // O hash é o dos bytes lidos: se o master mudar no meio, a versão nasce impublicável.
+        layout.ConcluirExtracao(
+            gerado.Resumo,
+            new ArquivosDoLayout(json.Chave, referencia.Chave, json.Sha256, TextoHelper.Sha256Hex(master)),
+            template);
         await unidadeDeTrabalho.SalvarAsync(ct);
         await contexto.AvancarAsync(1, 0, ct);
     }

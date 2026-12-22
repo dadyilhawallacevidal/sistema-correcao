@@ -1,8 +1,11 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using OmrEngine.Contracts;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
+using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Templates.Contracts;
+using SistemaCorrecao.Templates.Domain;
 
 namespace SistemaCorrecao.Testes.Integracao.Templates;
 
@@ -105,6 +108,49 @@ public sealed class LayoutDeTemplatesTestes(ApiFixture api) : TesteDeTemplates(a
         await http.Enviar("POST", $"/templates/{id}/arquivar").Json(409);
         Assert.Equal("Arquivada", (await http.Enviar("POST", $"{layouts}/2/arquivar").Json(200)).Texto("situacao"));
         await http.Enviar("POST", $"{layouts}/2/arquivar").Json(409);
+    }
+
+    [Fact]
+    public async Task Trocar_o_master_arquiva_os_rascunhos_do_master_anterior()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(M.A1.Admin.Http);
+        var id = await CriarComLayoutAsync(http);
+        var layouts = $"/templates/{id}/layouts";
+
+        // O mesmo arquivo não muda nada.
+        await http.Enviar("PUT", $"/templates/{id}/master", Png(Master)).Json(200);
+        Assert.Equal("Rascunho", (await http.Enviar("GET", $"{layouts}/1").Json(200)).Texto("situacao"));
+
+        await http.Enviar("PUT", $"/templates/{id}/master", Png(Imagens.Png(2480, 3508))).Json(200);
+
+        Assert.Equal("Arquivada", (await http.Enviar("GET", $"{layouts}/1").Json(200)).Texto("situacao"));
+        await http.Enviar("POST", $"{layouts}/1/publicar").Json(409);
+        await using var escopo = fabrica.Services.CreateAsyncScope();
+        var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+        var usuario = await db.Usuarios.Where(u => u.PublicId == Guid.Parse(M.A1.Admin.Id)).Select(u => u.Id).SingleAsync(Ct);
+        Assert.Contains(
+            "template 32: layout 1 arquivado (master trocado)",
+            await db.Auditoria.Where(a => a.UsuarioId == usuario).Select(a => a.Detalhe).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Rascunho_extraido_de_outro_master_nao_e_publicado()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(M.A1.Admin.Http);
+        var id = await CriarComLayoutAsync(http);
+        // Como se o master tivesse mudado enquanto a extração rodava.
+        await using (var escopo = await fabrica.EscopoDoClienteAsync(M.A1.Admin, M.A1))
+        {
+            var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(1, await db.Set<VersaoLayout>().ExecuteUpdateAsync(
+                s => s.SetProperty(l => l.MasterHash, new string('0', 64)), Ct));
+        }
+
+        var erro = await http.Enviar("POST", $"/templates/{id}/layouts/1/publicar").Json(409);
+
+        Assert.Equal(("estado-invalido", "O master mudou depois desta extração."), (erro.Texto("codigo"), erro.Texto("title")));
     }
 
     [Fact]

@@ -95,6 +95,23 @@ public sealed class VersaoLayoutTestes
     }
 
     [Fact]
+    public void Master_trocado_depois_da_extracao_impede_publicar()
+    {
+        var template = ModeloDeTeste.Template();
+        template.DefinirMaster("master.png", 2480, 3508, "hash-a");
+        var layout = VersaoLayout.Extracao(1, 1, "motivo", new Area(100, 100, 540, 540));
+        layout.ConcluirExtracao(ModeloDeTeste.Resumo(), ModeloDeTeste.Arquivos with { HashDoMaster = "hash-a" }, template);
+        Assert.False(layout.SuperadoPeloMaster(template));
+
+        template.DefinirMaster("master.png", 2480, 3508, "hash-b");
+
+        Assert.True(layout.SuperadoPeloMaster(template));
+        var erro = Assert.Throws<ErroAplicacaoException>(() => layout.Publicar(template, Agora, 1));
+        Assert.Equal(("estado-invalido", "O master mudou depois desta extração."), (erro.Codigo, erro.Titulo));
+        Assert.Equal(SituacaoLayout.Rascunho, layout.Situacao);
+    }
+
+    [Fact]
     public void Carga_inicial_nasce_publicada()
     {
         var layout = VersaoLayout.CargaInicial(ModeloDeTeste.Template(), ModeloDeTeste.Resumo(), ModeloDeTeste.Arquivos, Agora, 3);
