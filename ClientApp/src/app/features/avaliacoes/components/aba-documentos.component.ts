@@ -172,6 +172,7 @@ export class AbaDocumentosComponent implements OnInit {
   protected readonly podeVer = computed(() => temPerfilMinimo(this.auth.perfil(), 'Operador'));
   protected readonly bloqueio = computed(() => {
     const simulado = this.simulado();
+    if (!simulado.ativo) return 'Simulado excluído: só é possível baixar.';
     if (simulado.situacao === 'Encerrado') return 'Simulado encerrado: só é possível baixar.';
     if (!simulado.temProva) return 'Defina a prova na aba Gabarito antes de gerar documentos.';
     return '';

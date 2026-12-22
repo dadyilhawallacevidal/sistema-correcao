@@ -54,7 +54,10 @@ describe('ResultadoAlunoComponent', () => {
     vi.spyOn(TestBed.inject(ResultadosService), 'obter').mockReturnValue(
       of({
         ...corrigir(prova, 'AB'),
+        motivo: null,
         aluno: { id: 'a1', nome: 'Aluno Fictício', matricula: '1' },
+        turmaNome: '5º ano B',
+        unidadeNome: 'E.M. Monte Alegre',
         cartaoId: 'c1',
         flags: [],
         calculadoEm: null,
@@ -62,5 +65,6 @@ describe('ResultadoAlunoComponent', () => {
     );
     const fixture = await abrir('a1');
     expect(textoDe(fixture)).toContain('Anuladas (pontuam para todos): questões 2.');
+    expect(textoDe(fixture)).toContain('Matrícula 1 · 5º ano B · E.M. Monte Alegre');
   });
 });

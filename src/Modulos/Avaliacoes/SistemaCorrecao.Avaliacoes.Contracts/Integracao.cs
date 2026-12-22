@@ -9,7 +9,11 @@ public sealed record SimuladoRef(
     string Nome,
     int AnoLetivo,
     SituacaoSimulado Situacao,
-    bool Ativo);
+    bool Ativo)
+{
+    /// <summary>Unidades das turmas do simulado: quem consulta aplica o escopo de unidade.</summary>
+    public IReadOnlyList<long> UnidadeIds { get; init; } = [];
+}
 
 public sealed record QuestaoRef(int Numero, char? Gabarito, string Disciplina, string? Assunto, decimal? Peso, bool Anulada);
 
@@ -38,8 +42,22 @@ public interface IConsultaAvaliacoes
 
     Task<IReadOnlyList<ParticipanteRef>> ParticipantesAsync(long simuladoId, CancellationToken ct);
 
+    /// <summary>O participante de um aluno, sem trazer os demais; nulo se não participa.</summary>
+    async Task<ParticipanteRef?> ParticipanteAsync(long simuladoId, long alunoId, CancellationToken ct)
+        => (await ParticipantesAsync(simuladoId, ct)).FirstOrDefault(p => p.AlunoId == alunoId);
+
     /// <summary>Alguma prova usa o template (trava troca de master e de cadastro).</summary>
     Task<bool> TemplateEmUsoAsync(long templateId, CancellationToken ct);
+}
+
+/// <summary>O marcador que uma alteração de gabarito deixa quando o pedido de recálculo não entra na fila.</summary>
+public interface IRecalculoPendente
+{
+    /// <summary>Revisão da prova com recálculo pendente; nulo se não há.</summary>
+    Task<int?> LerAsync(long simuladoId, CancellationToken ct);
+
+    /// <summary>Tira o marcador, se a prova não mudou desde a revisão lida.</summary>
+    Task ConcluirAsync(long simuladoId, int revisao, CancellationToken ct);
 }
 
 /// <summary>O que a leitura grava nas avaliações. Os dois métodos salvam na hora e são idempotentes.</summary>

@@ -12,6 +12,8 @@ const FLAGS: Record<string, string> = {
   laudadoNaoRealizou: 'Laudado que não realizou',
   presenteNaoRespondeu: 'Presente que não respondeu',
   gabaritoDivergente: 'Leitura e gabarito com números de questões diferentes',
+  gabaritoIncompleto: 'Gabarito incompleto',
+  erroDeLeitura: 'Erro na leitura do cartão',
 };
 
 export const rotuloFlag = (nome: string) => FLAGS[nome] ?? nome;

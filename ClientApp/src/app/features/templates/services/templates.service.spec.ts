@@ -76,7 +76,15 @@ describe('TemplatesService against the mock API', () => {
     expect((await terminar(aceito.jobId)).estado).toBe('Concluido');
 
     const layout = await firstValueFrom(service.layout(id, 1));
-    expect(layout).toMatchObject({ situacao: 'Rascunho', consistente: true, divergencias: [] });
+    expect(layout).toMatchObject({
+      situacao: 'Rascunho',
+      origem: 'Extracao',
+      motivo: 'Primeira extração',
+      consistente: true,
+      divergencias: [],
+    });
+    const [versao] = await firstValueFrom(service.layouts(id));
+    expect(versao.criadoEm).toBeTruthy();
     const previa = await firstValueFrom(service.previa(id, 1));
     expect(previa.type).toBe('image/png');
     const inicio = new DataView(await previa.slice(0, 24).arrayBuffer());
@@ -129,6 +137,7 @@ describe('TemplatesService against the mock API', () => {
     );
     expect(salva).toMatchObject({
       versao: 1,
+      valores: { limiarMarcada: 0.55, razaoRasura: null },
       efetivos: { limiarMarcada: 0.55, razaoRasura: 0.85 },
     });
   });

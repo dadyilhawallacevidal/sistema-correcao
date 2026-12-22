@@ -1,10 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>SistemaCorrecao.Leitura.Infra</RootNamespace>
+    <!-- PDFtoImage declara plataformas suportadas; o servidor é Linux (mesma exceção do motor). -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../SistemaCorrecao.Leitura.Application/SistemaCorrecao.Leitura.Application.csproj" />
+    <!-- Só para as FKs entre módulos (RN-30) no mapeamento EF. -->
+    <ProjectReference Include="../../Avaliacoes/SistemaCorrecao.Avaliacoes.Domain/SistemaCorrecao.Avaliacoes.Domain.csproj" />
+    <ProjectReference Include="../../Cadastros/SistemaCorrecao.Cadastros.Domain/SistemaCorrecao.Cadastros.Domain.csproj" />
+    <ProjectReference Include="../../Identidade/SistemaCorrecao.Identidade.Domain/SistemaCorrecao.Identidade.Domain.csproj" />
+    <ProjectReference Include="../../Templates/SistemaCorrecao.Templates.Domain/SistemaCorrecao.Templates.Domain.csproj" />
     <ProjectReference Include="../../../SistemaCorrecao.Infra.Dados/SistemaCorrecao.Infra.Dados.csproj" />
     <ProjectReference Include="../../../SistemaCorrecao.Compartilhado.Web/SistemaCorrecao.Compartilhado.Web.csproj" />
     <ProjectReference Include="../../../../externos/omr-engine/src/OmrEngine/OmrEngine.csproj" />

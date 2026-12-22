@@ -24,6 +24,1129 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.Documento", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Arquivo")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("arquivo");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<bool>("Desatualizado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("desatualizado");
+
+                    b.Property<DateTime>("GeradoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("gerado_em");
+
+                    b.Property<long?>("LayoutVersaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("layout_versao_id");
+
+                    b.Property<int>("Paginas")
+                        .HasColumnType("integer")
+                        .HasColumnName("paginas");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<int>("QuantidadeAlunos")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantidade_alunos");
+
+                    b.Property<long>("SimuladoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("simulado_id");
+
+                    b.Property<long>("TamanhoBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tamanho_bytes");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.Property<long>("TurmaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("turma_id");
+
+                    b.Property<long>("UnidadeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unidade_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_documento");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_documento_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_documento_public_id");
+
+                    b.HasIndex("TenantId", "LayoutVersaoId")
+                        .HasDatabaseName("ix_documento_tenant_id_layout_versao_id");
+
+                    b.HasIndex("TenantId", "TurmaId")
+                        .HasDatabaseName("ix_documento_tenant_id_turma_id");
+
+                    b.HasIndex("TenantId", "UnidadeId")
+                        .HasDatabaseName("ix_documento_tenant_id_unidade_id");
+
+                    b.HasIndex("TenantId", "SimuladoId", "Tipo", "TurmaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_documento_tenant_id_simulado_id_tipo_turma_id");
+
+                    b.ToTable("documento", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.Prova", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<long?>("LayoutVersaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("layout_versao_id");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<int>("QtdAlternativas")
+                        .HasColumnType("integer")
+                        .HasColumnName("qtd_alternativas");
+
+                    b.Property<int>("QtdQuestoes")
+                        .HasColumnType("integer")
+                        .HasColumnName("qtd_questoes");
+
+                    b.Property<bool>("RecalculoPendente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("recalculo_pendente");
+
+                    b.Property<int>("Revisao")
+                        .HasColumnType("integer")
+                        .HasColumnName("revisao");
+
+                    b.Property<long>("SimuladoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("simulado_id");
+
+                    b.Property<long>("TemplateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("template_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_prova");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_prova_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_prova_public_id");
+
+                    b.HasIndex("TenantId", "LayoutVersaoId")
+                        .HasDatabaseName("ix_prova_tenant_id_layout_versao_id");
+
+                    b.HasIndex("TenantId", "SimuladoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_prova_tenant_id_simulado_id");
+
+                    b.HasIndex("TenantId", "TemplateId")
+                        .HasDatabaseName("ix_prova_tenant_id_template_id");
+
+                    b.ToTable("prova", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.ProvaQuestao", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Anulada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("anulada");
+
+                    b.Property<string>("Assunto")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("assunto");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Disciplina")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("disciplina");
+
+                    b.Property<char?>("Gabarito")
+                        .HasColumnType("character(1)")
+                        .HasColumnName("gabarito");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<decimal?>("Peso")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)")
+                        .HasColumnName("peso");
+
+                    b.Property<long>("ProvaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("prova_id");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_prova_questao");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_prova_questao_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_prova_questao_public_id");
+
+                    b.HasIndex("TenantId", "ProvaId", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_prova_questao_tenant_id_prova_id_numero");
+
+                    b.ToTable("prova_questao", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.ProvaQuestaoHistorico", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<string>("Campo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("campo");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<DateTime>("Em")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("em");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<long>("ProvaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("prova_id");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long>("UsuarioId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<string>("ValorAnterior")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("valor_anterior");
+
+                    b.Property<string>("ValorNovo")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("valor_novo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_prova_questao_historico");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_prova_questao_historico_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_prova_questao_historico_public_id");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_prova_questao_historico_usuario_id");
+
+                    b.HasIndex("TenantId", "ProvaId", "Em")
+                        .HasDatabaseName("ix_prova_questao_historico_tenant_id_prova_id_em");
+
+                    b.ToTable("prova_questao_historico", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.Simulado", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("AnoLetivo")
+                        .HasColumnType("integer")
+                        .HasColumnName("ano_letivo");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ativo");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<int>("Codigo")
+                        .HasColumnType("integer")
+                        .HasColumnName("codigo");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nome")
+                        .UseCollation("sc_nome");
+
+                    b.Property<DateOnly>("PeriodoFim")
+                        .HasColumnType("date")
+                        .HasColumnName("periodo_fim");
+
+                    b.Property<DateOnly>("PeriodoInicio")
+                        .HasColumnType("date")
+                        .HasColumnName("periodo_inicio");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<int>("Revisao")
+                        .HasColumnType("integer")
+                        .HasColumnName("revisao");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("situacao");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_simulado");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_simulado_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_simulado_public_id");
+
+                    b.HasIndex("TenantId", "AnoLetivo")
+                        .HasDatabaseName("ix_simulado_tenant_id_ano_letivo");
+
+                    b.HasIndex("TenantId", "Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_simulado_tenant_id_codigo");
+
+                    b.ToTable("simulado", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.SimuladoParticipante", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AlunoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("aluno_id");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("SimuladoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("simulado_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long>("TurmaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("turma_id");
+
+                    b.Property<long>("UnidadeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unidade_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_simulado_participante");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_simulado_participante_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_simulado_participante_public_id");
+
+                    b.HasIndex("TenantId", "AlunoId")
+                        .HasDatabaseName("ix_simulado_participante_tenant_id_aluno_id");
+
+                    b.HasIndex("TenantId", "TurmaId")
+                        .HasDatabaseName("ix_simulado_participante_tenant_id_turma_id");
+
+                    b.HasIndex("TenantId", "UnidadeId")
+                        .HasDatabaseName("ix_simulado_participante_tenant_id_unidade_id");
+
+                    b.HasIndex("TenantId", "SimuladoId", "AlunoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_simulado_participante_tenant_id_simulado_id_aluno_id");
+
+                    b.ToTable("simulado_participante", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.SimuladoTurma", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("SimuladoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("simulado_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long>("TurmaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("turma_id");
+
+                    b.Property<long>("UnidadeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unidade_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_simulado_turma");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_simulado_turma_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_simulado_turma_public_id");
+
+                    b.HasIndex("TenantId", "TurmaId")
+                        .HasDatabaseName("ix_simulado_turma_tenant_id_turma_id");
+
+                    b.HasIndex("TenantId", "UnidadeId")
+                        .HasDatabaseName("ix_simulado_turma_tenant_id_unidade_id");
+
+                    b.HasIndex("TenantId", "SimuladoId", "TurmaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_simulado_turma_tenant_id_simulado_id_turma_id");
+
+                    b.ToTable("simulado_turma", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.Aluno", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ativo");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<DateOnly?>("DataNascimento")
+                        .HasColumnType("date")
+                        .HasColumnName("data_nascimento");
+
+                    b.Property<string>("Matricula")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("matricula")
+                        .UseCollation("sc_nome");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nome")
+                        .UseCollation("sc_nome");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("situacao");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long>("TurmaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("turma_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_aluno");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_aluno_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_aluno_public_id");
+
+                    b.HasIndex("TenantId", "Matricula")
+                        .IsUnique()
+                        .HasDatabaseName("ix_aluno_tenant_id_matricula");
+
+                    b.HasIndex("TenantId", "Nome")
+                        .HasDatabaseName("ix_aluno_tenant_id_nome");
+
+                    b.HasIndex("TenantId", "TurmaId")
+                        .HasDatabaseName("ix_aluno_tenant_id_turma_id");
+
+                    b.ToTable("aluno", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.ImportacaoAlunos", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("AnoLetivo")
+                        .HasColumnType("integer")
+                        .HasColumnName("ano_letivo");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<bool>("AtualizarExistentes")
+                        .HasColumnType("boolean")
+                        .HasColumnName("atualizar_existentes");
+
+                    b.Property<int>("Avisos")
+                        .HasColumnType("integer")
+                        .HasColumnName("avisos");
+
+                    b.Property<bool>("ConteudoApagado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("conteudo_apagado");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<int>("Erros")
+                        .HasColumnType("integer")
+                        .HasColumnName("erros");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTime?>("FinalizadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finalizada_em");
+
+                    b.Property<int>("Importadas")
+                        .HasColumnType("integer")
+                        .HasColumnName("importadas");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<string>("NomeArquivo")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("nome_arquivo");
+
+                    b.Property<int>("Prontas")
+                        .HasColumnType("integer")
+                        .HasColumnName("prontas");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("TotalLinhas")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_linhas");
+
+                    b.Property<long?>("UnidadeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unidade_id");
+
+                    b.Property<int>("Versao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("versao");
+
+                    b.HasKey("Id")
+                        .HasName("pk_importacao_alunos");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_importacao_alunos_tenant_id_id");
+
+                    b.HasIndex("FinalizadaEm")
+                        .HasDatabaseName("ix_importacao_alunos_finalizada_em");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_importacao_alunos_public_id");
+
+                    b.HasIndex("TenantId", "UnidadeId")
+                        .HasDatabaseName("ix_importacao_alunos_tenant_id_unidade_id");
+
+                    b.ToTable("importacao_alunos", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.ImportacaoColuna", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Amostra1")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("amostra1");
+
+                    b.Property<string>("Amostra2")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("amostra2");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<long>("ImportacaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("importacao_id");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nome");
+
+                    b.Property<int>("Posicao")
+                        .HasColumnType("integer")
+                        .HasColumnName("posicao");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_importacao_coluna");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_importacao_coluna_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_importacao_coluna_public_id");
+
+                    b.HasIndex("ImportacaoId", "Posicao")
+                        .IsUnique()
+                        .HasDatabaseName("ix_importacao_coluna_importacao_id_posicao");
+
+                    b.HasIndex("TenantId", "ImportacaoId")
+                        .HasDatabaseName("ix_importacao_coluna_tenant_id_importacao_id");
+
+                    b.ToTable("importacao_coluna", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.ImportacaoLinha", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Acao")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("acao");
+
+                    b.Property<long?>("AlunoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("aluno_id");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<DateOnly?>("DataNascimento")
+                        .HasColumnType("date")
+                        .HasColumnName("data_nascimento");
+
+                    b.Property<long>("ImportacaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("importacao_id");
+
+                    b.Property<int>("Linha")
+                        .HasColumnType("integer")
+                        .HasColumnName("linha");
+
+                    b.Property<string>("Matricula")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("matricula");
+
+                    b.Property<string>("Nome")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nome");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("resultado");
+
+                    b.Property<string>("SerieTexto")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("serie_texto");
+
+                    b.Property<string>("SituacaoTexto")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("situacao_texto");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long?>("TurmaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("turma_id");
+
+                    b.Property<string>("TurmaTexto")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("turma_texto");
+
+                    b.Property<string>("TurnoTexto")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("turno_texto");
+
+                    b.Property<string>("UnidadeTexto")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("unidade_texto");
+
+                    b.HasKey("Id")
+                        .HasName("pk_importacao_linha");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_importacao_linha_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_importacao_linha_public_id");
+
+                    b.HasIndex("ImportacaoId", "Linha")
+                        .IsUnique()
+                        .HasDatabaseName("ix_importacao_linha_importacao_id_linha");
+
+                    b.HasIndex("TenantId", "AlunoId")
+                        .HasDatabaseName("ix_importacao_linha_tenant_id_aluno_id");
+
+                    b.HasIndex("TenantId", "ImportacaoId")
+                        .HasDatabaseName("ix_importacao_linha_tenant_id_importacao_id");
+
+                    b.HasIndex("TenantId", "TurmaId")
+                        .HasDatabaseName("ix_importacao_linha_tenant_id_turma_id");
+
+                    b.ToTable("importacao_linha", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.ImportacaoMapeamento", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<string>("Campo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("campo");
+
+                    b.Property<string>("Coluna")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("coluna");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<long>("ImportacaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("importacao_id");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_importacao_mapeamento");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_importacao_mapeamento_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_importacao_mapeamento_public_id");
+
+                    b.HasIndex("ImportacaoId", "Campo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_importacao_mapeamento_importacao_id_campo");
+
+                    b.HasIndex("TenantId", "ImportacaoId")
+                        .HasDatabaseName("ix_importacao_mapeamento_tenant_id_importacao_id");
+
+                    b.ToTable("importacao_mapeamento", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.ImportacaoMensagem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<string>("Campo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("campo");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<long>("LinhaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("linha_id");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("texto");
+
+                    b.HasKey("Id")
+                        .HasName("pk_importacao_mensagem");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_importacao_mensagem_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_importacao_mensagem_public_id");
+
+                    b.HasIndex("TenantId", "LinhaId")
+                        .HasDatabaseName("ix_importacao_mensagem_tenant_id_linha_id");
+
+                    b.ToTable("importacao_mensagem", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.Turma", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("AnoLetivo")
+                        .HasColumnType("integer")
+                        .HasColumnName("ano_letivo");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ativo");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<int>("Codigo")
+                        .HasColumnType("integer")
+                        .HasColumnName("codigo");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("nome")
+                        .UseCollation("sc_nome");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<string>("Serie")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("serie")
+                        .UseCollation("sc_nome");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Turno")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("turno");
+
+                    b.Property<long>("UnidadeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unidade_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_turma");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_turma_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_turma_public_id");
+
+                    b.HasIndex("TenantId", "Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_turma_tenant_id_codigo");
+
+                    b.HasIndex("TenantId", "UnidadeId", "AnoLetivo", "Serie", "Nome", "Turno")
+                        .IsUnique()
+                        .HasDatabaseName("ix_turma_tenant_id_unidade_id_ano_letivo_serie_nome_turno");
+
+                    b.ToTable("turma", (string)null);
+                });
+
             modelBuilder.Entity("SistemaCorrecao.Identidade.Domain.AuditoriaEvento", b =>
                 {
                     b.Property<long>("Id")
@@ -522,6 +1645,1777 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                     b.ToTable("job", (string)null);
                 });
 
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.Alerta", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<long>("CartaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cartao_id");
+
+                    b.Property<long?>("CartaoValidoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cartao_valido_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("MatriculaLida")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("matricula_lida");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("motivo");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<DateTime?>("ResolvidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolvido_em");
+
+                    b.Property<long?>("ResolvidoPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("resolvido_por");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("situacao");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_alerta");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_alerta_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_alerta_public_id");
+
+                    b.HasIndex("ResolvidoPor")
+                        .HasDatabaseName("ix_alerta_resolvido_por");
+
+                    b.HasIndex("TenantId", "CartaoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_alerta_tenant_id_cartao_id")
+                        .HasFilter("situacao = 'Aberto'");
+
+                    b.HasIndex("TenantId", "CartaoValidoId")
+                        .HasDatabaseName("ix_alerta_tenant_id_cartao_valido_id");
+
+                    b.HasIndex("TenantId", "Situacao", "Tipo")
+                        .HasDatabaseName("ix_alerta_tenant_id_situacao_tipo");
+
+                    b.ToTable("alerta", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.AvisoDeLeitura", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<long>("LeituraId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("leitura_id");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("texto");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leitura_aviso");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_leitura_aviso_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_leitura_aviso_public_id");
+
+                    b.HasIndex("TenantId", "LeituraId")
+                        .HasDatabaseName("ix_leitura_aviso_tenant_id_leitura_id");
+
+                    b.ToTable("leitura_aviso", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.Cartao", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("AlunoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("aluno_id");
+
+                    b.Property<long?>("AlunoValidoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("aluno_valido_id");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<bool>("Confirmado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("confirmado");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<bool>("IdentificacaoManual")
+                        .HasColumnType("boolean")
+                        .HasColumnName("identificacao_manual");
+
+                    b.Property<string>("ImagemAlinhada")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("imagem_alinhada");
+
+                    b.Property<string>("ImagemPagina")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("imagem_pagina");
+
+                    b.Property<long?>("LeituraAtualId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("leitura_atual_id");
+
+                    b.Property<long>("LoteArquivoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("lote_arquivo_id");
+
+                    b.Property<long>("LoteId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("lote_id");
+
+                    b.Property<string>("MensagemDeErro")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("mensagem_de_erro");
+
+                    b.Property<long>("Numero")
+                        .HasColumnType("bigint")
+                        .HasColumnName("numero");
+
+                    b.Property<int>("Pagina")
+                        .HasColumnType("integer")
+                        .HasColumnName("pagina");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<string>("QrConteudo")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("qr_conteudo");
+
+                    b.Property<long?>("SimuladoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("simulado_id");
+
+                    b.Property<long?>("TemplateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("template_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long?>("TurmaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("turma_id");
+
+                    b.Property<long?>("UnidadeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unidade_id");
+
+                    b.Property<int>("Versao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("versao");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cartao");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_cartao_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cartao_public_id");
+
+                    b.HasIndex("TenantId", "AlunoId")
+                        .HasDatabaseName("ix_cartao_tenant_id_aluno_id");
+
+                    b.HasIndex("TenantId", "AlunoValidoId")
+                        .HasDatabaseName("ix_cartao_tenant_id_aluno_valido_id");
+
+                    b.HasIndex("TenantId", "LoteId")
+                        .HasDatabaseName("ix_cartao_tenant_id_lote_id");
+
+                    b.HasIndex("TenantId", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cartao_tenant_id_numero");
+
+                    b.HasIndex("TenantId", "TemplateId")
+                        .HasDatabaseName("ix_cartao_tenant_id_template_id");
+
+                    b.HasIndex("TenantId", "TurmaId")
+                        .HasDatabaseName("ix_cartao_tenant_id_turma_id");
+
+                    b.HasIndex("TenantId", "UnidadeId")
+                        .HasDatabaseName("ix_cartao_tenant_id_unidade_id");
+
+                    b.HasIndex("TenantId", "Estado", "Numero")
+                        .HasDatabaseName("ix_cartao_tenant_id_estado_numero");
+
+                    b.HasIndex("TenantId", "LoteArquivoId", "Pagina")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cartao_tenant_id_lote_arquivo_id_pagina");
+
+                    b.HasIndex("TenantId", "SimuladoId", "AlunoValidoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cartao_tenant_id_simulado_id_aluno_valido_id");
+
+                    b.HasIndex("TenantId", "SimuladoId", "Estado")
+                        .HasDatabaseName("ix_cartao_tenant_id_simulado_id_estado");
+
+                    b.ToTable("cartao", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.CartaoFlag", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<long>("CartaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cartao_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<bool?>("Marcada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("marcada");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("nome");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("origem");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<DateTime?>("RevisadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revisado_em");
+
+                    b.Property<long?>("RevisadoPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revisado_por");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cartao_flag");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_cartao_flag_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cartao_flag_public_id");
+
+                    b.HasIndex("RevisadoPor")
+                        .HasDatabaseName("ix_cartao_flag_revisado_por");
+
+                    b.HasIndex("TenantId", "CartaoId", "Nome")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cartao_flag_tenant_id_cartao_id_nome");
+
+                    b.ToTable("cartao_flag", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.CartaoResposta", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<long>("CartaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cartao_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<char?>("Letra")
+                        .HasColumnType("character(1)")
+                        .HasColumnName("letra");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("origem");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<string>("Resposta")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("resposta");
+
+                    b.Property<DateTime?>("RevisadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revisado_em");
+
+                    b.Property<long?>("RevisadoPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revisado_por");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cartao_resposta");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_cartao_resposta_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cartao_resposta_public_id");
+
+                    b.HasIndex("RevisadoPor")
+                        .HasDatabaseName("ix_cartao_resposta_revisado_por");
+
+                    b.HasIndex("TenantId", "CartaoId", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cartao_resposta_tenant_id_cartao_id_numero");
+
+                    b.ToTable("cartao_resposta", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.FlagLida", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<bool>("Duvidosa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("duvidosa");
+
+                    b.Property<long>("LeituraId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("leitura_id");
+
+                    b.Property<bool>("Marcada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("marcada");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("nome");
+
+                    b.Property<decimal>("Preenchimento")
+                        .HasPrecision(4, 3)
+                        .HasColumnType("numeric(4,3)")
+                        .HasColumnName("preenchimento");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leitura_flag");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_leitura_flag_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_leitura_flag_public_id");
+
+                    b.HasIndex("TenantId", "LeituraId")
+                        .HasDatabaseName("ix_leitura_flag_tenant_id_leitura_id");
+
+                    b.ToTable("leitura_flag", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.LeituraOmr", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<double>("AlinhamentoA")
+                        .HasColumnType("double precision")
+                        .HasColumnName("alinhamento_a");
+
+                    b.Property<double>("AlinhamentoB")
+                        .HasColumnType("double precision")
+                        .HasColumnName("alinhamento_b");
+
+                    b.Property<double>("AlinhamentoC")
+                        .HasColumnType("double precision")
+                        .HasColumnName("alinhamento_c");
+
+                    b.Property<double>("AlinhamentoD")
+                        .HasColumnType("double precision")
+                        .HasColumnName("alinhamento_d");
+
+                    b.Property<double>("AlinhamentoTx")
+                        .HasColumnType("double precision")
+                        .HasColumnName("alinhamento_tx");
+
+                    b.Property<double>("AlinhamentoTy")
+                        .HasColumnType("double precision")
+                        .HasColumnName("alinhamento_ty");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<long?>("CalibracaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("calibracao_id");
+
+                    b.Property<long>("CartaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cartao_id");
+
+                    b.Property<decimal>("Confianca")
+                        .HasPrecision(4, 3)
+                        .HasColumnType("numeric(4,3)")
+                        .HasColumnName("confianca");
+
+                    b.Property<decimal>("ConfiancaAlinhamento")
+                        .HasPrecision(4, 3)
+                        .HasColumnType("numeric(4,3)")
+                        .HasColumnName("confianca_alinhamento");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<int>("DuracaoMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duracao_ms");
+
+                    b.Property<long>("LayoutVersaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("layout_versao_id");
+
+                    b.Property<DateTime>("LidaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lida_em");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<bool>("RequerRevisao")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requer_revisao");
+
+                    b.Property<int>("Sequencia")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequencia");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("VersaoCalibracao")
+                        .HasColumnType("integer")
+                        .HasColumnName("versao_calibracao");
+
+                    b.Property<int>("VersaoLayout")
+                        .HasColumnType("integer")
+                        .HasColumnName("versao_layout");
+
+                    b.Property<string>("VersaoMotor")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("versao_motor");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leitura");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_leitura_omr_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_leitura_public_id");
+
+                    b.HasIndex("TenantId", "CalibracaoId")
+                        .HasDatabaseName("ix_leitura_tenant_id_calibracao_id");
+
+                    b.HasIndex("TenantId", "LayoutVersaoId")
+                        .HasDatabaseName("ix_leitura_tenant_id_layout_versao_id");
+
+                    b.HasIndex("TenantId", "CartaoId", "Sequencia")
+                        .IsUnique()
+                        .HasDatabaseName("ix_leitura_tenant_id_cartao_id_sequencia");
+
+                    b.ToTable("leitura", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.Lote", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("codigo");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("descricao");
+
+                    b.Property<long>("EnviadoPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("enviado_por");
+
+                    b.Property<string>("Fase")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("fase");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long?>("SimuladoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("simulado_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("TotalPaginas")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_paginas");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lote");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_lote_tenant_id_id");
+
+                    b.HasIndex("EnviadoPor")
+                        .HasDatabaseName("ix_lote_enviado_por");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lote_public_id");
+
+                    b.HasIndex("TenantId", "Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lote_tenant_id_codigo");
+
+                    b.HasIndex("TenantId", "CriadoEm")
+                        .HasDatabaseName("ix_lote_tenant_id_criado_em");
+
+                    b.HasIndex("TenantId", "SimuladoId")
+                        .HasDatabaseName("ix_lote_tenant_id_simulado_id");
+
+                    b.ToTable("lote", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.LoteArquivo", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Aceito")
+                        .HasColumnType("boolean")
+                        .HasColumnName("aceito");
+
+                    b.Property<string>("Arquivo")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("arquivo");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<long>("LoteId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("lote_id");
+
+                    b.Property<string>("MotivoRecusa")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("motivo_recusa");
+
+                    b.Property<string>("NomeArquivo")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("nome_arquivo");
+
+                    b.Property<int?>("Paginas")
+                        .HasColumnType("integer")
+                        .HasColumnName("paginas");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<long>("TamanhoBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tamanho_bytes");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lote_arquivo");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_lote_arquivo_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lote_arquivo_public_id");
+
+                    b.HasIndex("TenantId", "LoteId")
+                        .HasDatabaseName("ix_lote_arquivo_tenant_id_lote_id");
+
+                    b.ToTable("lote_arquivo", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.MarcaLida", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<bool>("Duvidosa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("duvidosa");
+
+                    b.Property<bool>("ForaDaBolha")
+                        .HasColumnType("boolean")
+                        .HasColumnName("fora_da_bolha");
+
+                    b.Property<long>("LeituraId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("leitura_id");
+
+                    b.Property<char>("Letra")
+                        .HasColumnType("character(1)")
+                        .HasColumnName("letra");
+
+                    b.Property<bool>("Marcada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("marcada");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<decimal>("Preenchimento")
+                        .HasPrecision(4, 3)
+                        .HasColumnType("numeric(4,3)")
+                        .HasColumnName("preenchimento");
+
+                    b.Property<decimal>("PreenchimentoAnel")
+                        .HasPrecision(4, 3)
+                        .HasColumnType("numeric(4,3)")
+                        .HasColumnName("preenchimento_anel");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<bool>("Rasura")
+                        .HasColumnType("boolean")
+                        .HasColumnName("rasura");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leitura_marca");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_leitura_marca_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_leitura_marca_public_id");
+
+                    b.HasIndex("TenantId", "LeituraId")
+                        .HasDatabaseName("ix_leitura_marca_tenant_id_leitura_id");
+
+                    b.ToTable("leitura_marca", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.QuestaoLida", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<string>("Classificacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("classificacao");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<long>("LeituraId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("leitura_id");
+
+                    b.Property<string>("Letras")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("letras");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leitura_questao");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_leitura_questao_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_leitura_questao_public_id");
+
+                    b.HasIndex("TenantId", "LeituraId")
+                        .HasDatabaseName("ix_leitura_questao_tenant_id_leitura_id");
+
+                    b.ToTable("leitura_questao", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.Revisao", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Acao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("acao");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<long>("CartaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cartao_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<DateTime>("Em")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("em");
+
+                    b.Property<string>("Flag")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("flag");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo");
+
+                    b.Property<int?>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long>("UsuarioId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<string>("ValorAnterior")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("valor_anterior");
+
+                    b.Property<string>("ValorNovo")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("valor_novo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_revisao");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_revisao_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_revisao_public_id");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_revisao_usuario_id");
+
+                    b.HasIndex("TenantId", "CartaoId")
+                        .HasDatabaseName("ix_revisao_tenant_id_cartao_id");
+
+                    b.ToTable("revisao", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Resultados.Domain.PedidoDeCorrecao", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AlunoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("aluno_id");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<long>("SimuladoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("simulado_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long>("Versao")
+                        .HasColumnType("bigint")
+                        .HasColumnName("versao");
+
+                    b.Property<long>("VersaoAtendida")
+                        .HasColumnType("bigint")
+                        .HasColumnName("versao_atendida");
+
+                    b.HasKey("Id")
+                        .HasName("pk_resultado_pedido");
+
+                    b.HasIndex("TenantId", "SimuladoId", "AlunoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_resultado_pedido_tenant_id_simulado_id_aluno_id");
+
+                    b.ToTable("resultado_pedido", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Resultados.Domain.Resultado", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int?>("Acertos")
+                        .HasColumnType("integer")
+                        .HasColumnName("acertos");
+
+                    b.Property<long>("AlunoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("aluno_id");
+
+                    b.Property<int?>("Anuladas")
+                        .HasColumnType("integer")
+                        .HasColumnName("anuladas");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<int?>("Brancos")
+                        .HasColumnType("integer")
+                        .HasColumnName("brancos");
+
+                    b.Property<DateTime>("CalculadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("calculado_em");
+
+                    b.Property<long>("CartaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cartao_id");
+
+                    b.Property<Guid>("CartaoPublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cartao_public_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<int?>("Erros")
+                        .HasColumnType("integer")
+                        .HasColumnName("erros");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("motivo");
+
+                    b.Property<decimal?>("Nota")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)")
+                        .HasColumnName("nota");
+
+                    b.Property<decimal?>("NotaMaxima")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)")
+                        .HasColumnName("nota_maxima");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<int?>("Rasuras")
+                        .HasColumnType("integer")
+                        .HasColumnName("rasuras");
+
+                    b.Property<long>("SimuladoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("simulado_id");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("situacao");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long>("TurmaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("turma_id");
+
+                    b.Property<long>("UnidadeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unidade_id");
+
+                    b.Property<string>("VersaoGabarito")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("versao_gabarito");
+
+                    b.HasKey("Id")
+                        .HasName("pk_resultado");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_resultado_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_resultado_public_id");
+
+                    b.HasIndex("TenantId", "AlunoId")
+                        .HasDatabaseName("ix_resultado_tenant_id_aluno_id");
+
+                    b.HasIndex("TenantId", "CartaoId")
+                        .HasDatabaseName("ix_resultado_tenant_id_cartao_id");
+
+                    b.HasIndex("TenantId", "TurmaId")
+                        .HasDatabaseName("ix_resultado_tenant_id_turma_id");
+
+                    b.HasIndex("TenantId", "UnidadeId")
+                        .HasDatabaseName("ix_resultado_tenant_id_unidade_id");
+
+                    b.HasIndex("TenantId", "SimuladoId", "AlunoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_resultado_tenant_id_simulado_id_aluno_id");
+
+                    b.ToTable("resultado", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Resultados.Domain.ResultadoDisciplina", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Acertos")
+                        .HasColumnType("integer")
+                        .HasColumnName("acertos");
+
+                    b.Property<int>("Anuladas")
+                        .HasColumnType("integer")
+                        .HasColumnName("anuladas");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<int>("Brancos")
+                        .HasColumnType("integer")
+                        .HasColumnName("brancos");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Disciplina")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("disciplina");
+
+                    b.Property<int>("Erros")
+                        .HasColumnType("integer")
+                        .HasColumnName("erros");
+
+                    b.Property<decimal>("Nota")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("nota");
+
+                    b.Property<decimal>("Pontos")
+                        .HasPrecision(8, 3)
+                        .HasColumnType("numeric(8,3)")
+                        .HasColumnName("pontos");
+
+                    b.Property<decimal>("PontosPossiveis")
+                        .HasPrecision(8, 3)
+                        .HasColumnType("numeric(8,3)")
+                        .HasColumnName("pontos_possiveis");
+
+                    b.Property<int>("Rasuras")
+                        .HasColumnType("integer")
+                        .HasColumnName("rasuras");
+
+                    b.Property<long>("ResultadoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("resultado_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_resultado_disciplina");
+
+                    b.HasIndex("TenantId", "ResultadoId", "Disciplina")
+                        .IsUnique()
+                        .HasDatabaseName("ix_resultado_disciplina_tenant_id_resultado_id_disciplina");
+
+                    b.ToTable("resultado_disciplina", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Resultados.Domain.ResultadoQuestao", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Assunto")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("assunto");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<string>("Classe")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("classe");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Disciplina")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("disciplina");
+
+                    b.Property<char?>("Gabarito")
+                        .HasMaxLength(1)
+                        .HasColumnType("character(1)")
+                        .HasColumnName("gabarito");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<decimal?>("Peso")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)")
+                        .HasColumnName("peso");
+
+                    b.Property<decimal>("Pontos")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)")
+                        .HasColumnName("pontos");
+
+                    b.Property<char?>("Resposta")
+                        .HasMaxLength(1)
+                        .HasColumnType("character(1)")
+                        .HasColumnName("resposta");
+
+                    b.Property<long>("ResultadoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("resultado_id");
+
+                    b.Property<bool>("Revisada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("revisada");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_resultado_questao");
+
+                    b.HasIndex("TenantId", "ResultadoId", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_resultado_questao_tenant_id_resultado_id_numero");
+
+                    b.ToTable("resultado_questao", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Templates.Domain.CalibracaoTemplate", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<long>("TemplateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("template_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Valores")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("valores");
+
+                    b.Property<int>("Versao")
+                        .HasColumnType("integer")
+                        .HasColumnName("versao");
+
+                    b.HasKey("Id")
+                        .HasName("pk_template_calibracao");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_template_calibracao_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_calibracao_public_id");
+
+                    b.HasIndex("TemplateId", "Versao")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_calibracao_template_id_versao");
+
+                    b.HasIndex("TenantId", "TemplateId")
+                        .HasDatabaseName("ix_template_calibracao_tenant_id_template_id");
+
+                    b.ToTable("template_calibracao", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Templates.Domain.PosicaoTemplate", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Altura")
+                        .HasColumnType("integer")
+                        .HasColumnName("altura");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<string>("Campo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("campo");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<int>("Largura")
+                        .HasColumnType("integer")
+                        .HasColumnName("largura");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<int?>("TamanhoFonte")
+                        .HasColumnType("integer")
+                        .HasColumnName("tamanho_fonte");
+
+                    b.Property<long>("TemplateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("template_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("X")
+                        .HasColumnType("integer")
+                        .HasColumnName("x");
+
+                    b.Property<int>("Y")
+                        .HasColumnType("integer")
+                        .HasColumnName("y");
+
+                    b.HasKey("Id")
+                        .HasName("pk_template_posicao");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_template_posicao_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_posicao_public_id");
+
+                    b.HasIndex("TemplateId", "Campo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_posicao_template_id_campo");
+
+                    b.HasIndex("TenantId", "TemplateId")
+                        .HasDatabaseName("ix_template_posicao_tenant_id_template_id");
+
+                    b.ToTable("template_posicao", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Templates.Domain.Template", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ArquivoMaster")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("arquivo_master");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<int>("CodigoQr")
+                        .HasColumnType("integer")
+                        .HasColumnName("codigo_qr");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<int?>("MasterAltura")
+                        .HasColumnType("integer")
+                        .HasColumnName("master_altura");
+
+                    b.Property<string>("MasterHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("master_hash");
+
+                    b.Property<int?>("MasterLargura")
+                        .HasColumnType("integer")
+                        .HasColumnName("master_largura");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nome")
+                        .UseCollation("sc_nome");
+
+                    b.Property<DateTime?>("PrimeiraPublicacaoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("primeira_publicacao_em");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<int>("QtdAlternativas")
+                        .HasColumnType("integer")
+                        .HasColumnName("qtd_alternativas");
+
+                    b.Property<int>("QtdQuestoes")
+                        .HasColumnType("integer")
+                        .HasColumnName("qtd_questoes");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("situacao");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("VersaoTxt")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("versao_txt");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_template");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_template_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_public_id");
+
+                    b.HasIndex("TenantId", "CodigoQr")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_tenant_id_codigo_qr");
+
+                    b.ToTable("template", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Templates.Domain.VersaoLayout", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Altura")
+                        .HasColumnType("integer")
+                        .HasColumnName("altura");
+
+                    b.Property<string>("ArquivoLayout")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("arquivo_layout");
+
+                    b.Property<string>("ArquivoReferencia")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("arquivo_referencia");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<int>("CirculosIgnorados")
+                        .HasColumnType("integer")
+                        .HasColumnName("circulos_ignorados");
+
+                    b.Property<bool>("Consistente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("consistente");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hash");
+
+                    b.Property<int>("Largura")
+                        .HasColumnType("integer")
+                        .HasColumnName("largura");
+
+                    b.Property<string>("MasterHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("master_hash");
+
+                    b.Property<string>("MensagemDeErro")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("mensagem_de_erro");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("origem");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<DateTime?>("PublicadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("publicado_em");
+
+                    b.Property<long?>("PublicadoPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("publicado_por");
+
+                    b.Property<int>("QrAltura")
+                        .HasColumnType("integer")
+                        .HasColumnName("qr_altura");
+
+                    b.Property<int>("QrLargura")
+                        .HasColumnType("integer")
+                        .HasColumnName("qr_largura");
+
+                    b.Property<int>("QrX")
+                        .HasColumnType("integer")
+                        .HasColumnName("qr_x");
+
+                    b.Property<int>("QrY")
+                        .HasColumnType("integer")
+                        .HasColumnName("qr_y");
+
+                    b.Property<int>("QtdAlternativas")
+                        .HasColumnType("integer")
+                        .HasColumnName("qtd_alternativas");
+
+                    b.Property<int>("QtdCodigoDeficiencia")
+                        .HasColumnType("integer")
+                        .HasColumnName("qtd_codigo_deficiencia");
+
+                    b.Property<int>("QtdFlags")
+                        .HasColumnType("integer")
+                        .HasColumnName("qtd_flags");
+
+                    b.Property<int>("QtdQuestoes")
+                        .HasColumnType("integer")
+                        .HasColumnName("qtd_questoes");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("situacao");
+
+                    b.Property<long>("TemplateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("template_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Versao")
+                        .HasColumnType("integer")
+                        .HasColumnName("versao");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_template_layout");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_template_layout_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_layout_public_id");
+
+                    b.HasIndex("TemplateId", "Versao")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_layout_template_id_versao");
+
+                    b.HasIndex("TenantId", "TemplateId")
+                        .HasDatabaseName("ix_template_layout_tenant_id_template_id");
+
+                    b.HasIndex(new[] { "TemplateId" }, "ix_template_layout_extraindo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_layout_extraindo")
+                        .HasFilter("situacao = 'Extraindo'");
+
+                    b.HasIndex(new[] { "TemplateId" }, "ix_template_layout_publicada")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_layout_publicada")
+                        .HasFilter("situacao = 'Publicada'");
+
+                    b.ToTable("template_layout", (string)null);
+                });
+
             modelBuilder.Entity("SistemaCorrecao.Tenancy.Domain.Cliente", b =>
                 {
                     b.Property<long>("Id")
@@ -788,6 +3682,348 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                     b.ToTable("unidade", (string)null);
                 });
 
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.Documento", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_documento_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Templates.Domain.VersaoLayout", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LayoutVersaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_documento_template_layout_tenant_id_layout_versao_id");
+
+                    b.HasOne("SistemaCorrecao.Avaliacoes.Domain.Simulado", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SimuladoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_documento_simulado_tenant_id_simulado_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.Turma", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TurmaId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_documento_turma_tenant_id_turma_id");
+
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Unidade", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UnidadeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_documento_unidade_tenant_id_unidade_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.Prova", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_prova_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Templates.Domain.VersaoLayout", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LayoutVersaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_prova_template_layout_tenant_id_layout_versao_id");
+
+                    b.HasOne("SistemaCorrecao.Avaliacoes.Domain.Simulado", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SimuladoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_prova_simulado_tenant_id_simulado_id");
+
+                    b.HasOne("SistemaCorrecao.Templates.Domain.Template", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TemplateId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_prova_template_tenant_id_template_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.ProvaQuestao", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_prova_questao_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Avaliacoes.Domain.Prova", null)
+                        .WithMany("Questoes")
+                        .HasForeignKey("TenantId", "ProvaId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_prova_questao_prova_tenant_id_prova_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.ProvaQuestaoHistorico", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_prova_questao_historico_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Identidade.Domain.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_prova_questao_historico_usuario_usuario_id");
+
+                    b.HasOne("SistemaCorrecao.Avaliacoes.Domain.Prova", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProvaId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_prova_questao_historico_prova_tenant_id_prova_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.Simulado", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_simulado_cliente_tenant_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.SimuladoParticipante", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_simulado_participante_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.Aluno", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AlunoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_simulado_participante_aluno_tenant_id_aluno_id");
+
+                    b.HasOne("SistemaCorrecao.Avaliacoes.Domain.Simulado", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SimuladoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_simulado_participante_simulado_tenant_id_simulado_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.Turma", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TurmaId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_simulado_participante_turma_tenant_id_turma_id");
+
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Unidade", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UnidadeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_simulado_participante_unidade_tenant_id_unidade_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.SimuladoTurma", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_simulado_turma_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Avaliacoes.Domain.Simulado", null)
+                        .WithMany("Turmas")
+                        .HasForeignKey("TenantId", "SimuladoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_simulado_turma_simulado_tenant_id_simulado_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.Turma", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TurmaId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_simulado_turma_turma_tenant_id_turma_id");
+
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Unidade", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UnidadeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_simulado_turma_unidade_tenant_id_unidade_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.Aluno", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_aluno_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.Turma", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TurmaId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_aluno_turma_tenant_id_turma_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.ImportacaoAlunos", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_importacao_alunos_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Unidade", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UnidadeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_importacao_alunos_unidade_tenant_id_unidade_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.ImportacaoColuna", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_importacao_coluna_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.ImportacaoAlunos", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ImportacaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_importacao_coluna_importacao_alunos_tenant_id_importacao_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.ImportacaoLinha", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_importacao_linha_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.Aluno", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AlunoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_importacao_linha_aluno_tenant_id_aluno_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.ImportacaoAlunos", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ImportacaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_importacao_linha_importacao_alunos_tenant_id_importacao_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.Turma", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TurmaId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_importacao_linha_turma_tenant_id_turma_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.ImportacaoMapeamento", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_importacao_mapeamento_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.ImportacaoAlunos", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ImportacaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_importacao_mapeamento_importacao_alunos_tenant_id_importaca");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.ImportacaoMensagem", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_importacao_mensagem_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.ImportacaoLinha", null)
+                        .WithMany("Mensagens")
+                        .HasForeignKey("TenantId", "LinhaId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_importacao_mensagem_importacao_linha_tenant_id_linha_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.Turma", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_turma_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Unidade", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UnidadeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_turma_unidade_tenant_id_unidade_id");
+                });
+
             modelBuilder.Entity("SistemaCorrecao.Identidade.Domain.RefreshToken", b =>
                 {
                     b.HasOne("SistemaCorrecao.Identidade.Domain.Usuario", null)
@@ -858,6 +4094,479 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasConstraintName("fk_job_cliente_tenant_id");
                 });
 
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.Alerta", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Identidade.Domain.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ResolvidoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_alerta_usuario_resolvido_por");
+
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_alerta_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.Cartao", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CartaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_alerta_cartao_tenant_id_cartao_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.Cartao", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CartaoValidoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_alerta_cartao_tenant_id_cartao_valido_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.AvisoDeLeitura", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leitura_aviso_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.LeituraOmr", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LeituraId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leitura_aviso_leitura_omr_tenant_id_leitura_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.Cartao", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cartao_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.Aluno", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AlunoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cartao_aluno_tenant_id_aluno_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.Aluno", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AlunoValidoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cartao_aluno_tenant_id_aluno_valido_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.LoteArquivo", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LoteArquivoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cartao_lote_arquivo_tenant_id_lote_arquivo_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.Lote", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LoteId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cartao_lote_tenant_id_lote_id");
+
+                    b.HasOne("SistemaCorrecao.Avaliacoes.Domain.Simulado", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SimuladoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cartao_simulado_tenant_id_simulado_id");
+
+                    b.HasOne("SistemaCorrecao.Templates.Domain.Template", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TemplateId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cartao_template_tenant_id_template_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.Turma", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TurmaId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cartao_turma_tenant_id_turma_id");
+
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Unidade", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UnidadeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cartao_unidade_tenant_id_unidade_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.CartaoFlag", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Identidade.Domain.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("RevisadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cartao_flag_usuario_revisado_por");
+
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cartao_flag_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.Cartao", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CartaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cartao_flag_cartao_tenant_id_cartao_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.CartaoResposta", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Identidade.Domain.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("RevisadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cartao_resposta_usuario_revisado_por");
+
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cartao_resposta_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.Cartao", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CartaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cartao_resposta_cartao_tenant_id_cartao_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.FlagLida", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leitura_flag_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.LeituraOmr", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LeituraId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leitura_flag_leitura_omr_tenant_id_leitura_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.LeituraOmr", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leitura_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Templates.Domain.CalibracaoTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CalibracaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_leitura_template_calibracao_tenant_id_calibracao_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.Cartao", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CartaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leitura_cartao_tenant_id_cartao_id");
+
+                    b.HasOne("SistemaCorrecao.Templates.Domain.VersaoLayout", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LayoutVersaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leitura_template_layout_tenant_id_layout_versao_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.Lote", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Identidade.Domain.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("EnviadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lote_usuario_enviado_por");
+
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lote_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Avaliacoes.Domain.Simulado", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SimuladoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lote_simulado_tenant_id_simulado_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.LoteArquivo", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lote_arquivo_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.Lote", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LoteId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lote_arquivo_lote_tenant_id_lote_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.MarcaLida", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leitura_marca_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.LeituraOmr", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LeituraId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leitura_marca_leitura_tenant_id_leitura_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.QuestaoLida", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leitura_questao_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.LeituraOmr", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LeituraId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leitura_questao_leitura_tenant_id_leitura_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Leitura.Domain.Revisao", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_revisao_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Identidade.Domain.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_revisao_usuario_usuario_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.Cartao", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CartaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_revisao_cartao_tenant_id_cartao_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Resultados.Domain.PedidoDeCorrecao", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_resultado_pedido_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Avaliacoes.Domain.Simulado", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SimuladoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_resultado_pedido_simulado_tenant_id_simulado_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Resultados.Domain.Resultado", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_resultado_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.Aluno", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AlunoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_resultado_aluno_tenant_id_aluno_id");
+
+                    b.HasOne("SistemaCorrecao.Leitura.Domain.Cartao", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CartaoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_resultado_cartao_tenant_id_cartao_id");
+
+                    b.HasOne("SistemaCorrecao.Avaliacoes.Domain.Simulado", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SimuladoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_resultado_simulado_tenant_id_simulado_id");
+
+                    b.HasOne("SistemaCorrecao.Cadastros.Domain.Turma", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TurmaId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_resultado_turma_tenant_id_turma_id");
+
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Unidade", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UnidadeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_resultado_unidade_tenant_id_unidade_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Resultados.Domain.ResultadoDisciplina", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Resultados.Domain.Resultado", null)
+                        .WithMany("Disciplinas")
+                        .HasForeignKey("TenantId", "ResultadoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_resultado_disciplina_resultado_tenant_id_resultado_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Resultados.Domain.ResultadoQuestao", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Resultados.Domain.Resultado", null)
+                        .WithMany("Questoes")
+                        .HasForeignKey("TenantId", "ResultadoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_resultado_questao_resultado_tenant_id_resultado_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Templates.Domain.CalibracaoTemplate", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_calibracao_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Templates.Domain.Template", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TemplateId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_calibracao_template_tenant_id_template_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Templates.Domain.PosicaoTemplate", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_posicao_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Templates.Domain.Template", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TemplateId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_posicao_template_tenant_id_template_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Templates.Domain.Template", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_cliente_tenant_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Templates.Domain.VersaoLayout", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_layout_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Templates.Domain.Template", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TemplateId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_layout_template_tenant_id_template_id");
+                });
+
             modelBuilder.Entity("SistemaCorrecao.Tenancy.Domain.Cliente", b =>
                 {
                     b.HasOne("SistemaCorrecao.Tenancy.Domain.Empresa", "Empresa")
@@ -878,6 +4587,28 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_unidade_cliente_tenant_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.Prova", b =>
+                {
+                    b.Navigation("Questoes");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Avaliacoes.Domain.Simulado", b =>
+                {
+                    b.Navigation("Turmas");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Cadastros.Domain.ImportacaoLinha", b =>
+                {
+                    b.Navigation("Mensagens");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Resultados.Domain.Resultado", b =>
+                {
+                    b.Navigation("Disciplinas");
+
+                    b.Navigation("Questoes");
                 });
 #pragma warning restore 612, 618
         }

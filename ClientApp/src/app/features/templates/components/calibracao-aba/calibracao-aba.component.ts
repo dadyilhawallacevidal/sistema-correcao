@@ -93,7 +93,7 @@ export class CalibracaoAbaComponent implements OnInit {
 
   ngOnInit(): void {
     this.templates.calibracao(this.template().id).subscribe((c) => {
-      this.form.carregar(c.valores!);
+      this.form.carregar(c.valores);
       if (!this.podeEditar()) this.form.disable();
       this.calibracao.set(c);
     });
@@ -103,9 +103,9 @@ export class CalibracaoAbaComponent implements OnInit {
     this.envio.executar(
       this.form,
       (context) => this.templates.salvarCalibracao(this.template().id, this.form.payload, context),
-      ({ versao, efetivos }) => {
-        this.calibracao.set({ versao, efetivos });
-        this.toast.sucesso(`Calibração salva (versão ${versao}).`);
+      (calibracao) => {
+        this.calibracao.set(calibracao);
+        this.toast.sucesso(`Calibração salva (versão ${calibracao.versao}).`);
         this.salva.emit();
       },
     );

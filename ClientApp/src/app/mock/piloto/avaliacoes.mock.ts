@@ -28,19 +28,17 @@ import {
   paginar,
   por,
 } from './apoio-mock';
-import { IDS_PILOTO, TENANT_PILOTO, UNIDADE_PILOTO } from './base';
+import { DATA_PILOTO, IDS_PILOTO, TENANT_PILOTO, UNIDADE_PILOTO } from './base';
 import { alunosVisiveis, turmasVisiveis } from './cadastros.mock';
 import { criarJob } from './jobs.mock';
 import { templatesMock } from './templates.mock';
 
 export type ProvaMock = Omit<Prova, 'pesoTotal'>;
 
-export type SimuladoMock = SimuladoDetalhe & {
+export type SimuladoMock = Omit<SimuladoDetalhe, 'pendenciasRevisao'> & {
   clienteId: string;
   unidadeIds: string[];
-  ativo: boolean;
   qtdQuestoes: number | null;
-  cartoesLidos: number;
   prova: ProvaMock | null;
   historico: HistoricoQuestao[];
   documentos: Documento[];
@@ -70,15 +68,21 @@ function visiveis(p: Pedido): SimuladoMock[] {
 }
 
 function achar(p: Pedido): SimuladoMock {
-  const simulado = visiveis(p).find((s) => s.id === p.ids[0] && s.ativo);
+  const simulado = visiveis(p).find((s) => s.id === p.ids[0]);
   if (!simulado) throw naoEncontrado();
   return simulado;
 }
 
-/** Escrita em simulado e gabarito é negada a quem é restrito a uma unidade. */
+const exigirNaoExcluido = (s: SimuladoMock): SimuladoMock => {
+  if (!s.ativo) throw estadoInvalido('O simulado foi excluído.');
+  return s;
+};
+
+/** Inexistente é 404; restrito a uma unidade é 403; excluído é 409. */
 function paraEscrita(p: Pedido): SimuladoMock {
+  const simulado = achar(p);
   if (p.ator.unidadeId) throw negado();
-  return achar(p);
+  return exigirNaoExcluido(simulado);
 }
 
 /** Transferido e Abandono não recebem cartão nem entram na lista. */
@@ -113,6 +117,11 @@ function detalhe(p: Pedido, s: SimuladoMock): SimuladoDetalhe {
     temProva: !!s.prova,
     gabaritoCompleto: gabaritoCompleto(s.prova),
     pendencias: s.pendencias,
+    cartoesLidos: s.cartoesLidos,
+    pendenciasRevisao: s.pendencias.revisao,
+    ativo: s.ativo,
+    criadoEm: s.criadoEm ?? DATA_PILOTO,
+    atualizadoEm: s.atualizadoEm ?? DATA_PILOTO,
   };
 }
 
@@ -323,13 +332,20 @@ const rotaPatch: ModuloMock<EstadoAvaliacoes>['rotas'][number] = {
     if (!questao) throw naoEncontrado();
     const { motivo: bruto, ...patch } = p.corpo as QuestaoPatch;
     const motivo = bruto?.trim() ?? '';
-    if (s.situacao === 'EmAplicacao' && (motivo.length < 3 || motivo.length > 500)) {
+    if (s.situacao === 'EmAplicacao' && !motivo) {
+      throw invalido({ motivo: ['Informe o motivo da alteração.'] });
+    }
+    if (motivo && (motivo.length < 3 || motivo.length > 500)) {
       throw invalido({ motivo: ['Informe o motivo (3 a 500 caracteres).'] });
     }
     validarPatch(s.prova!, questao, patch);
+    let mudou = false;
     for (const [campo, nome] of CAMPOS_HISTORICO) {
       const novo = patch[campo];
       if (novo === undefined || novo === questao[campo]) continue;
+      mudou = true;
+      // Sem motivo (rascunho) não há histórico.
+      if (!motivo) continue;
       s.historico.unshift({
         numero: questao.numero,
         campo: nome,
@@ -341,7 +357,8 @@ const rotaPatch: ModuloMock<EstadoAvaliacoes>['rotas'][number] = {
       });
     }
     Object.assign(questao, patch);
-    const recalcula = s.situacao === 'EmAplicacao' && s.cartoesLidos > 0;
+    const recalcula = mudou && s.situacao === 'EmAplicacao' && s.cartoesLidos > 0;
+    if (mudou) s.atualizadoEm = agora();
     rotaPatch.status = recalcula ? 202 : 200;
     const jobId = recalcula
       ? criarJob(p, {
@@ -382,6 +399,8 @@ export const avaliacoesMock: ModuloMock<EstadoAvaliacoes> = {
         clienteId: TENANT_PILOTO,
         unidadeIds: [UNIDADE_PILOTO],
         ativo: true,
+        criadoEm: DATA_PILOTO,
+        atualizadoEm: DATA_PILOTO,
         id: IDS_PILOTO.simulado7,
         codigo: 7,
         nome: 'Diagnóstica 1º bim.',
@@ -428,6 +447,7 @@ export const avaliacoesMock: ModuloMock<EstadoAvaliacoes> = {
                 periodoInicio: s.periodoInicio,
                 periodoFim: s.periodoFim,
                 situacao: s.situacao,
+                ativo: s.ativo,
                 qtdQuestoes: s.qtdQuestoes,
                 cartoesLidos: s.cartoesLidos,
                 quantidadeTurmas: turmas.length,
@@ -461,6 +481,8 @@ export const avaliacoesMock: ModuloMock<EstadoAvaliacoes> = {
           clienteId: p.ator.clienteId,
           unidadeIds,
           ativo: true,
+          criadoEm: agora(),
+          atualizadoEm: agora(),
           id: novoId(),
           codigo: Math.max(0, ...codigos) + 1,
           nome: dados.nome,
@@ -496,19 +518,16 @@ export const avaliacoesMock: ModuloMock<EstadoAvaliacoes> = {
         const s = paraEscrita(p);
         if (s.situacao === 'Encerrado') throw estadoInvalido('Simulado encerrado.');
         const { dados, turmas, unidadeIds } = validarSimulado(p);
-        const atuais = s.turmas
-          .map((t) => t.id)
-          .sort()
-          .join();
-        if (
-          turmas
+        const ids = (lista: TurmaDoSimulado[]) =>
+          lista
             .map((t) => t.id)
             .sort()
-            .join() !== atuais
-        ) {
-          if (s.situacao !== 'Rascunho') {
-            throw estadoInvalido('As turmas só mudam enquanto o simulado é rascunho.');
-          }
+            .join();
+        const mudaTurmas = ids(turmas) !== ids(s.turmas);
+        if (s.situacao !== 'Rascunho' && (mudaTurmas || dados.anoLetivo !== s.anoLetivo)) {
+          throw estadoInvalido('Turmas e ano letivo só mudam enquanto o simulado é rascunho.');
+        }
+        if (mudaTurmas) {
           s.turmas = turmas;
           s.unidadeIds = unidadeIds;
           marcarDesatualizados(s);
@@ -518,6 +537,7 @@ export const avaliacoesMock: ModuloMock<EstadoAvaliacoes> = {
           anoLetivo: dados.anoLetivo,
           periodoInicio: dados.periodoInicio,
           periodoFim: dados.periodoFim,
+          atualizadoEm: agora(),
         });
         return detalhe(p, s);
       },
@@ -527,9 +547,13 @@ export const avaliacoesMock: ModuloMock<EstadoAvaliacoes> = {
       padrao: /^\/simulados\/([^/]+)$/,
       perfil: 'AdminCliente',
       acao: (p) => {
-        const s = paraEscrita(p);
+        const s = achar(p);
+        if (p.ator.unidadeId) throw negado();
+        // Repetir a exclusão não é erro.
+        if (!s.ativo) return;
         if (s.situacao !== 'Rascunho') throw estadoInvalido('Só rascunhos podem ser excluídos.');
         s.ativo = false;
+        s.atualizadoEm = agora();
       },
     },
     {
@@ -611,16 +635,18 @@ export const avaliacoesMock: ModuloMock<EstadoAvaliacoes> = {
       perfil: 'Operador',
       status: 202,
       acao: (p) => {
-        const s = achar(p);
+        const s = exigirNaoExcluido(achar(p));
         if (s.situacao === 'Encerrado') throw estadoInvalido('Simulado encerrado.');
         const { tipo, turmaIds } = p.corpo as { tipo: TipoDocumento; turmaIds: string[] };
-        if (!s.prova) throw new MockErro(400, 'validacao', 'Defina a prova antes de gerar.');
+        if (!s.prova) {
+          throw invalido({ prova: ['Defina a prova antes de gerar os documentos.'] });
+        }
         if (tipo === 'Cartoes' && !templateDo(p, s.prova.templateId)?.temMaster) {
-          throw new MockErro(400, 'validacao', 'O template não tem a imagem master.');
+          throw invalido({ templateId: ['O template não tem a imagem master.'] });
         }
         const turmas = turmasDo(p, s).filter((t) => !turmaIds.length || turmaIds.includes(t.id));
         if (!turmas.length || turmas.some((t) => !t.alunos)) {
-          throw new MockErro(400, 'validacao', 'Há turma sem aluno elegível.');
+          throw invalido({ turmaIds: ['Há turma sem aluno elegível.'] });
         }
         const job = criarJob(p, {
           tipo: tipo === 'Cartoes' ? 'GerarCartoes' : 'GerarListaPresenca',

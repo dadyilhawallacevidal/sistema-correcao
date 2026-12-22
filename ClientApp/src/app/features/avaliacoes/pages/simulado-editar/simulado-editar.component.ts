@@ -36,6 +36,7 @@ export class SimuladoEditarComponent implements OnInit {
   protected readonly form = new SimuladoForm();
   protected readonly envio = new Envio();
   protected readonly situacao = signal<SituacaoSimulado | null>(null);
+  protected readonly excluido = signal(false);
 
   ngOnInit(): void {
     this.simulados.detalhe(this.id()).subscribe((s) => {
@@ -45,7 +46,8 @@ export class SimuladoEditarComponent implements OnInit {
         this.form.controls.turmaIds.disable();
         this.form.controls.anoLetivo.disable({ emitEvent: false });
       }
-      if (s.situacao === 'Encerrado') this.form.disable({ emitEvent: false });
+      if (s.situacao === 'Encerrado' || !s.ativo) this.form.disable({ emitEvent: false });
+      this.excluido.set(!s.ativo);
       this.situacao.set(s.situacao);
     });
   }

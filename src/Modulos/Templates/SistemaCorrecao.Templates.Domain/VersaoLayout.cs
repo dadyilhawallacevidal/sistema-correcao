@@ -1,0 +1,229 @@
+using SistemaCorrecao.Compartilhado.Dominio;
+using SistemaCorrecao.Compartilhado.Erros;
+
+namespace SistemaCorrecao.Templates.Domain;
+
+/// <summary>O que a extração (ou a carga inicial) apurou da geometria.</summary>
+public sealed record ResumoLayout(
+    int Largura,
+    int Altura,
+    int QtdQuestoes,
+    int QtdAlternativas,
+    int QtdFlags,
+    int QtdCodigoDeficiencia,
+    int CirculosIgnorados,
+    Area Qr);
+
+/// <summary>Chaves no armazenamento: a geometria é o documento do motor, guardado como arquivo.</summary>
+/// <param name="Layout">Chave do <c>layout.json</c>.</param>
+/// <param name="Referencia">Chave da referência de alinhamento.</param>
+/// <param name="Hash">SHA-256 do <c>layout.json</c>.</param>
+/// <param name="HashDoMaster">SHA-256 do master de onde saiu a geometria; nulo sem master (carga inicial).</param>
+public sealed record ArquivosDoLayout(string Layout, string Referencia, string Hash, string? HashDoMaster);
+
+/// <summary>Uma versão do layout de um template (<c>template_layout</c>). Publicada é imutável (RN-34).</summary>
+public sealed class VersaoLayout : EntidadeDeTenant
+{
+    private VersaoLayout()
+    {
+    }
+
+    private VersaoLayout(long templateId, int versao, SituacaoLayout situacao, OrigemLayout origem, string motivo, Area qr)
+    {
+        TemplateId = templateId;
+        Versao = versao;
+        Situacao = situacao;
+        Origem = origem;
+        Motivo = motivo.Trim();
+        DefinirQr(qr);
+    }
+
+    public long TemplateId { get; private set; }
+
+    public int Versao { get; private set; }
+
+    public SituacaoLayout Situacao { get; private set; }
+
+    public OrigemLayout Origem { get; private set; }
+
+    public string Motivo { get; private set; } = string.Empty;
+
+    public int Largura { get; private set; }
+
+    public int Altura { get; private set; }
+
+    public int QtdQuestoes { get; private set; }
+
+    public int QtdAlternativas { get; private set; }
+
+    public int QtdFlags { get; private set; }
+
+    public int QtdCodigoDeficiencia { get; private set; }
+
+    public int CirculosIgnorados { get; private set; }
+
+    /// <summary>O resumo confere com o cadastro; só assim publica.</summary>
+    public bool Consistente { get; private set; }
+
+    public int QrX { get; private set; }
+
+    public int QrY { get; private set; }
+
+    public int QrLargura { get; private set; }
+
+    public int QrAltura { get; private set; }
+
+    public string? ArquivoLayout { get; private set; }
+
+    public string? ArquivoReferencia { get; private set; }
+
+    public string? Hash { get; private set; }
+
+    /// <summary>SHA-256 do master de onde a geometria foi extraída.</summary>
+    public string? MasterHash { get; private set; }
+
+    public DateTime? PublicadoEm { get; private set; }
+
+    public long? PublicadoPor { get; private set; }
+
+    /// <summary>Motivo da falha da extração, sem dado pessoal.</summary>
+    public string? MensagemDeErro { get; private set; }
+
+    public Area Qr => new(QrX, QrY, QrLargura, QrAltura);
+
+    /// <summary>Há arquivos de geometria (extração concluída).</summary>
+    public bool TemGeometria => ArquivoLayout is not null && Situacao is not (SituacaoLayout.Extraindo or SituacaoLayout.Falhou);
+
+    public static VersaoLayout Extracao(long templateId, int versao, string motivo, Area qr)
+        => new(templateId, versao, SituacaoLayout.Extraindo, OrigemLayout.Extracao, motivo, qr);
+
+    /// <summary>Layout embutido do motor, já publicado (contrato, item 35).</summary>
+    public static VersaoLayout CargaInicial(
+        Template template, ResumoLayout resumo, ArquivosDoLayout arquivos, DateTime agora, long usuarioId)
+    {
+        var layout = new VersaoLayout(
+            template.Id, 1, SituacaoLayout.Publicada, OrigemLayout.CargaInicial, "Carga inicial", resumo.Qr);
+        layout.Aplicar(resumo, arquivos, template);
+        layout.PublicadoEm = agora;
+        layout.PublicadoPor = usuarioId;
+        return layout;
+    }
+
+    /// <summary>Reprocessamento do job: só de uma extração que falhou.</summary>
+    public void ReiniciarExtracao()
+    {
+        if (Situacao != SituacaoLayout.Falhou)
+        {
+            throw Erro.EstadoInvalido("Só uma extração que falhou pode ser refeita.");
+        }
+
+        Situacao = SituacaoLayout.Extraindo;
+        MensagemDeErro = null;
+    }
+
+    public void ConcluirExtracao(ResumoLayout resumo, ArquivosDoLayout arquivos, Template template)
+    {
+        ExigirExtraindo();
+        Aplicar(resumo, arquivos, template);
+        Situacao = SituacaoLayout.Rascunho;
+    }
+
+    public void Falhar(string mensagem)
+    {
+        ExigirExtraindo();
+        Situacao = SituacaoLayout.Falhou;
+        Consistente = false;
+        MensagemDeErro = mensagem.Length > RegrasTemplate.MensagemDeErroMaxima
+            ? mensagem[..RegrasTemplate.MensagemDeErroMaxima]
+            : mensagem;
+    }
+
+    /// <summary>Por que o layout não confere com o cadastro (ou por que falhou).</summary>
+    public IReadOnlyList<string> Divergencias(Template template)
+    {
+        if (Situacao == SituacaoLayout.Falhou)
+        {
+            return [MensagemDeErro ?? "A extração falhou."];
+        }
+
+        if (ArquivoLayout is null)
+        {
+            return [];
+        }
+
+        List<string> divergencias = [];
+        if (QtdQuestoes != template.QtdQuestoes)
+        {
+            divergencias.Add($"Cadastro tem {template.QtdQuestoes} questões; o layout tem {QtdQuestoes}.");
+        }
+
+        if (QtdAlternativas != template.QtdAlternativas)
+        {
+            divergencias.Add($"Cadastro tem {template.QtdAlternativas} alternativas; o layout tem {QtdAlternativas}.");
+        }
+
+        return divergencias;
+    }
+
+    /// <summary>Refaz <see cref="Consistente"/> quando o cadastro muda antes da primeira publicação.</summary>
+    public void Reavaliar(Template template) => Consistente = TemGeometria && Divergencias(template).Count == 0;
+
+    public void Publicar(Template template, DateTime agora, long usuarioId)
+    {
+        if (Situacao != SituacaoLayout.Rascunho || Divergencias(template).Count > 0)
+        {
+            throw Erro.EstadoInvalido("Só um rascunho consistente pode ser publicado.");
+        }
+
+        if (MasterHash != template.MasterHash)
+        {
+            throw Erro.EstadoInvalido(
+                "O master mudou depois desta extração.", "Extraia o layout de novo a partir do master atual.");
+        }
+
+        Situacao = SituacaoLayout.Publicada;
+        PublicadoEm = agora;
+        PublicadoPor = usuarioId;
+        Consistente = true;
+    }
+
+    /// <summary>Rascunho cuja geometria não é a do master atual do template.</summary>
+    public bool SuperadoPeloMaster(Template template)
+        => Situacao == SituacaoLayout.Rascunho && MasterHash != template.MasterHash;
+
+    /// <summary>A trava da única publicada de um template ativo é da aplicação (depende do template).</summary>
+    public void Arquivar()
+    {
+        if (Situacao is not (SituacaoLayout.Publicada or SituacaoLayout.Rascunho))
+        {
+            throw Erro.EstadoInvalido("Esta versão não pode ser arquivada.");
+        }
+
+        Situacao = SituacaoLayout.Arquivada;
+    }
+
+    private void ExigirExtraindo()
+    {
+        if (Situacao != SituacaoLayout.Extraindo)
+        {
+            throw Erro.EstadoInvalido("Não há extração em andamento nesta versão.");
+        }
+    }
+
+    private void Aplicar(ResumoLayout resumo, ArquivosDoLayout arquivos, Template template)
+    {
+        Largura = resumo.Largura;
+        Altura = resumo.Altura;
+        QtdQuestoes = resumo.QtdQuestoes;
+        QtdAlternativas = resumo.QtdAlternativas;
+        QtdFlags = resumo.QtdFlags;
+        QtdCodigoDeficiencia = resumo.QtdCodigoDeficiencia;
+        CirculosIgnorados = resumo.CirculosIgnorados;
+        DefinirQr(resumo.Qr);
+        (ArquivoLayout, ArquivoReferencia, Hash, MasterHash) =
+            (arquivos.Layout, arquivos.Referencia, arquivos.Hash, arquivos.HashDoMaster);
+        Consistente = Divergencias(template).Count == 0;
+    }
+
+    private void DefinirQr(Area qr) => (QrX, QrY, QrLargura, QrAltura) = (qr.X, qr.Y, qr.Largura, qr.Altura);
+}

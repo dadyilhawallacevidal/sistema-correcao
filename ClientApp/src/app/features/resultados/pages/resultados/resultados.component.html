@@ -8,6 +8,14 @@
     >
       Exportar CSV
     </button>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      [disabled]="exportando()"
+      (click)="exportarRecorte('xlsx')"
+    >
+      Exportar XLSX
+    </button>
   }
   @if (podeRecalcular()) {
     <button
@@ -54,8 +62,8 @@
     <app-grafico-distribuicao [distribuicao]="r.distribuicao" />
     <app-grafico-disciplinas [disciplinas]="notasDisciplinas()" />
   </div>
-  @if (r.questoes?.length) {
-    <app-grafico-questoes [questoes]="r.questoes!" />
+  @if (r.questoes.length) {
+    <app-grafico-questoes [questoes]="r.questoes" />
   }
 
   <app-abas [abas]="abas()" />

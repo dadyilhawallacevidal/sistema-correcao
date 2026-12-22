@@ -4,7 +4,12 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="ZXing.Net" />
     <ProjectReference Include="../SistemaCorrecao.Avaliacoes.Application/SistemaCorrecao.Avaliacoes.Application.csproj" />
+    <!-- Só para as FKs compostas entre módulos (RN-30) no mapeamento EF. -->
+    <ProjectReference Include="../../Cadastros/SistemaCorrecao.Cadastros.Domain/SistemaCorrecao.Cadastros.Domain.csproj" />
+    <ProjectReference Include="../../Templates/SistemaCorrecao.Templates.Domain/SistemaCorrecao.Templates.Domain.csproj" />
     <ProjectReference Include="../../../SistemaCorrecao.Infra.Dados/SistemaCorrecao.Infra.Dados.csproj" />
     <ProjectReference Include="../../../SistemaCorrecao.Compartilhado.Web/SistemaCorrecao.Compartilhado.Web.csproj" />
   </ItemGroup>

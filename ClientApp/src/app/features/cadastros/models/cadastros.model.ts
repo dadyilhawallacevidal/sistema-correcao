@@ -41,8 +41,8 @@ export interface Aluno extends AlunoRef {
   dataNascimento: string | null;
   situacao: SituacaoAluno;
   ativo: boolean;
-  /** Só na listagem. */
-  unidadeNome?: string;
+  turmaNome: string;
+  unidadeNome: string;
   criadoEm: string;
   atualizadoEm: string;
 }
@@ -122,6 +122,11 @@ export interface Importacao {
   erros: number;
   importadas: number;
   jobId: string | null;
+  nomeArquivo: string;
+  colunas: ColunaPlanilha[];
+  mapeamento: Mapeamento;
+  criadoEm: string;
+  atualizadoEm: string;
 }
 
 export interface MapeamentoRequest {

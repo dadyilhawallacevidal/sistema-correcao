@@ -62,7 +62,7 @@ export class ResultadoAlunoComponent {
   protected readonly titulo = computed(() => this.resultado()?.aluno.nome ?? 'Resultado do aluno');
   protected readonly descricao = computed(() => {
     const r = this.resultado();
-    return r ? `Matrícula ${r.aluno.matricula}` : '';
+    return r ? `Matrícula ${r.aluno.matricula} · ${r.turmaNome} · ${r.unidadeNome}` : '';
   });
   protected readonly motivo = computed(() => rotuloMotivo(this.resultado()?.motivo));
   protected readonly flags = computed(() => this.resultado()?.flags.map(rotuloFlag) ?? []);

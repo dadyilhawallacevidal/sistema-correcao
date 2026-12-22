@@ -517,6 +517,7 @@ function enviarLote(p: Pedido) {
   if (simuladoId && simuladoDe(p, simuladoId)?.situacao !== 'EmAplicacao') {
     throw estadoInvalido('O simulado não está em aplicação.');
   }
+  if (!arquivos.length) throw invalido({ arquivos: ['Envie ao menos um PDF.'] });
   const conferidos: ArquivoLote[] = arquivos.map((a) => {
     if (!a.nome.toLowerCase().endsWith('.pdf') || !a.tamanho) {
       return { nome: a.nome, aceito: false, motivo: 'O arquivo não é um PDF.' };
@@ -525,7 +526,7 @@ function enviarLote(p: Pedido) {
   });
   const aceitos = conferidos.filter((a) => a.aceito).length;
   if (!aceitos) {
-    throw new MockErro(400, 'nenhum-arquivo-valido', 'Nenhum arquivo é um PDF válido.');
+    throw invalido({ arquivos: [conferidos.map((a) => `${a.nome}: ${a.motivo}`).join(' ')] });
   }
 
   const loteId = novoId();
@@ -671,7 +672,14 @@ export const leituraMock: ModuloMock<EstadoLeitura> = {
     }),
     rota('GET', /^\/lotes\/([^/]+)$/, (p) => {
       const lote = loteDoAtor(p);
-      return { ...resumoLote(p, lote), jobId: lote.jobId, arquivos: lote.arquivos };
+      return {
+        ...resumoLote(p, lote),
+        jobId: lote.jobId,
+        arquivos: lote.arquivos,
+        simuladoNome: simuladoDe(p, lote.simuladoId)?.nome ?? null,
+        enviadoPor: lote.enviadoPor,
+        criadoEm: lote.criadoEm,
+      };
     }),
     rota(
       'POST',

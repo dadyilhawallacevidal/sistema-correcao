@@ -87,8 +87,13 @@ public static class Erro
         => new(409, "duplicado", "Registro duplicado.", detalhe);
 
     /// <summary>Transição ou edição não permitida no estado atual; o título diz o motivo.</summary>
-    public static ErroAplicacaoException EstadoInvalido(string titulo, string? detalhe = null)
-        => new(409, "estado-invalido", titulo, detalhe);
+    public static ErroAplicacaoException EstadoInvalido(
+        string titulo, string? detalhe = null, IReadOnlyDictionary<string, string[]>? errors = null)
+        => new(409, "estado-invalido", titulo, detalhe, errors);
+
+    /// <summary>Desativar turma que ainda tem aluno ativo (adendo 1 do piloto).</summary>
+    public static ErroAplicacaoException TurmaComAlunos()
+        => new(409, "turma-com-alunos", "A turma tem alunos ativos.");
 
     /// <summary>A operação exige confirmação porque há pendências.</summary>
     public static ErroAplicacaoException Pendencias(string titulo, string? detalhe = null)

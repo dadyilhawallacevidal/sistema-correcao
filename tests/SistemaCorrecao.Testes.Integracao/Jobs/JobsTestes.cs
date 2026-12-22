@@ -1,8 +1,13 @@
 using System.Collections.Concurrent;
+using Hangfire;
+using Hangfire.Common;
+using Hangfire.States;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Jobs;
+using SistemaCorrecao.Infra.Dados;
 
 namespace SistemaCorrecao.Testes.Integracao.Jobs;
 
@@ -188,6 +193,49 @@ public sealed class JobsTestes(ApiFixture api) : TesteDeApi(api)
 
         var semNada = await http.Enviar("POST", $"/jobs/{id}/reprocessar").Json(409);
         Assert.Equal("estado-invalido", semNada.Texto("codigo"));
+    }
+
+    /// <summary>Servidor de jobs que recusa enquanto está fora do ar.</summary>
+    private sealed class ClienteInstavel : IBackgroundJobClient
+    {
+        public bool ForaDoAr { get; set; } = true;
+
+        public string Create(Job job, IState state)
+            => ForaDoAr ? throw new InvalidOperationException("fila fora do ar") : Guid.NewGuid().ToString("N");
+
+        public bool ChangeState(string jobId, IState state, string expectedState) => true;
+    }
+
+    [Fact]
+    public async Task Falha_ao_entregar_nao_deixa_job_orfao_que_o_reaproveitamento_devolveria()
+    {
+        var cliente = new ClienteInstavel();
+        await using var fabrica = Api.FabricaCom(s => s.AddSingleton<IBackgroundJobClient>(cliente));
+        var referencia = Guid.NewGuid();
+        Task<(Guid Job, long Tenant)> Pedir()
+            => EnfileirarAsync(fabrica, M.A1.Admin, M.A1, "ok", referencia: referencia, reaproveitar: true);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(Pedir);
+        var vazia = await fabrica.Como(M.A1.Admin.Http).Enviar("GET", $"/jobs?referenciaId={referencia}").Json(200);
+        Assert.Equal(0, vazia.Em("total").GetInt32());
+
+        cliente.ForaDoAr = false;
+        var (id, _) = await Pedir();
+        var (repetido, _) = await Pedir();
+        Assert.Equal(id, repetido);
+
+        // Reprocessar com o servidor fora do ar devolve o job a Falhou, e dá para tentar de novo.
+        await using var escopo = await fabrica.EscopoDoClienteAsync(M.A1.Admin, M.A1);
+        var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+        var gravado = await db.Set<SistemaCorrecao.Jobs.Domain.Job>().SingleAsync(j => j.PublicId == id, Ct);
+        gravado.Falhar("Falhou na execução.", DateTime.UtcNow);
+        await db.SaveChangesAsync(Ct);
+
+        cliente.ForaDoAr = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => escopo.ServiceProvider.GetRequiredService<IFilaJobs>().ReprocessarAsync(id, Ct));
+        var devolvido = await fabrica.Como(M.A1.Admin.Http).Enviar("GET", $"/jobs/{id}").Json(200);
+        Assert.Equal(("Falhou", "Não foi possível enfileirar."), (devolvido.Texto("estado"), devolvido.Texto("erro")));
     }
 
     [Fact]

@@ -16,7 +16,7 @@ export type { EstadoCartao, EstadoLote, SituacaoAlerta, SituacaoSimulado };
 export const LIMITES_LOTE = {
   quantidadeMaxima: 20,
   tamanhoMaximo: 100 * 1024 * 1024,
-  tamanhoTotalMaximo: 500 * 1024 * 1024,
+  tamanhoTotalMaximo: 200 * 1024 * 1024,
   paginasMaximas: 2000,
 };
 
@@ -66,6 +66,9 @@ export interface LoteDetalhe {
   jobId: string | null;
   contadores: Partial<ContadoresLote>;
   arquivos: ArquivoLote[];
+  simuladoNome: string | null;
+  enviadoPor: string;
+  criadoEm: string;
 }
 
 export interface FiltroLotes extends ParametrosListagem {
@@ -140,7 +143,7 @@ export interface FlagCartao {
   /** `null` = pendente. */
   marcada: boolean | null;
   pendente?: boolean;
-  preenchimento?: number;
+  preenchimento?: number | null;
 }
 
 export interface LeituraCartao {
@@ -164,8 +167,8 @@ export interface CartaoDetalhe {
   leitura: LeituraCartao | null;
   questoes: QuestaoCartao[];
   flags: FlagCartao[];
-  /** O contrato só mostra `null`; presume-se o formato de `GET /alertas`, sem garantia dos demais campos. */
-  alerta: (Pick<Alerta, 'tipo' | 'motivo'> & Partial<Alerta>) | null;
+  /** O mesmo objeto de um item de `GET /alertas` (adendo, Leitura 2). */
+  alerta: Alerta | null;
 }
 
 /** `GET /cartoes/{id}/imagem?tipo=`. */
@@ -244,7 +247,8 @@ export interface CartaoDescartado {
 }
 
 export interface TornarValidoResposta extends CartaoAceito {
-  substituido: string;
+  /** Cartão que valia antes; `null` quando não havia. */
+  substituido: string | null;
 }
 
 export interface ReprocessarCartaoRequest {

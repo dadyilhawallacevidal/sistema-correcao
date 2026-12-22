@@ -40,10 +40,12 @@ public static class RegistroDeHangfire
 
         services.AddScoped<IFilaJobs, FilaJobs>();
         services.AddScoped<ExecutorDeJob>();
+        services.AddScoped<ExecutorDeTarefasDiarias>();
 
         var configurado = configuracao.GetSection(OpcoesJobs.Secao).Get<OpcoesJobs>() ?? new OpcoesJobs();
         if (configurado.Servidor)
         {
+            services.AddHostedService<AgendamentoDasTarefasDiarias>();
             services.AddHangfireServer((_, servidor) =>
             {
                 servidor.Queues = [configurado.Fila];

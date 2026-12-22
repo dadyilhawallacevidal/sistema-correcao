@@ -27,10 +27,14 @@ import { GraficoDistribuicaoComponent } from '../../components/grafico-distribui
 import { GraficoQuestoesComponent } from '../../components/grafico-questoes.component';
 import { ResumoGeralComponent } from '../../components/resumo-geral.component';
 import { ResultadosFiltroForm, SelecaoResultados } from '../../forms/resultados-filtro.form';
-import { ResultadoAluno, ResumoTurma, ResumoUnidade } from '../../models/resultados.model';
+import {
+  ResultadoAluno,
+  ResumoSimulado,
+  ResumoTurma,
+  ResumoUnidade,
+} from '../../models/resultados.model';
 import { colunasAlunos, colunasTurmas, colunasUnidades } from '../../resultados.colunas';
-import { ResumoComQuestoes } from '../../resultados.extensoes';
-import { ResultadosService } from '../../services/resultados.service';
+import { FormatoExportacao, ResultadosService } from '../../services/resultados.service';
 
 type Visao = 'turmas' | 'unidades' | 'alunos';
 
@@ -73,7 +77,7 @@ export class ResultadosComponent implements OnInit {
 
   protected readonly form = new ResultadosFiltroForm();
   protected readonly simulado = signal<SimuladoDetalhe | null>(null);
-  protected readonly resumo = signal<ResumoComQuestoes | null>(null);
+  protected readonly resumo = signal<ResumoSimulado | null>(null);
   protected readonly erro = signal('');
   protected readonly jobId = signal<string | null>(null);
   protected readonly exportando = signal(false);
@@ -154,6 +158,7 @@ export class ResultadosComponent implements OnInit {
       executar: (t) => this.navegar({ turmaId: t.turmaId, visao: 'alunos' }),
     },
     { rotulo: 'Exportar CSV', executar: (t) => this.exportar({ turmaId: t.turmaId }) },
+    { rotulo: 'Exportar XLSX', executar: (t) => this.exportar({ turmaId: t.turmaId }, 'xlsx') },
   ];
   protected readonly acoesUnidades: AcaoLinha<ResumoUnidade>[] = [
     {
@@ -227,17 +232,20 @@ export class ResultadosComponent implements OnInit {
       .subscribe(() => this.selecionar(this.form.selecao));
   }
 
-  protected exportar(filtro: { unidadeId?: string; turmaId?: string }): void {
+  protected exportar(
+    filtro: { unidadeId?: string; turmaId?: string },
+    formato: FormatoExportacao = 'csv',
+  ): void {
     if (this.exportando()) return;
     this.exportando.set(true);
     this.resultados
-      .exportar(this.simuladoId()!, filtro)
+      .exportar(this.simuladoId()!, filtro, formato)
       .pipe(finalize(() => this.exportando.set(false)))
       .subscribe({ error: () => undefined });
   }
 
-  protected exportarRecorte(): void {
-    this.exportar({ unidadeId: this.unidadeId(), turmaId: this.turmaId() });
+  protected exportarRecorte(formato: FormatoExportacao = 'csv'): void {
+    this.exportar({ unidadeId: this.unidadeId(), turmaId: this.turmaId() }, formato);
   }
 
   protected async recalcular(): Promise<void> {
@@ -260,7 +268,7 @@ export class ResultadosComponent implements OnInit {
 
   private carregar(
     id: string,
-  ): Observable<{ simulado: SimuladoDetalhe; resumo: ResumoComQuestoes } | null> {
+  ): Observable<{ simulado: SimuladoDetalhe; resumo: ResumoSimulado } | null> {
     const context = new HttpContext().set(SEM_TOAST, true);
     return forkJoin({
       simulado: this.fontes.simulados().obter(id) as Observable<SimuladoDetalhe>,
@@ -274,7 +282,7 @@ export class ResultadosComponent implements OnInit {
   }
 
   /** Recálculo iniciado em outra visita: volta a acompanhar (`/jobs` exige Operador). */
-  private retomarRecalculo(resumo: ResumoComQuestoes): void {
+  private retomarRecalculo(resumo: ResumoSimulado): void {
     if (!resumo.recalculando || this.jobId() || !temPerfilMinimo(this.auth.perfil(), 'Operador')) {
       return;
     }

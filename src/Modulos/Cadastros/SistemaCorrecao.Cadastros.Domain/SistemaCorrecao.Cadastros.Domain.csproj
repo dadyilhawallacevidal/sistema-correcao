@@ -4,5 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../SistemaCorrecao.Compartilhado/SistemaCorrecao.Compartilhado.csproj" />
+    <!-- Só os enums que o domínio e os DTOs compartilham. -->
+    <ProjectReference Include="../SistemaCorrecao.Cadastros.Contracts/SistemaCorrecao.Cadastros.Contracts.csproj" />
   </ItemGroup>
 </Project>

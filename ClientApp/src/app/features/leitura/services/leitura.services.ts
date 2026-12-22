@@ -3,7 +3,7 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, of, switchMap } from 'rxjs';
 import { environment } from '@env/environment';
-import { Pagina, ParametrosListagem, TAMANHO_MAXIMO } from '@shared/models/pagina.model';
+import { Pagina, ParametrosListagem } from '@shared/models/pagina.model';
 import { DownloadService } from '@shared/services/download.service';
 import { parametrosHttp } from '@shared/services/recurso.service';
 import { ProgressoEnvio, enviarComProgresso } from '@shared/utils/envio-arquivo';
@@ -106,21 +106,9 @@ export class CartoesService {
   }
 
   private buscarProximo(filtro: FiltroFila, depoisDe?: number): Observable<ProximoRevisao | null> {
-    const { turmaId, ...demais } = filtro;
-    if (!turmaId) {
-      return this.http.get<ProximoRevisao | null>(
-        `${environment.apiUrl}/revisao/proximo`,
-        consulta({ ...demais, depoisDe }),
-      );
-    }
-    // `/revisao/proximo` não filtra por turma: escolhe na listagem (até 100 cartões).
-    return this.listar({ ...filtro, estado: 'RequerRevisao', tamanho: TAMANHO_MAXIMO }).pipe(
-      map(({ itens, total }) => {
-        const achado = itens
-          .filter((c) => c.numero > (depoisDe ?? 0))
-          .sort((a, b) => a.numero - b.numero)[0];
-        return achado ? { cartaoId: achado.id, numero: achado.numero, restantes: total } : null;
-      }),
+    return this.http.get<ProximoRevisao | null>(
+      `${environment.apiUrl}/revisao/proximo`,
+      consulta({ ...filtro, depoisDe }),
     );
   }
 

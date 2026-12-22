@@ -140,6 +140,10 @@ describe('SimuladosService (mock)', () => {
       service.editarQuestao(id, 2, { anulada: true, motivo: 'Duas corretas.' }),
     );
     expect(comCartoes.jobId).toBeTruthy();
+    const semMudanca = await obter(
+      service.editarQuestao(id, 2, { anulada: true, motivo: 'De novo.' }),
+    );
+    expect(semMudanca.jobId).toBeNull();
     const historico = await obter(service.historico(id));
     expect(historico.itens.map((h) => [h.numero, h.campo, h.valorNovo])).toEqual([
       [2, 'Anulada', 'Sim'],
@@ -171,5 +175,29 @@ describe('SimuladosService (mock)', () => {
     expect((await obter(service.listar())).total).toBe(1);
     await expect(obter(service.prova(id))).rejects.toMatchObject({ status: 403 });
     await expect(obter(service.criar(dados))).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('keeps an excluded exam readable and refuses writing to it', async () => {
+    await entrar(GESTOR);
+    const criado = await obter(service.criar(dados));
+    await obter(service.salvarProva(criado.id, prova()));
+    await obter(service.editarQuestao(criado.id, 1, { gabarito: 'B' }));
+    expect((await obter(service.historico(criado.id))).total).toBe(0);
+
+    await obter(service.desativar(criado.id));
+    await obter(service.desativar(criado.id));
+    expect(await obter(service.detalhe(criado.id))).toMatchObject({
+      ativo: false,
+      cartoesLidos: 0,
+      pendenciasRevisao: 0,
+      criadoEm: expect.any(String),
+      atualizadoEm: expect.any(String),
+    });
+    const excluido = { status: 409, error: { title: 'O simulado foi excluído.' } };
+    await expect(obter(service.atualizar(criado.id, dados))).rejects.toMatchObject(excluido);
+    await expect(obter(service.salvarProva(criado.id, prova()))).rejects.toMatchObject(excluido);
+    await expect(
+      obter(service.gerarDocumentos(criado.id, { tipo: 'Cartoes', turmaIds: [] })),
+    ).rejects.toMatchObject(excluido);
   });
 });
