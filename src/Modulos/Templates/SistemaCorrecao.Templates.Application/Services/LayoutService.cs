@@ -16,6 +16,7 @@ namespace SistemaCorrecao.Templates.Application.Services;
 public sealed class LayoutService(
     AcessoTemplates acesso,
     IVersaoLayoutRepositorio layouts,
+    IPosicaoRepositorio posicoes,
     IArmazenamentoArquivos armazenamento,
     IMotorDeLayout motor,
     IFilaJobs fila,
@@ -91,6 +92,12 @@ public sealed class LayoutService(
         var template = await acesso.ObterAsync(templateId, ct);
         acesso.ExigirEscrita();
         var layout = await acesso.ObterLayoutAsync(template, versao, ct);
+        // Só o rascunho pode ser publicado; nos demais estados quem recusa é o domínio.
+        if (layout.Situacao == SituacaoLayout.Rascunho)
+        {
+            await ExigirPosicoesValidasAsync(template, layout, ct);
+        }
+
         var agora = relogio.GetUtcNow().UtcDateTime;
 
         await unidadeDeTrabalho.EmTransacaoAsync(
@@ -130,6 +137,28 @@ public sealed class LayoutService(
         await acesso.AuditarAsync(TiposAuditoria.Alteracao, $"template {template.CodigoQr}: layout {versao} arquivado", ct);
 
         return layout.ToArquivamentoResponse();
+    }
+
+    /// <summary>As posições foram conferidas contra o layout de antes: confere de novo contra este.</summary>
+    private async Task ExigirPosicoesValidasAsync(Template template, VersaoLayout layout, CancellationToken ct)
+    {
+        var gravadas = (await posicoes.ListarAsync(template.Id, ct)).Select(p => p.Valor);
+        var completas = RegrasPosicao.Completar(gravadas, layout.Qr);
+        var geometria = await GeometriaDaPaginaHelper.LerAsync(armazenamento, motor, template, layout, ct);
+        var erros = RegrasPosicao.Validar(completas, geometria);
+        if (erros.Count == 0)
+        {
+            return;
+        }
+
+        var porCampo = completas
+            .Select((posicao, i) => (posicao.Campo, Erro: erros.GetValueOrDefault($"posicoes[{i}]")))
+            .Where(p => p.Erro is not null)
+            .ToList();
+        throw Erro.EstadoInvalido(
+            "Há posições inválidas neste layout.",
+            string.Join(' ', porCampo.Select(p => $"{p.Campo}: {p.Erro}")),
+            porCampo.ToDictionary(p => $"posicoes.{p.Campo}", p => new[] { p.Erro! }));
     }
 
     /// <summary>Sem job, a versão não pode ficar "Extraindo": travaria as próximas extrações.</summary>

@@ -96,6 +96,19 @@ public sealed class PosicaoTestes
         => Assert.Equal(vale, RegrasPosicao.Validar([Nome(700, 180, 100, 70, fonte)], Geometria).Count == 0);
 
     [Fact]
+    public void Posicoes_omitidas_sao_conferidas_no_padrao()
+    {
+        // Bolha sob a posição padrão da matrícula.
+        var geometria = Geometria with { Bolhas = [new Circulo(720, 290, 22)] };
+
+        var erros = RegrasPosicao.ValidarConjunto([Nome(700, 180, 100, 70)], geometria);
+
+        Assert.Equal(("posicoes.Matricula", "Posição padrão: Sobre uma bolha do layout."), (erros.Keys.Single(), erros.Values.Single()));
+        Assert.Empty(RegrasPosicao.ValidarConjunto(
+            [new Posicao(CampoDoCartao.Matricula, new Area(1500, 270, 100, 60), 11)], geometria));
+    }
+
+    [Fact]
     public void Qr_fora_da_regiao_do_layout_e_campo_repetido()
     {
         var qr = new Posicao(CampoDoCartao.Qr, new Area(100, 100, 600, 600), null);

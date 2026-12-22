@@ -75,8 +75,25 @@ public static class RegrasPosicao
 
     /// <summary>Erros por item (<c>posicoes[i]</c>): fora da página, sobre bolha ou QR fora da região do layout.</summary>
     public static IReadOnlyDictionary<string, string> Validar(IReadOnlyList<Posicao> posicoes, GeometriaDaPagina geometria)
+        => Erros(posicoes, geometria).ToDictionary(e => $"posicoes[{e.Indice}]", e => e.Mensagem);
+
+    /// <summary>
+    /// As cinco, com as omitidas no padrão: as informadas respondem por item (<c>posicoes[i]</c>) e as padrão,
+    /// pelo campo (<c>posicoes.Nome</c>).
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ValidarConjunto(
+        IReadOnlyList<Posicao> informadas, GeometriaDaPagina geometria)
     {
-        Dictionary<string, string> erros = [];
+        var campos = informadas.Select(p => p.Campo).ToHashSet();
+        List<Posicao> todas = [.. informadas, .. Padroes(geometria.Qr).Where(p => !campos.Contains(p.Campo))];
+        return Erros(todas, geometria).ToDictionary(
+            e => e.Indice < informadas.Count ? $"posicoes[{e.Indice}]" : $"posicoes.{todas[e.Indice].Campo}",
+            e => e.Indice < informadas.Count ? e.Mensagem : $"Posição padrão: {e.Mensagem}");
+    }
+
+    private static IEnumerable<(int Indice, string Mensagem)> Erros(
+        IReadOnlyList<Posicao> posicoes, GeometriaDaPagina geometria)
+    {
         HashSet<CampoDoCartao> vistos = [];
         for (var i = 0; i < posicoes.Count; i++)
         {
@@ -106,10 +123,8 @@ public static class RegrasPosicao
 
             if (erro is not null)
             {
-                erros[$"posicoes[{i}]"] = erro;
+                yield return (i, erro);
             }
         }
-
-        return erros;
     }
 }

@@ -80,4 +80,32 @@ public sealed class CalibracaoEPosicoesTestes(ApiFixture api) : TesteDeTemplates
         Assert.Equal(280, porCampo["Matricula"].Em("y").GetInt32());
         Assert.Equal(100, porCampo["Qr"].Em("x").GetInt32());
     }
+
+    [Fact]
+    public async Task Posicoes_sao_conferidas_de_novo_ao_publicar()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(M.A1.Admin.Http);
+        var id = await CriarAsync(http);
+        var bolha = Embutido.Questoes[0].Alternativas[0];
+        // Sem layout não há bolhas: a posição é aceita.
+        await http.Enviar("PUT", $"/templates/{id}/posicoes", new
+        {
+            posicoes = new object[]
+            {
+                new { campo = "Turma", x = (int)bolha.X - 10, y = (int)bolha.Y - 10, largura = 20, altura = 20 },
+            },
+        }).Json(200);
+        await http.Enviar("PUT", $"/templates/{id}/master", Png(Master)).Json(200);
+        await ExtrairAsync(http, id, "Primeira extração", "Concluido");
+
+        var erro = await http.Enviar("POST", $"/templates/{id}/layouts/1/publicar").Json(409);
+
+        Assert.Equal("estado-invalido", erro.Texto("codigo"));
+        Assert.Equal(["posicoes.Turma"], erro.Em("errors").EnumerateObject().Select(p => p.Name));
+        Assert.Equal("Rascunho", (await http.Enviar("GET", $"/templates/{id}/layouts/1").Json(200)).Texto("situacao"));
+
+        await http.Enviar("PUT", $"/templates/{id}/posicoes", new { posicoes = Array.Empty<object>() }).Json(200);
+        await http.Enviar("POST", $"/templates/{id}/layouts/1/publicar").Json(200);
+    }
 }

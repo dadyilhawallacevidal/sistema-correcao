@@ -4,6 +4,7 @@ using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Persistencia;
 using SistemaCorrecao.Templates.Application.Extensions.DomainExtensions;
 using SistemaCorrecao.Templates.Application.Factories;
+using SistemaCorrecao.Templates.Application.Helpers;
 using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Contracts;
 using SistemaCorrecao.Templates.Domain;
@@ -26,7 +27,8 @@ public sealed class PosicaoService(
         var referencia = await layouts.DeReferenciaAsync(template.Id, ct);
         var informadas = request.Posicoes!.Select(p => p.ToDomain()).ToList();
 
-        var erros = RegrasPosicao.Validar(informadas, await GeometriaAsync(template, referencia, ct));
+        var geometria = await GeometriaDaPaginaHelper.LerAsync(armazenamento, motor, template, referencia, ct);
+        var erros = RegrasPosicao.ValidarConjunto(informadas, geometria);
         if (erros.Count > 0)
         {
             throw Erro.Validacao(erros.ToDictionary(e => e.Key, e => new[] { e.Value }));
@@ -55,18 +57,5 @@ public sealed class PosicaoService(
 
         return new PosicoesResponse(
             [.. RegrasPosicao.Completar(informadas, referencia?.Qr).Select(p => p.ToResponse())]);
-    }
-
-    private async Task<GeometriaDaPagina> GeometriaAsync(Template template, VersaoLayout? layout, CancellationToken ct)
-    {
-        if (layout is null)
-        {
-            var altura = template.MasterAltura ?? RegrasTemplate.AlturaPadrao;
-            return new GeometriaDaPagina(new Area(0, 0, RegrasTemplate.LarguraNormalizada, altura), null, []);
-        }
-
-        var json = await armazenamento.LerBytesAsync(layout.ArquivoLayout!, ct) ?? throw Erro.NaoEncontrado();
-        return new GeometriaDaPagina(
-            new Area(0, 0, layout.Largura, layout.Altura), layout.Qr, motor.Bolhas(System.Text.Encoding.UTF8.GetString(json)));
     }
 }
