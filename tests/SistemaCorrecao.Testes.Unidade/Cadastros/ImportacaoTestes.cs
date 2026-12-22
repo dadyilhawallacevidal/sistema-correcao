@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using SistemaCorrecao.Cadastros.Application.Jobs;
 using SistemaCorrecao.Cadastros.Contracts;
@@ -5,6 +6,7 @@ using SistemaCorrecao.Cadastros.Domain;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Jobs;
+using SistemaCorrecao.Tenancy.Domain;
 using SistemaCorrecao.Testes.Unidade.Apoio;
 using Xunit;
 
@@ -158,6 +160,64 @@ public class ImportacaoTestes
             () => _c.ImportacaoService.ConfirmarAsync(importacao.PublicId, new ConfirmarImportacaoRequest(null), Ct));
 
         Assert.Equal("estado-invalido", erro.Codigo);
+    }
+
+    private ImportacaoAlunos ParaExpurgo(EstadoImportacao estado)
+    {
+        var importacao = Importacao(estado);
+        _c.Clientes.ObterPorIdAsync(CenarioDeCadastros.Tenant, Arg.Any<CancellationToken>())
+            .Returns(new Cliente(1, "Cliente A", "cliente-a", "a.app", Tema.Vazio));
+        _c.Importacoes.ListarParaExpurgoAsync(default, default, default)
+            .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<ImportacaoAlunos>>([importacao]));
+        return importacao;
+    }
+
+    private void ArquivoNaoApaga()
+        => _c.Armazenamento.ApagarAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new IOException("disco cheio")));
+
+    [Theory]
+    [InlineData(EstadoImportacao.Enviada)]
+    [InlineData(EstadoImportacao.Validada)]
+    public async Task Expurgo_CancelaAAbandonadaEApagaOArquivoAntesDeMarcar(EstadoImportacao estado)
+    {
+        var importacao = ParaExpurgo(estado);
+
+        await _c.ImportacaoService.ExecutarAsync(Ct);
+
+        var agora = _c.Relogio.GetUtcNow().UtcDateTime;
+        await _c.Importacoes.Received(1).ListarParaExpurgoAsync(agora.AddDays(-30), agora.AddDays(-7), Ct);
+        Assert.Equal((EstadoImportacao.Cancelada, true), (importacao.Estado, importacao.ConteudoApagado));
+        Received.InOrder(() =>
+        {
+            _c.Armazenamento.ApagarAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+            _c.Importacoes.ApagarConteudoAsync(50, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task Expurgo_SemConseguirApagarOArquivo_NaoMarcaERegistraOLog()
+    {
+        var importacao = ParaExpurgo(EstadoImportacao.Validada);
+        ArquivoNaoApaga();
+
+        await _c.ImportacaoService.ExecutarAsync(Ct);
+
+        Assert.Equal((EstadoImportacao.Validada, false), (importacao.Estado, importacao.ConteudoApagado));
+        await _c.Importacoes.DidNotReceiveWithAnyArgs().ApagarConteudoAsync(default, default);
+        Assert.Equal([LogLevel.Error], _c.Log.Niveis);
+    }
+
+    [Fact]
+    public async Task Cancelar_SemConseguirApagarOArquivo_CancelaSemMarcarComoExpurgada()
+    {
+        var importacao = ParaExpurgo(EstadoImportacao.Validada);
+        ArquivoNaoApaga();
+
+        await _c.ImportacaoService.CancelarAsync(importacao.PublicId, Ct);
+
+        Assert.Equal((EstadoImportacao.Cancelada, false), (importacao.Estado, importacao.ConteudoApagado));
+        await _c.Trabalho.Received().SalvarAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

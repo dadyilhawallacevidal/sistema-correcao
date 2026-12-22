@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using SistemaCorrecao.Cadastros.Application.Extensions.DomainExtensions;
 using SistemaCorrecao.Cadastros.Application.Factories;
 using SistemaCorrecao.Cadastros.Application.Helpers;
@@ -31,13 +32,17 @@ public sealed class ImportacaoService(
     IUnidadeDeTrabalho trabalho,
     IRegistroAuditoria auditoria,
     IContextoAtual contexto,
-    TimeProvider relogio) : IImportacaoService, ITarefaDiaria
+    TimeProvider relogio,
+    ILogger<ImportacaoService> log) : IImportacaoService, ITarefaDiaria
 {
     /// <summary>Tipo de referência dos jobs de importação.</summary>
     public const string Referencia = "Importacao";
 
     /// <summary>Quanto tempo as linhas e o arquivo ficam guardados depois do fim.</summary>
     public static readonly TimeSpan Retencao = TimeSpan.FromDays(30);
+
+    /// <summary>Depois disso, o que ficou em <c>Enviada</c> ou <c>Validada</c> é abandonado e sai.</summary>
+    public static readonly TimeSpan RetencaoDaAbandonada = TimeSpan.FromDays(7);
 
     private long Tenant => contexto.TenantId ?? throw Erro.ClienteAtivoObrigatorio();
 
@@ -169,6 +174,7 @@ public sealed class ImportacaoService(
     {
         var importacao = await ObterVisivelAsync(id, ct);
         importacao.Cancelar(Agora);
+        await trabalho.SalvarAsync(ct);
         await ApagarConteudoAsync(importacao, ct);
     }
 
@@ -176,29 +182,48 @@ public sealed class ImportacaoService(
     public Task ExecutarAsync(CancellationToken ct) => ExpurgarAsync(ct);
 
     /// <summary>
-    /// Minimização de dados: apaga linhas e arquivo do que terminou há mais de <see cref="Retencao"/>.
-    /// Roda uma vez por dia e também a cada envio.
+    /// Minimização de dados: apaga linhas e arquivo do que terminou há mais de <see cref="Retencao"/> e cancela o
+    /// que foi abandonado há mais de <see cref="RetencaoDaAbandonada"/>. Roda uma vez por dia e também a cada envio.
     /// </summary>
     private async Task ExpurgarAsync(CancellationToken ct)
     {
-        foreach (var antiga in await importacoes.ListarParaExpurgoAsync(Agora - Retencao, ct))
+        foreach (var antiga in await importacoes.ListarParaExpurgoAsync(
+            Agora - Retencao, Agora - RetencaoDaAbandonada, ct))
         {
             await ApagarConteudoAsync(antiga, ct);
         }
     }
 
+    /// <summary>
+    /// O arquivo sai primeiro: se não puder ser apagado, a importação não é marcada e a próxima rodada tenta de
+    /// novo.
+    /// </summary>
     private async Task ApagarConteudoAsync(ImportacaoAlunos importacao, CancellationToken ct)
     {
+        try
+        {
+            await arquivo.ApagarAsync(importacao.PublicId, ct);
+        }
+        catch (Exception excecao) when (excecao is not OperationCanceledException)
+        {
+            log.LogError(excecao, "O arquivo da importação {Importacao} não foi apagado.", importacao.PublicId);
+            return;
+        }
+
         await trabalho.EmTransacaoAsync(
             async () =>
             {
+                if (importacao.Estado is EstadoImportacao.Enviada or EstadoImportacao.Validada)
+                {
+                    importacao.Cancelar(Agora);
+                }
+
                 await importacoes.ApagarConteudoAsync(importacao.Id, ct);
                 importacao.MarcarConteudoApagado();
                 await trabalho.SalvarAsync(ct);
                 return true;
             },
             ct);
-        await arquivo.ApagarAsync(importacao.PublicId, ct);
     }
 
     private async Task<IReadOnlyDictionary<CampoImportacao, string>> ValidarAsync(

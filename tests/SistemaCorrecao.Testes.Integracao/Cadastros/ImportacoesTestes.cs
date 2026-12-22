@@ -208,6 +208,46 @@ public sealed class ImportacoesTestes(ApiFixture api) : TesteDeApi(api)
     }
 
     [Fact]
+    public async Task A_rodada_diaria_cancela_e_expurga_a_importacao_abandonada_ha_mais_de_7_dias()
+    {
+        await Admin.CriarTurmaAsync(M.A1.Unidade1);
+        var enviada = await Admin.EnviarPlanilhaAsync(Linha("E-1"));
+        var validada = await Admin.EnviarPlanilhaAsync(Linha("V-1"));
+        await Admin.ValidarImportacaoAsync(validada);
+        var recente = await Admin.EnviarPlanilhaAsync(Linha("R-1"));
+        await using (var escopo = await Api.Fabrica.EscopoDoClienteAsync(M.A1.Admin, M.A1))
+        {
+            var importacoes = escopo.ServiceProvider.GetRequiredService<AppDbContext>().Set<ImportacaoAlunos>();
+            async Task Envelhecer(string id, int dias)
+            {
+                var criadoEm = DateTime.UtcNow.AddDays(-dias);
+                await importacoes.Where(i => i.PublicId == Guid.Parse(id))
+                    .ExecuteUpdateAsync(s => s.SetProperty(i => i.CriadoEm, criadoEm), Ct);
+            }
+
+            await Envelhecer(enviada, 8);
+            await Envelhecer(validada, 8);
+            await Envelhecer(recente, 6);
+        }
+
+        await using (var rodada = Api.Fabrica.Services.CreateAsyncScope())
+        {
+            await rodada.ServiceProvider.GetRequiredService<ExecutorDeTarefasDiarias>().ExecutarAsync("default", Ct);
+        }
+
+        foreach (var id in new[] { enviada, validada })
+        {
+            var expurgada = await Admin.Enviar("GET", $"/importacoes-alunos/{id}").Json(200);
+            Assert.Equal("Cancelada", expurgada.Texto("estado"));
+            Assert.Empty(expurgada.GetProperty("colunas").EnumerateArray());
+        }
+
+        var mantida = await Admin.Enviar("GET", $"/importacoes-alunos/{recente}").Json(200);
+        Assert.Equal("Enviada", mantida.Texto("estado"));
+        Assert.NotEmpty(mantida.GetProperty("colunas").EnumerateArray());
+    }
+
+    [Fact]
     public async Task Cancelar_apaga_o_conteudo_e_nada_grava()
     {
         await Admin.CriarTurmaAsync(M.A1.Unidade1);

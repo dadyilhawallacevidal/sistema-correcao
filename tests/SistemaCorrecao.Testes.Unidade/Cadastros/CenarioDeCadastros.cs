@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using SistemaCorrecao.Cadastros.Application.Portas;
 using SistemaCorrecao.Cadastros.Application.Services;
@@ -61,6 +62,8 @@ public sealed class CenarioDeCadastros
 
     public TimeProvider Relogio { get; } = new RelogioFixo();
 
+    public LogDeTeste Log { get; } = new();
+
     public ArquivoDaImportacao Arquivo => new(Armazenamento, Clientes, Contexto);
 
     public TurmaService TurmaService => new(
@@ -72,7 +75,7 @@ public sealed class CenarioDeCadastros
 
     public ImportacaoService ImportacaoService => new(
         Importacoes, Verificacao, Leitor, Arquivo, new MapeamentoImportacaoValidator(), Fila, Trabalho,
-        Auditoria, Contexto, Relogio);
+        Auditoria, Contexto, Relogio, Log);
 
     public void Autenticar(long? unidade = null)
         => Contexto.Definir(
@@ -98,6 +101,21 @@ public sealed class CenarioDeCadastros
         Alunos.ObterDetalheAsync(aluno.PublicId, Arg.Any<CancellationToken>()).Returns(
             _ => new AlunoDetalhe(aluno, Turma, Unidade.Nome));
         return aluno;
+    }
+
+    public sealed class LogDeTeste : ILogger<ImportacaoService>
+    {
+        public List<LogLevel> Niveis { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+            => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Niveis.Add(logLevel);
     }
 
     private sealed class RelogioFixo : TimeProvider

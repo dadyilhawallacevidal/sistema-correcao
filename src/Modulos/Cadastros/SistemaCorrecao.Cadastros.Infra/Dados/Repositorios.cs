@@ -281,9 +281,14 @@ public sealed class ImportacaoRepositorio(AppDbContext db) : IImportacaoReposito
             .ExecuteUpdateAsync(s => s.SetProperty(i => i.JobId, jobId), ct);
 
     public async Task<IReadOnlyList<ImportacaoAlunos>> ListarParaExpurgoAsync(
-        DateTime finalizadasAte, CancellationToken ct)
+        DateTime finalizadasAte, DateTime abandonadasAte, CancellationToken ct)
         => await db.Set<ImportacaoAlunos>()
-            .Where(i => !i.ConteudoApagado && i.FinalizadaEm != null && i.FinalizadaEm < finalizadasAte)
+            .Where(i => !i.ConteudoApagado
+                && ((i.FinalizadaEm != null && i.FinalizadaEm < finalizadasAte)
+                    // Cancelada com conteúdo: o arquivo não pôde ser apagado na hora.
+                    || i.Estado == EstadoImportacao.Cancelada
+                    || ((i.Estado == EstadoImportacao.Enviada || i.Estado == EstadoImportacao.Validada)
+                        && i.CriadoEm < abandonadasAte)))
             .ToListAsync(ct);
 
     public void Adicionar(ImportacaoAlunos importacao) => db.Set<ImportacaoAlunos>().Add(importacao);

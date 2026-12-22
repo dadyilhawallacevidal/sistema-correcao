@@ -7,5 +7,6 @@
     <ProjectReference Include="../SistemaCorrecao.Cadastros.Domain/SistemaCorrecao.Cadastros.Domain.csproj" />
     <ProjectReference Include="../../Tenancy/SistemaCorrecao.Tenancy.Domain/SistemaCorrecao.Tenancy.Domain.csproj" />
     <PackageReference Include="FluentValidation" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 </Project>

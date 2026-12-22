@@ -87,8 +87,12 @@ public interface IImportacaoRepositorio
     /// <summary>Grava o id do job sem disputar a versão com o próprio job, que já pode estar rodando.</summary>
     Task DefinirJobAsync(long importacaoId, Guid jobId, CancellationToken ct);
 
-    /// <summary>Finalizadas antes da data e ainda com conteúdo.</summary>
-    Task<IReadOnlyList<ImportacaoAlunos>> ListarParaExpurgoAsync(DateTime finalizadasAte, CancellationToken ct);
+    /// <summary>
+    /// Ainda com conteúdo: finalizadas antes da primeira data, canceladas, e <c>Enviada</c>/<c>Validada</c> criadas
+    /// antes da segunda (abandonadas).
+    /// </summary>
+    Task<IReadOnlyList<ImportacaoAlunos>> ListarParaExpurgoAsync(
+        DateTime finalizadasAte, DateTime abandonadasAte, CancellationToken ct);
 
     void Adicionar(ImportacaoAlunos importacao);
 
