@@ -106,6 +106,7 @@ public sealed class FiltroUnidadesRequest : ParametrosListagem
 
 public sealed record UnidadeResponse(
     Guid Id,
+    int Codigo,
     string Nome,
     string? CodigoInep,
     string? Distrito,

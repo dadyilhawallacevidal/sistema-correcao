@@ -157,12 +157,32 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                 });
 
             migrationBuilder.CreateTable(
+                name: "sequencia_tenant",
+                columns: table => new
+                {
+                    tenant_id = table.Column<long>(type: "bigint", nullable: false),
+                    nome = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    proximo = table.Column<int>(type: "integer", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_sequencia_tenant", x => new { x.tenant_id, x.nome });
+                    table.ForeignKey(
+                        name: "fk_sequencia_tenant_cliente_tenant_id",
+                        column: x => x.tenant_id,
+                        principalTable: "cliente",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "unidade",
                 columns: table => new
                 {
                     id = table.Column<long>(type: "bigint", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     tenant_id = table.Column<long>(type: "bigint", nullable: false),
+                    codigo = table.Column<int>(type: "integer", nullable: false),
                     nome = table.Column<string>(type: "character varying(150)", maxLength: 150, nullable: false, collation: "sc_nome"),
                     codigo_inep = table.Column<string>(type: "character varying(8)", maxLength: 8, nullable: true),
                     distrito = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true, collation: "sc_nome"),
@@ -346,6 +366,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_unidade_tenant_id_codigo",
+                table: "unidade",
+                columns: new[] { "tenant_id", "codigo" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "ix_unidade_tenant_id_codigo_inep",
                 table: "unidade",
                 columns: new[] { "tenant_id", "codigo_inep" },
@@ -410,6 +436,9 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
 
             migrationBuilder.DropTable(
                 name: "refresh_token");
+
+            migrationBuilder.DropTable(
+                name: "sequencia_tenant");
 
             migrationBuilder.DropTable(
                 name: "tentativa_login");

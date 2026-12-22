@@ -16,6 +16,10 @@ public sealed class UnidadeDeTrabalho(AppDbContext db) : IUnidadeDeTrabalho
         {
             await db.SaveChangesAsync(ct);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw Erro.Conflito("O registro mudou desde a última leitura. Recarregue e tente de novo.");
+        }
         catch (DbUpdateException erro) when (erro.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // Duas requisições passaram juntas pela checagem de unicidade.

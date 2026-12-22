@@ -6,6 +6,7 @@
     <ProjectReference Include="../Modulos/Identidade/SistemaCorrecao.Identidade.Infra/SistemaCorrecao.Identidade.Infra.csproj" />
     <ProjectReference Include="../Modulos/Tenancy/SistemaCorrecao.Tenancy.Infra/SistemaCorrecao.Tenancy.Infra.csproj" />
     <ProjectReference Include="../SistemaCorrecao.Infra.Arquivos/SistemaCorrecao.Infra.Arquivos.csproj" />
+    <ProjectReference Include="../SistemaCorrecao.Compartilhado.Web/SistemaCorrecao.Compartilhado.Web.csproj" />
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
   </ItemGroup>

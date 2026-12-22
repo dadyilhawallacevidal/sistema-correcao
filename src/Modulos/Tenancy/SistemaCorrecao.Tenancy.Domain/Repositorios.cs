@@ -2,8 +2,6 @@ using SistemaCorrecao.Compartilhado.Paginacao;
 
 namespace SistemaCorrecao.Tenancy.Domain;
 
-public sealed record Pagina<T>(IReadOnlyList<T> Itens, int Total);
-
 public sealed record EmpresaComTotal(Empresa Empresa, int QuantidadeClientes);
 
 public interface IEmpresaRepositorio

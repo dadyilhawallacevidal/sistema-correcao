@@ -18,5 +18,6 @@
     <ProjectReference Include="..\..\src\Modulos\Tenancy\SistemaCorrecao.Tenancy.Domain\SistemaCorrecao.Tenancy.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modulos\Tenancy\SistemaCorrecao.Tenancy.Application\SistemaCorrecao.Tenancy.Application.csproj" />
     <ProjectReference Include="..\..\src\SistemaCorrecao.Infra.Arquivos\SistemaCorrecao.Infra.Arquivos.csproj" />
+    <ProjectReference Include="..\..\src\SistemaCorrecao.Compartilhado.Web\SistemaCorrecao.Compartilhado.Web.csproj" />
   </ItemGroup>
 </Project>

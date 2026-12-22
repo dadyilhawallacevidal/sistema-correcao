@@ -24,3 +24,18 @@ public abstract class Entidade : IAuditavel
 
     public DateTime AtualizadoEm { get; private set; }
 }
+
+/// <summary>
+/// Base das entidades de negócio de um cliente: filtro global, proteção na gravação e auditoria já valem.
+/// O <c>tenant_id</c> é preenchido pelo interceptor a partir do contexto.
+/// </summary>
+public abstract class EntidadeDeTenant : Entidade, IDeTenant
+{
+    protected EntidadeDeTenant()
+    {
+    }
+
+    protected EntidadeDeTenant(long tenantId) => TenantId = tenantId;
+
+    public long TenantId { get; private set; }
+}

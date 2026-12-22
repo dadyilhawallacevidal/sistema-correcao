@@ -16,6 +16,9 @@ public class ParametrosListagem
 
 public sealed record ResultadoPaginado<T>(IReadOnlyList<T> Itens, int Total, int Pagina, int Tamanho);
 
+/// <summary>Uma página vinda do repositório, antes do mapeamento para a resposta.</summary>
+public sealed record Pagina<T>(IReadOnlyList<T> Itens, int Total);
+
 /// <summary>Consulta já interpretada, pronta para o repositório.</summary>
 public sealed record Consulta(int Pular, int Pegar, string? Busca, string Campo, bool Decrescente);
 
@@ -23,9 +26,9 @@ public static class ConsultaHelper
 {
     public const string CampoPadrao = "nome";
 
-    public static Consulta Interpretar(ParametrosListagem parametros)
+    public static Consulta Interpretar(ParametrosListagem parametros, string ordenacaoPadrao = CampoPadrao)
     {
-        var ordenar = string.IsNullOrWhiteSpace(parametros.Ordenar) ? CampoPadrao : parametros.Ordenar.Trim();
+        var ordenar = string.IsNullOrWhiteSpace(parametros.Ordenar) ? ordenacaoPadrao : parametros.Ordenar.Trim();
         var decrescente = ordenar.StartsWith('-');
         var pular = (long)(parametros.Pagina - 1) * parametros.Tamanho;
 

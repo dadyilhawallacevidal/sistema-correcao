@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SistemaCorrecao.Api.Seguranca;
 using SistemaCorrecao.Compartilhado.Paginacao;
+using SistemaCorrecao.Compartilhado.Web;
 using SistemaCorrecao.Tenancy.Contracts;
 
 namespace SistemaCorrecao.Api.Controllers;

@@ -12,7 +12,7 @@ using SistemaCorrecao.Infra.Dados;
 namespace SistemaCorrecao.Infra.Dados.Migracoes
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261222012830_Inicial")]
+    [Migration("20261222015406_Inicial")]
     partial class Inicial
     {
         /// <inheritdoc />
@@ -380,6 +380,27 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                     b.ToTable("vinculo_usuario_cliente", (string)null);
                 });
 
+            modelBuilder.Entity("SistemaCorrecao.Infra.Dados.SequenciaDeTenant", b =>
+                {
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Nome")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("nome");
+
+                    b.Property<int>("Proximo")
+                        .HasColumnType("integer")
+                        .HasColumnName("proximo");
+
+                    b.HasKey("TenantId", "Nome")
+                        .HasName("pk_sequencia_tenant");
+
+                    b.ToTable("sequencia_tenant", (string)null);
+                });
+
             modelBuilder.Entity("SistemaCorrecao.Tenancy.Domain.Cliente", b =>
                 {
                     b.Property<long>("Id")
@@ -584,6 +605,10 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");
 
+                    b.Property<int>("Codigo")
+                        .HasColumnType("integer")
+                        .HasColumnName("codigo");
+
                     b.Property<string>("CodigoInep")
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)")
@@ -623,6 +648,10 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                     b.HasIndex("PublicId")
                         .IsUnique()
                         .HasDatabaseName("ix_unidade_public_id");
+
+                    b.HasIndex("TenantId", "Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_unidade_tenant_id_codigo");
 
                     b.HasIndex("TenantId", "CodigoInep")
                         .IsUnique()
@@ -686,6 +715,16 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_vinculo_unidade_do_mesmo_cliente");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Infra.Dados.SequenciaDeTenant", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sequencia_tenant_cliente_tenant_id");
                 });
 
             modelBuilder.Entity("SistemaCorrecao.Tenancy.Domain.Cliente", b =>

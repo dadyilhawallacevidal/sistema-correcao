@@ -16,6 +16,7 @@ public sealed class UnidadeService(
     IUnidadeRepositorio unidades,
     IRegistroAuditoria auditoria,
     IUnidadeDeTrabalho unidadeDeTrabalho,
+    ISequenciaTenant sequencias,
     IContextoAtual contexto) : IUnidadeService
 {
     private long Tenant => contexto.TenantId ?? throw Erro.ClienteAtivoObrigatorio();
@@ -40,6 +41,7 @@ public sealed class UnidadeService(
         var unidade = UnidadeFactory.Create(tenant, request);
         await ExigirUnicidadeAsync(unidade.Nome, unidade.CodigoInep, null, ct);
 
+        unidade.AtribuirCodigo(await sequencias.ProximoAsync(Sequencias.Unidade, ct));
         unidades.Adicionar(unidade);
         await unidadeDeTrabalho.SalvarAsync(ct);
         await AuditarAsync(TiposAuditoria.Criacao, tenant, ct);

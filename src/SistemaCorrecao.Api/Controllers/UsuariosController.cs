@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using SistemaCorrecao.Api.Seguranca;
 using SistemaCorrecao.Compartilhado.Paginacao;
+using SistemaCorrecao.Compartilhado.Web;
 using SistemaCorrecao.Identidade.Contracts;
 
 namespace SistemaCorrecao.Api.Controllers;

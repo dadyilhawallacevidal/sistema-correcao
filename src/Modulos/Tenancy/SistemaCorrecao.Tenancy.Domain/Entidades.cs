@@ -102,6 +102,9 @@ public sealed class Unidade : Entidade, IDeTenant
 
     public long TenantId { get; private set; }
 
+    /// <summary>Sequencial por cliente, atribuído na criação; é o número da unidade no QR.</summary>
+    public int Codigo { get; private set; }
+
     public string Nome { get; private set; } = string.Empty;
 
     public string? CodigoInep { get; private set; }
@@ -109,6 +112,17 @@ public sealed class Unidade : Entidade, IDeTenant
     public string? Distrito { get; private set; }
 
     public bool Ativo { get; private set; } = true;
+
+    public void AtribuirCodigo(int codigo)
+    {
+        if (Codigo != 0)
+        {
+            throw new InvalidOperationException("A unidade já tem código.");
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(codigo);
+        Codigo = codigo;
+    }
 
     /// <summary>Representação completa: opcional ausente vira nulo.</summary>
     public void Atualizar(string nome, string? codigoInep, string? distrito)

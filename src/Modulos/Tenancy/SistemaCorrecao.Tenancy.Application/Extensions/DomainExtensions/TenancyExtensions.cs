@@ -40,5 +40,5 @@ public static class TenancyExtensions
         c.AtualizadoEm);
 
     public static UnidadeResponse ToResponse(this Unidade u)
-        => new(u.PublicId, u.Nome, u.CodigoInep, u.Distrito, u.Ativo, u.CriadoEm, u.AtualizadoEm);
+        => new(u.PublicId, u.Codigo, u.Nome, u.CodigoInep, u.Distrito, u.Ativo, u.CriadoEm, u.AtualizadoEm);
 }

@@ -85,7 +85,8 @@ A integração inclui a bateria de isolamento (`IsolamentoTestes`). Ela falha se
 ```text
 src/
   SistemaCorrecao.Api/             host, controllers, autenticação, ProblemDetails, health
-  SistemaCorrecao.Compartilhado/   tipos base, erros, paginação, contexto de tenant
+  SistemaCorrecao.Compartilhado/   tipos base, erros, paginação, contexto de tenant, CSV, portas comuns
+  SistemaCorrecao.Compartilhado.Web/ políticas, respostas (202, download), upload multipart
   SistemaCorrecao.Infra.Dados/     DbContext PostgreSQL, migrações, filtro de tenant, auditoria
   SistemaCorrecao.Infra.Arquivos/  arquivos em disco, validação de imagem, sanitização de SVG
   Modulos/{Identidade,Tenancy}/    Contracts, Domain, Application, Infra

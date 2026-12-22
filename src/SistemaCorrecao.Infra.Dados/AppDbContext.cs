@@ -78,6 +78,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
             b.Property(u => u.Nome).HasMaxLength(RegrasTenancy.NomeMaximo).UseCollation(ColacaoNome);
             b.Property(u => u.CodigoInep).HasMaxLength(8);
             b.Property(u => u.Distrito).HasMaxLength(RegrasTenancy.DistritoMaximo).UseCollation(ColacaoNome);
+            b.HasIndex(u => new { u.TenantId, u.Codigo }).IsUnique();
             b.HasOne<Cliente>().WithMany().HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(u => new { u.TenantId, u.Nome }).IsUnique();
             b.HasIndex(u => new { u.TenantId, u.CodigoInep }).IsUnique();
@@ -153,6 +154,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
             b.Property(a => a.Detalhe).HasMaxLength(500);
             b.HasIndex(a => a.CriadoEm);
             b.HasIndex(a => new { a.ClienteId, a.CriadoEm });
+        });
+
+        modelBuilder.Entity<SequenciaDeTenant>(b =>
+        {
+            b.ToTable("sequencia_tenant");
+            b.HasKey(s => new { s.TenantId, s.Nome });
+            b.Property(s => s.Nome).HasMaxLength(30);
+            b.HasOne<Cliente>().WithMany().HasForeignKey(s => s.TenantId).OnDelete(DeleteBehavior.Restrict);
         });
 
         AplicarFiltroDeTenant(modelBuilder);

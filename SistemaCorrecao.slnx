@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/SistemaCorrecao.Api/SistemaCorrecao.Api.csproj" />
     <Project Path="src/SistemaCorrecao.Compartilhado/SistemaCorrecao.Compartilhado.csproj" />
+    <Project Path="src/SistemaCorrecao.Compartilhado.Web/SistemaCorrecao.Compartilhado.Web.csproj" />
     <Project Path="src/SistemaCorrecao.Infra.Dados/SistemaCorrecao.Infra.Dados.csproj" />
     <Project Path="src/SistemaCorrecao.Infra.Arquivos/SistemaCorrecao.Infra.Arquivos.csproj" />
   </Folder>

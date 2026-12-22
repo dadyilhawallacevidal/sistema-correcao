@@ -22,7 +22,7 @@ public class TenancyServiceTestes
 
     private ClienteService Clientes => new(_c.Clientes, _c.Empresas, _c.Auditoria, _c.UnidadeDeTrabalho, _c.Contexto);
 
-    private UnidadeService Unidades => new(_c.Unidades, _c.Auditoria, _c.UnidadeDeTrabalho, _c.Contexto);
+    private UnidadeService Unidades => new(_c.Unidades, _c.Auditoria, _c.UnidadeDeTrabalho, _c.Sequencias, _c.Contexto);
 
     private static AtualizarEmpresaRequest Atualizacao(string? slug = null, bool? ativo = null)
         => new("Empresa X", slug, "empresa.app", null, null, ativo);

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 using SistemaCorrecao.Api.Http;
 using SistemaCorrecao.Api.Seguranca;
+using SistemaCorrecao.Compartilhado.Web;
 using SistemaCorrecao.Tenancy.Contracts;
 
 namespace SistemaCorrecao.Api.Controllers;

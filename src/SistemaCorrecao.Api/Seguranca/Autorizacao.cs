@@ -1,25 +1,15 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using SistemaCorrecao.Api.Http;
-using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
+using SistemaCorrecao.Compartilhado.Web;
 using SistemaCorrecao.Identidade.Infra;
 
 namespace SistemaCorrecao.Api.Seguranca;
-
-/// <summary>Perfil mínimo: a ordem do perfil do token deve ser maior ou igual à exigida.</summary>
-public static class Politicas
-{
-    public const string Leitor = "perfil-minimo-leitor";
-    public const string AdminCliente = "perfil-minimo-admin-cliente";
-    public const string AdminEmpresa = "perfil-minimo-admin-empresa";
-    public const string AdminGeral = "perfil-minimo-admin-geral";
-}
 
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class PermiteTrocaSenhaPendenteAttribute : Attribute;
@@ -27,22 +17,6 @@ public sealed class PermiteTrocaSenhaPendenteAttribute : Attribute;
 /// <summary>Logout é idempotente: aceita o token de uma sessão já encerrada.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class PermiteSessaoRevogadaAttribute : Attribute;
-
-/// <summary>Endpoints de dado de cliente: exigem <c>cliente_id</c> no token.</summary>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public sealed class ExigeClienteAtivoAttribute : Attribute, IAsyncResourceFilter
-{
-    public async Task OnResourceExecutionAsync(ResourceExecutingContext context, ResourceExecutionDelegate next)
-    {
-        var contexto = context.HttpContext.RequestServices.GetRequiredService<IContextoAtual>();
-        if (contexto.TenantId is null)
-        {
-            throw Erro.ClienteAtivoObrigatorio();
-        }
-
-        await next();
-    }
-}
 
 public static class RegistroSeguranca
 {
@@ -68,6 +42,7 @@ public static class RegistroSeguranca
 
         services.AddAuthorizationBuilder()
             .AddPolicy(Politicas.Leitor, p => ExigirPerfil(p, Perfil.Leitor))
+            .AddPolicy(Politicas.Operador, p => ExigirPerfil(p, Perfil.Operador))
             .AddPolicy(Politicas.AdminCliente, p => ExigirPerfil(p, Perfil.AdminCliente))
             .AddPolicy(Politicas.AdminEmpresa, p => ExigirPerfil(p, Perfil.AdminEmpresa))
             .AddPolicy(Politicas.AdminGeral, p => ExigirPerfil(p, Perfil.AdminGeral))

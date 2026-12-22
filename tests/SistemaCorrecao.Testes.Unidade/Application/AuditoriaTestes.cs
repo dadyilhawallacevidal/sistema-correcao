@@ -77,7 +77,7 @@ public class AuditoriaTestes
             unidade.Desativar();
         }
 
-        var servico = new UnidadeService(_c.Unidades, _c.Auditoria, _c.UnidadeDeTrabalho, _c.Contexto);
+        var servico = new UnidadeService(_c.Unidades, _c.Auditoria, _c.UnidadeDeTrabalho, _c.Sequencias, _c.Contexto);
         await servico.AtualizarAsync(unidade.PublicId, new SalvarUnidadeRequest("E.M. Um", null, null, pedido), Ct);
 
         Assert.Equal(Esperado(esperado, "unidade"), Resumo);

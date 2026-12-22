@@ -71,7 +71,16 @@ public sealed class Cenario
 
     public IUnidadeDeTrabalho UnidadeDeTrabalho { get; } = Substitute.For<IUnidadeDeTrabalho>();
 
+    public ISequenciaTenant Sequencias { get; } = SequenciaDeTeste();
+
     public ContextoAtual Contexto { get; } = new();
+
+    private static ISequenciaTenant SequenciaDeTeste()
+    {
+        var sequencias = Substitute.For<ISequenciaTenant>();
+        sequencias.ProximoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(1);
+        return sequencias;
+    }
 
     public AutenticacaoService Autenticacao => new(
         Usuarios, Vinculos, Sessoes, Tentativas, Empresas, Clientes, Unidades, Hash, Tokens,

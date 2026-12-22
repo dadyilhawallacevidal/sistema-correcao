@@ -86,6 +86,22 @@ public static class Erro
     public static ErroAplicacaoException Duplicado(string detalhe)
         => new(409, "duplicado", "Registro duplicado.", detalhe);
 
+    /// <summary>Transição ou edição não permitida no estado atual; o título diz o motivo.</summary>
+    public static ErroAplicacaoException EstadoInvalido(string titulo, string? detalhe = null)
+        => new(409, "estado-invalido", titulo, detalhe);
+
+    /// <summary>A operação exige confirmação porque há pendências.</summary>
+    public static ErroAplicacaoException Pendencias(string titulo, string? detalhe = null)
+        => new(409, "pendencias", titulo, detalhe);
+
+    /// <summary>Upload com limite próprio; o título diz qual.</summary>
+    public static ErroAplicacaoException ArquivoGrande(string titulo)
+        => new(413, "arquivo-grande", titulo);
+
+    /// <summary>Upload que aceita outros tipos; o título diz quais.</summary>
+    public static ErroAplicacaoException TipoNaoSuportado(string titulo)
+        => new(415, "tipo-nao-suportado", titulo);
+
     public static ErroAplicacaoException ArquivoGrande()
         => new(413, "arquivo-grande", "Arquivo acima do limite de 1 MB.");
 
