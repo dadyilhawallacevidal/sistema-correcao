@@ -1,3 +1,7 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SistemaCorrecao.Cadastros.Domain;
+using SistemaCorrecao.Infra.Dados;
 using static SistemaCorrecao.Testes.Integracao.Cadastros.ApoioCadastros;
 
 namespace SistemaCorrecao.Testes.Integracao.Cadastros;
@@ -50,7 +54,7 @@ public sealed class ImportacoesTestes(ApiFixture api) : TesteDeApi(api)
             [4, 5, 7], erros.GetProperty("itens").EnumerateArray().Select(l => l.GetProperty("linha").GetInt32()));
         var semMatricula = erros.GetProperty("itens")[0];
         Assert.Equal("Ignorar", semMatricula.Texto("acao"));
-        Assert.Equal("matricula", semMatricula.GetProperty("mensagens")[0].Texto("campo"), ignoreCase: true);
+        Assert.Equal("matricula", semMatricula.GetProperty("mensagens")[0].Texto("campo"));
 
         using var relatorio = await Admin.Enviar("GET", $"/importacoes-alunos/{id}/relatorio.csv");
         Assert.Equal(200, (int)relatorio.StatusCode);
@@ -142,6 +146,32 @@ public sealed class ImportacoesTestes(ApiFixture api) : TesteDeApi(api)
         var enviada = await Admin.Enviar("POST", "/importacoes-alunos", Envio(planilha)).Json(201);
 
         Assert.Equal(6000, enviada.GetProperty("totalLinhas").GetInt32());
+    }
+
+    [Fact]
+    public async Task Envio_novo_apaga_o_conteudo_do_que_terminou_ha_mais_de_30_dias()
+    {
+        await Admin.CriarTurmaAsync(M.A1.Unidade1);
+        var antiga = await Admin.EnviarPlanilhaAsync(Linha("X-1"));
+        await Admin.ValidarImportacaoAsync(antiga);
+        await Admin.Enviar("POST", $"/importacoes-alunos/{antiga}/confirmar", new { ignorarAvisos = false }).Json(202);
+        await Admin.EsperarImportacaoAsync(antiga, "Concluida");
+        await using (var escopo = await Api.Fabrica.EscopoDoClienteAsync(M.A1.Admin, M.A1))
+        {
+            var haMuito = DateTime.UtcNow.AddDays(-31);
+            await escopo.ServiceProvider.GetRequiredService<AppDbContext>().Set<ImportacaoAlunos>()
+                .Where(i => i.PublicId == Guid.Parse(antiga))
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.FinalizadaEm, haMuito), Ct);
+        }
+
+        await Admin.EnviarPlanilhaAsync(Linha("X-2"));
+
+        var expurgada = await Admin.Enviar("GET", $"/importacoes-alunos/{antiga}").Json(200);
+        Assert.Equal(1, expurgada.GetProperty("importadas").GetInt32());
+        Assert.Empty(expurgada.GetProperty("colunas").EnumerateArray());
+        var linhas = await Admin.Enviar("GET", $"/importacoes-alunos/{antiga}/linhas").Json(200);
+        Assert.Equal(0, linhas.GetProperty("total").GetInt32());
+        await Admin.Enviar("GET", $"/importacoes-alunos/{antiga}/relatorio.csv").Json(409);
     }
 
     [Fact]
