@@ -70,8 +70,7 @@ public sealed class LoteService(
             else
             {
                 var chave = ChaveArquivo.Do(cliente, "lotes", lote.PublicId, $"{arquivo.PublicId}.pdf");
-                await using var conteudo = conferido.Arquivo.Abrir();
-                var gravado = await arquivos.SalvarAsync(chave, conteudo, ct);
+                var gravado = await arquivos.SalvarAsync(chave, conferido.Arquivo.Abrir(), ct);
                 arquivo.Aceitar(chave, gravado.Sha256, conferido.Paginas);
             }
 
@@ -258,7 +257,8 @@ public sealed class LoteService(
             return Recusado($"O arquivo passa de {Megabytes(Limites.TamanhoMaximoPorArquivo)} MB.");
         }
 
-        await using var conteudo = arquivo.Abrir();
+        // O stream é do formulário, que o descarta: cada chamada volta ao começo.
+        var conteudo = arquivo.Abrir();
         var cabecalho = new byte[1024];
         var lidos = await conteudo.ReadAtLeastAsync(cabecalho, cabecalho.Length, throwOnEndOfStream: false, ct);
         if (cabecalho.AsSpan(0, lidos).IndexOf("%PDF-"u8) < 0)
