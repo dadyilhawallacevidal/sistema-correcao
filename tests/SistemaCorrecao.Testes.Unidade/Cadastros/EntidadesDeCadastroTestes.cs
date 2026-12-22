@@ -37,13 +37,13 @@ public class EntidadesDeCadastroTestes
     }
 
     [Fact]
-    public void Desativar_TurmaComAlunoAtivo_DeveResponderEstadoInvalido()
+    public void Desativar_TurmaComAlunoAtivo_DeveResponderTurmaComAlunos()
     {
         var turma = NovaTurma();
 
         var erro = Assert.Throws<ErroAplicacaoException>(() => turma.Desativar(temAlunoAtivo: true));
 
-        Assert.Equal((409, "estado-invalido"), (erro.Status, erro.Codigo));
+        Assert.Equal((409, "turma-com-alunos"), (erro.Status, erro.Codigo));
         Assert.True(turma.Ativo);
         turma.Desativar(temAlunoAtivo: false);
         Assert.False(turma.Ativo);

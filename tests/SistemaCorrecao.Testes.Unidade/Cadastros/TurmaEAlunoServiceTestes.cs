@@ -71,7 +71,7 @@ public class TurmaEAlunoServiceTestes
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task DesativarTurma_ComAlunoAtivo_DeveResponderEstadoInvalido(bool porPut)
+    public async Task DesativarTurma_ComAlunoAtivo_DeveResponderTurmaComAlunos(bool porPut)
     {
         _c.Turmas.TemAlunoAtivoAsync(_c.Turma.Id, Arg.Any<CancellationToken>()).Returns(true);
 
@@ -79,7 +79,7 @@ public class TurmaEAlunoServiceTestes
             ? _c.TurmaService.AtualizarAsync(_c.Turma.PublicId, Turma(ativo: false), Ct)
             : _c.TurmaService.DesativarAsync(_c.Turma.PublicId, Ct));
 
-        Assert.Equal((409, "estado-invalido"), (erro.Status, erro.Codigo));
+        Assert.Equal((409, "turma-com-alunos"), (erro.Status, erro.Codigo));
         await _c.Trabalho.DidNotReceive().SalvarAsync(Arg.Any<CancellationToken>());
     }
 

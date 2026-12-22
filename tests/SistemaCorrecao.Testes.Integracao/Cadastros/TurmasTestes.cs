@@ -65,7 +65,7 @@ public sealed class TurmasTestes(ApiFixture api) : TesteDeApi(api)
 
         var aluno = await Admin.CriarAlunoAsync(id, "T-2");
         var excluir = await Admin.Enviar("DELETE", $"/turmas/{id}").Json(409);
-        Assert.Equal("estado-invalido", excluir.Texto("codigo"));
+        Assert.Equal("turma-com-alunos", excluir.Texto("codigo"));
         await Admin.Enviar("PUT", $"/turmas/{id}", Turma(M.A1.Unidade1, ativo: false)).Json(409);
 
         await Admin.Enviar("DELETE", $"/alunos/{aluno}").Json(204);

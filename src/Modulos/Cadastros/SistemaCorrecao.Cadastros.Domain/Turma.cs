@@ -59,7 +59,7 @@ public sealed class Turma : EntidadeDeTenant
     {
         if (temAlunoAtivo)
         {
-            throw Erro.EstadoInvalido("A turma tem alunos ativos.");
+            throw Erro.TurmaComAlunos();
         }
 
         Ativo = false;

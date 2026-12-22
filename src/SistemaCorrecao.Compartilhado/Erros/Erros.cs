@@ -90,6 +90,10 @@ public static class Erro
     public static ErroAplicacaoException EstadoInvalido(string titulo, string? detalhe = null)
         => new(409, "estado-invalido", titulo, detalhe);
 
+    /// <summary>Desativar turma que ainda tem aluno ativo (adendo 1 do piloto).</summary>
+    public static ErroAplicacaoException TurmaComAlunos()
+        => new(409, "turma-com-alunos", "A turma tem alunos ativos.");
+
     /// <summary>A operação exige confirmação porque há pendências.</summary>
     public static ErroAplicacaoException Pendencias(string titulo, string? detalhe = null)
         => new(409, "pendencias", titulo, detalhe);
