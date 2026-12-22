@@ -12,6 +12,11 @@ public static class ModulosDeDados
     private static readonly string[] Nomes =
     [
         "SistemaCorrecao.Jobs.Infra",
+        "SistemaCorrecao.Cadastros.Infra",
+        "SistemaCorrecao.Templates.Infra",
+        "SistemaCorrecao.Avaliacoes.Infra",
+        "SistemaCorrecao.Leitura.Infra",
+        "SistemaCorrecao.Resultados.Infra",
     ];
 
     public static IEnumerable<Assembly> Carregar() => Nomes.Select(nome => Assembly.Load(new AssemblyName(nome)));

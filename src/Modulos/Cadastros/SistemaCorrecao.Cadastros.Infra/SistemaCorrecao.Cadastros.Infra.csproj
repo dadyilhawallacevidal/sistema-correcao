@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SistemaCorrecao.Cadastros.Infra</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../SistemaCorrecao.Cadastros.Application/SistemaCorrecao.Cadastros.Application.csproj" />
+    <ProjectReference Include="../../../SistemaCorrecao.Infra.Dados/SistemaCorrecao.Infra.Dados.csproj" />
+    <ProjectReference Include="../../../SistemaCorrecao.Compartilhado.Web/SistemaCorrecao.Compartilhado.Web.csproj" />
+  </ItemGroup>
+</Project>

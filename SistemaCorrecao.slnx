@@ -29,4 +29,38 @@
     <Project Path="tests/SistemaCorrecao.Testes.Unidade/SistemaCorrecao.Testes.Unidade.csproj" />
     <Project Path="tests/SistemaCorrecao.Testes.Integracao/SistemaCorrecao.Testes.Integracao.csproj" />
   </Folder>
+  <Folder Name="/src/Modulos/Cadastros/">
+    <Project Path="src/Modulos/Cadastros/SistemaCorrecao.Cadastros.Contracts/SistemaCorrecao.Cadastros.Contracts.csproj" />
+    <Project Path="src/Modulos/Cadastros/SistemaCorrecao.Cadastros.Domain/SistemaCorrecao.Cadastros.Domain.csproj" />
+    <Project Path="src/Modulos/Cadastros/SistemaCorrecao.Cadastros.Application/SistemaCorrecao.Cadastros.Application.csproj" />
+    <Project Path="src/Modulos/Cadastros/SistemaCorrecao.Cadastros.Infra/SistemaCorrecao.Cadastros.Infra.csproj" />
+  </Folder>
+  <Folder Name="/src/Modulos/Templates/">
+    <Project Path="src/Modulos/Templates/SistemaCorrecao.Templates.Contracts/SistemaCorrecao.Templates.Contracts.csproj" />
+    <Project Path="src/Modulos/Templates/SistemaCorrecao.Templates.Domain/SistemaCorrecao.Templates.Domain.csproj" />
+    <Project Path="src/Modulos/Templates/SistemaCorrecao.Templates.Application/SistemaCorrecao.Templates.Application.csproj" />
+    <Project Path="src/Modulos/Templates/SistemaCorrecao.Templates.Infra/SistemaCorrecao.Templates.Infra.csproj" />
+  </Folder>
+  <Folder Name="/src/Modulos/Avaliacoes/">
+    <Project Path="src/Modulos/Avaliacoes/SistemaCorrecao.Avaliacoes.Contracts/SistemaCorrecao.Avaliacoes.Contracts.csproj" />
+    <Project Path="src/Modulos/Avaliacoes/SistemaCorrecao.Avaliacoes.Domain/SistemaCorrecao.Avaliacoes.Domain.csproj" />
+    <Project Path="src/Modulos/Avaliacoes/SistemaCorrecao.Avaliacoes.Application/SistemaCorrecao.Avaliacoes.Application.csproj" />
+    <Project Path="src/Modulos/Avaliacoes/SistemaCorrecao.Avaliacoes.Infra/SistemaCorrecao.Avaliacoes.Infra.csproj" />
+  </Folder>
+  <Folder Name="/src/Modulos/Leitura/">
+    <Project Path="src/Modulos/Leitura/SistemaCorrecao.Leitura.Contracts/SistemaCorrecao.Leitura.Contracts.csproj" />
+    <Project Path="src/Modulos/Leitura/SistemaCorrecao.Leitura.Domain/SistemaCorrecao.Leitura.Domain.csproj" />
+    <Project Path="src/Modulos/Leitura/SistemaCorrecao.Leitura.Application/SistemaCorrecao.Leitura.Application.csproj" />
+    <Project Path="src/Modulos/Leitura/SistemaCorrecao.Leitura.Infra/SistemaCorrecao.Leitura.Infra.csproj" />
+  </Folder>
+  <Folder Name="/src/Modulos/Resultados/">
+    <Project Path="src/Modulos/Resultados/SistemaCorrecao.Resultados.Contracts/SistemaCorrecao.Resultados.Contracts.csproj" />
+    <Project Path="src/Modulos/Resultados/SistemaCorrecao.Resultados.Domain/SistemaCorrecao.Resultados.Domain.csproj" />
+    <Project Path="src/Modulos/Resultados/SistemaCorrecao.Resultados.Application/SistemaCorrecao.Resultados.Application.csproj" />
+    <Project Path="src/Modulos/Resultados/SistemaCorrecao.Resultados.Infra/SistemaCorrecao.Resultados.Infra.csproj" />
+  </Folder>
+  <Folder Name="/externos/omr-engine/">
+    <Project Path="externos/omr-engine/src/OmrEngine/OmrEngine.csproj" />
+    <Project Path="externos/omr-engine/src/OmrEngine.DependencyInjection/OmrEngine.DependencyInjection.csproj" />
+  </Folder>
 </Solution>

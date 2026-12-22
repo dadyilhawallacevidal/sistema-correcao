@@ -22,6 +22,14 @@
     <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />
     <!-- Fixada acima do mínimo transitivo do Hangfire por causa de aviso de vulnerabilidade -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <!-- Motor OMR (mesma versão do OpenCvSharp4 de externos/omr-engine/Directory.Packages.props) -->
+    <PackageVersion Include="OpenCvSharp4.official.runtime.linux-x64" Version="4.14.0.20261127" />
+    <PackageVersion Include="OpenCvSharp4.runtime.win" Version="4.14.0.20261127" />
+    <!-- Disponíveis para os módulos: XLSX, PDF e geração de QR -->
+    <PackageVersion Include="ClosedXML" Version="0.105.1" />
+    <PackageVersion Include="PDFsharp" Version="6.5.1" />
+    <PackageVersion Include="ZXing.Net" Version="0.16.11" />
+    <PackageVersion Include="SkiaSharp" Version="4.150.1" />
     <!-- API -->
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />

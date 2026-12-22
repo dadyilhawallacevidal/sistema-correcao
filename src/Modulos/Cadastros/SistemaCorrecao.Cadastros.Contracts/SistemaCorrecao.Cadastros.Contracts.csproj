@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SistemaCorrecao.Cadastros.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../SistemaCorrecao.Compartilhado/SistemaCorrecao.Compartilhado.csproj" />
+  </ItemGroup>
+</Project>

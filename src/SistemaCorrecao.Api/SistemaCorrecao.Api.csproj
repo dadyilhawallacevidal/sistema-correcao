@@ -9,7 +9,19 @@
     <ProjectReference Include="../SistemaCorrecao.Compartilhado.Web/SistemaCorrecao.Compartilhado.Web.csproj" />
     <ProjectReference Include="../SistemaCorrecao.Infra.Jobs/SistemaCorrecao.Infra.Jobs.csproj" />
     <ProjectReference Include="../Modulos/Jobs/SistemaCorrecao.Jobs.Infra/SistemaCorrecao.Jobs.Infra.csproj" />
+    <ProjectReference Include="../Modulos/Cadastros/SistemaCorrecao.Cadastros.Infra/SistemaCorrecao.Cadastros.Infra.csproj" />
+    <ProjectReference Include="../Modulos/Templates/SistemaCorrecao.Templates.Infra/SistemaCorrecao.Templates.Infra.csproj" />
+    <ProjectReference Include="../Modulos/Avaliacoes/SistemaCorrecao.Avaliacoes.Infra/SistemaCorrecao.Avaliacoes.Infra.csproj" />
+    <ProjectReference Include="../Modulos/Leitura/SistemaCorrecao.Leitura.Infra/SistemaCorrecao.Leitura.Infra.csproj" />
+    <ProjectReference Include="../Modulos/Resultados/SistemaCorrecao.Resultados.Infra/SistemaCorrecao.Resultados.Infra.csproj" />
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+  <!-- Runtime nativo do OpenCV do motor OMR, conforme o sistema em que se compila. -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <PackageReference Include="OpenCvSharp4.official.runtime.linux-x64" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <PackageReference Include="OpenCvSharp4.runtime.win" />
   </ItemGroup>
 </Project>

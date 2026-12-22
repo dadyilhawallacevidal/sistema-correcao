@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SistemaCorrecao.Leitura.Infra</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../SistemaCorrecao.Leitura.Application/SistemaCorrecao.Leitura.Application.csproj" />
+    <ProjectReference Include="../../../SistemaCorrecao.Infra.Dados/SistemaCorrecao.Infra.Dados.csproj" />
+    <ProjectReference Include="../../../SistemaCorrecao.Compartilhado.Web/SistemaCorrecao.Compartilhado.Web.csproj" />
+    <ProjectReference Include="../../../../externos/omr-engine/src/OmrEngine/OmrEngine.csproj" />
+    <ProjectReference Include="../../../../externos/omr-engine/src/OmrEngine.DependencyInjection/OmrEngine.DependencyInjection.csproj" />
+  </ItemGroup>
+</Project>

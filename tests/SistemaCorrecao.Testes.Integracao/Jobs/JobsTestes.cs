@@ -1,10 +1,8 @@
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Jobs;
-using SistemaCorrecao.Infra.Dados;
 
 namespace SistemaCorrecao.Testes.Integracao.Jobs;
 
@@ -22,10 +20,18 @@ public sealed class Observador
     public bool Consertado { get; set; }
 
     public (long? Tenant, long? Unidade, Guid Usuario) Contexto { get; set; }
+
+    public ConcurrentBag<Guid> Falhas { get; } = [];
 }
 
-public sealed class JobDeTeste(IFilaJobs fila, IContextoAtual atual, Observador observador) : IJob<ParametrosDeTeste>
+public sealed class JobDeTeste(IFilaJobs fila, IContextoAtual atual, Observador observador) : IJobComFalha<ParametrosDeTeste>
 {
+    public Task AoFalharAsync(ParametrosDeTeste parametros, IContextoJob contexto, CancellationToken ct)
+    {
+        observador.Falhas.Add(contexto.JobId);
+        return Task.CompletedTask;
+    }
+
     public async Task ExecutarAsync(ParametrosDeTeste parametros, IContextoJob contexto, CancellationToken ct)
     {
         observador.Contexto = (atual.TenantId, atual.UnidadeId, atual.Usuario.PublicId);
@@ -65,16 +71,14 @@ public sealed class JobsTestes(ApiFixture api) : TesteDeApi(api)
 
     /// <summary>API com servidor de jobs numa fila própria e o handler de teste.</summary>
     private WebApplicationFactory<Program> ComServidor()
-        => Api.CriarFabrica(new()
-        {
-            ["Jobs:Servidor"] = "true",
-            ["Jobs:Fila"] = $"teste-{Guid.NewGuid():N}",
-        }).WithWebHostBuilder(b => b.ConfigureTestServices(s =>
-        {
-            s.AddSingleton<Observador>();
-            s.AdicionarJob<ParametrosDeTeste, JobDeTeste>(TipoJob.GerarCartoes);
-            s.AdicionarJob<ParametrosDeTeste, JobDeTeste>(TipoJob.LerCartao);
-        }));
+        => Api.FabricaCom(
+            s =>
+            {
+                s.AddSingleton<Observador>();
+                s.AdicionarJob<ParametrosDeTeste, JobDeTeste>(TipoJob.GerarCartoes);
+                s.AdicionarJob<ParametrosDeTeste, JobDeTeste>(TipoJob.LerCartao);
+            },
+            comJobs: true);
 
     private static async Task<(Guid Job, long Tenant)> EnfileirarAsync(
         WebApplicationFactory<Program> fabrica,
@@ -85,39 +89,14 @@ public sealed class JobsTestes(ApiFixture api) : TesteDeApi(api)
         Guid? referencia = null,
         bool reaproveitar = false)
     {
-        await using var escopo = fabrica.Services.CreateAsyncScope();
-        var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
-        var usuario = await db.Usuarios.AsNoTracking().SingleAsync(u => u.PublicId == Guid.Parse(conta.Id), Ct);
-        var tenant = await db.Clientes.AsNoTracking()
-            .Where(c => c.PublicId == Guid.Parse(cliente.Id))
-            .Select(c => c.Id)
-            .SingleAsync(Ct);
-        var contexto = escopo.ServiceProvider.GetRequiredService<ContextoAtual>();
-        var atual = new UsuarioAtual(usuario.Id, usuario.PublicId, usuario.Perfil, usuario.EmpresaId, string.Empty);
-        contexto.Definir(atual, tenant);
-        if (restrito)
-        {
-            var unidade = await db.Set<UnidadeEscolar>()
-                .Where(u => u.PublicId == Guid.Parse(cliente.Unidade1))
-                .Select(u => u.Id)
-                .SingleAsync(Ct);
-            contexto.Definir(atual, tenant, unidade);
-        }
-
+        await using var escopo = await fabrica.EscopoDoClienteAsync(conta, cliente, restrito ? cliente.Unidade1 : null);
         var id = await escopo.ServiceProvider.GetRequiredService<IFilaJobs>().EnfileirarAsync(
             new NovoJob<ParametrosDeTeste>(TipoJob.GerarCartoes, "Simulado", referencia ?? Guid.NewGuid(), new(modo))
             {
                 ReaproveitarNaFila = reaproveitar,
             },
             Ct);
-        return (id, tenant);
-    }
-
-    private static HttpClient Cliente(WebApplicationFactory<Program> fabrica, HttpClient comoEste)
-    {
-        var http = fabrica.CreateClient();
-        http.DefaultRequestHeaders.Authorization = comoEste.DefaultRequestHeaders.Authorization;
-        return http;
+        return (id, escopo.ServiceProvider.GetRequiredService<IContextoAtual>().TenantId!.Value);
     }
 
     private static async Task<JsonElement> AteTerminarAsync(HttpClient http, Guid id)
@@ -140,7 +119,7 @@ public sealed class JobsTestes(ApiFixture api) : TesteDeApi(api)
     public async Task Job_roda_no_contexto_de_quem_enfileirou_e_aparece_com_progresso()
     {
         await using var fabrica = ComServidor();
-        var http = Cliente(fabrica, M.A1.Admin.Http);
+        var http = fabrica.Como(M.A1.Admin.Http);
 
         var (id, tenant) = await EnfileirarAsync(fabrica, M.Restrito, M.A1, "ok", restrito: true);
         var job = await AteTerminarAsync(http, id);
@@ -165,7 +144,7 @@ public sealed class JobsTestes(ApiFixture api) : TesteDeApi(api)
     public async Task Falha_transitoria_repete_ate_tres_vezes_e_permanente_nao_repete()
     {
         await using var fabrica = ComServidor();
-        var http = Cliente(fabrica, M.A1.Admin.Http);
+        var http = fabrica.Como(M.A1.Admin.Http);
 
         var (instavel, _) = await EnfileirarAsync(fabrica, M.A1.Admin, M.A1, "instavel");
         var (permanente, _) = await EnfileirarAsync(fabrica, M.A1.Admin, M.A1, "permanente");
@@ -178,13 +157,15 @@ public sealed class JobsTestes(ApiFixture api) : TesteDeApi(api)
         Assert.Equal("Falhou", recusado.Texto("estado"));
         Assert.Equal(1, recusado.Em("tentativas").GetInt32());
         Assert.Equal("Arquivo sem linhas.", recusado.Texto("erro"));
+        // Só quem terminou em Falhou é avisado.
+        Assert.Equal([permanente], fabrica.Services.GetRequiredService<Observador>().Falhas);
     }
 
     [Fact]
     public async Task Job_que_falhou_pode_ser_reprocessado_e_o_concluido_sem_falhas_nao()
     {
         await using var fabrica = ComServidor();
-        var http = Cliente(fabrica, M.A1.Admin.Http);
+        var http = fabrica.Como(M.A1.Admin.Http);
         var (id, _) = await EnfileirarAsync(fabrica, M.A1.Admin, M.A1, "quebrado");
 
         var falhou = await AteTerminarAsync(http, id);
@@ -192,7 +173,7 @@ public sealed class JobsTestes(ApiFixture api) : TesteDeApi(api)
         Assert.Equal(3, falhou.Em("tentativas").GetInt32());
         Assert.DoesNotContain("detalhe interno", falhou.GetRawText(), StringComparison.Ordinal);
 
-        await Cliente(fabrica, M.A1.Leitor.Http).Enviar("POST", $"/jobs/{id}/reprocessar").Json(403);
+        await fabrica.Como(M.A1.Leitor.Http).Enviar("POST", $"/jobs/{id}/reprocessar").Json(403);
 
         fabrica.Services.GetRequiredService<Observador>().Consertado = true;
         using (var resposta = await http.Enviar("POST", $"/jobs/{id}/reprocessar"))
@@ -213,7 +194,7 @@ public sealed class JobsTestes(ApiFixture api) : TesteDeApi(api)
     public async Task Pai_conclui_quando_o_ultimo_filho_termina_e_conta_as_falhas()
     {
         await using var fabrica = ComServidor();
-        var http = Cliente(fabrica, M.A1.Admin.Http);
+        var http = fabrica.Como(M.A1.Admin.Http);
         var referencia = Guid.NewGuid();
 
         var (id, _) = await EnfileirarAsync(fabrica, M.A1.Admin, M.A1, "pai", referencia: referencia);

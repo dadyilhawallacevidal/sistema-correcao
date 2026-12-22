@@ -1,0 +1,164 @@
+# Guia dos módulos do piloto
+
+Para quem implementa **um** dos módulos `Cadastros`, `Templates`, `Avaliacoes`, `Leitura` ou `Resultados`. O que é comum já existe. O contrato é `docs/contratos/api-v1-piloto.md` **mais o adendo** `api-v1-piloto-adendo-1.md` (repositório SistemaCorrecao); onde divergem, vale o adendo.
+
+## 1. Onde escrever
+
+| Pode editar | O que vai lá |
+|---|---|
+| `src/Modulos/<Modulo>/**` | Domain, Contracts, Application, Infra (controllers em `Infra/Controllers`) e os `.csproj` do módulo |
+| `tests/SistemaCorrecao.Testes.Unidade/<Modulo>/**` | testes de domínio e aplicação |
+| `tests/SistemaCorrecao.Testes.Integracao/<Modulo>/**` | testes pela API |
+| `src/SistemaCorrecao.Infra.Dados/Migracoes/<Modulo>/**` + `AppDbContextModelSnapshot.cs` | a migração do módulo |
+
+**Não edite fora disso.** Faltou algo comum (pacote, porta, enum, auditoria, política)? Não contorne nem duplique: registre no retorno da tarefa o que falta e por quê.
+
+Camadas (skill `dotnet-backend-architecture`): `Domain` (entidades, interfaces de repositório) → `Contracts` (DTOs, interfaces de serviço, portas entre módulos) → `Application` (serviços, validadores, mapeadores manuais, handlers de job) → `Infra` (mapeamentos EF, repositórios, controllers, `Registro<Modulo>.cs`).
+
+Já pronto em cada módulo: os quatro projetos na solução, `Add<Modulo>Modulo` chamado no `Program.cs`, `GET /api/v1/<modulo>/ping` (pode ser removido junto com o teste e a rota declarada quando houver endpoints de verdade), as referências às `Contracts` dos outros módulos que você consome e, em `Templates` e `Leitura`, o motor OMR.
+
+## 2. Entidades e banco
+
+Um `DbContext` só (`AppDbContext`). Ele aplica sozinho toda `IEntityTypeConfiguration<T>` do seu projeto `Infra` (lista em `Infra.Dados/ModulosDeDados.cs`). Não há `DbSet`: use `db.Set<T>()`.
+
+```csharp
+public sealed class Turma : EntidadeDeTenant { /* Id, PublicId (Guid v7), CriadoEm, AtualizadoEm, TenantId */ }
+
+internal sealed class TurmaConfiguracao : IEntityTypeConfiguration<Turma>
+{
+    public void Configure(EntityTypeBuilder<Turma> b)
+    {
+        b.EhDeTenant("turma");                                   // tabela, public_id único, (tenant_id, id), FK do cliente
+        b.Property(t => t.Nome).HasMaxLength(30).UsarColacaoDeNome();
+        b.ReferenciaNoTenant<Turma, Unidade>(nameof(Turma.UnidadeId)); // FK composta (RN-30)
+        b.HasIndex(t => new { t.TenantId, t.Codigo }).IsUnique();
+    }
+}
+```
+
+- `TenantId` e `CriadoEm`/`AtualizadoEm` são preenchidos pelo interceptor. O filtro de tenant é automático: **não** chame `HasQueryFilter` sem nome nem `IgnoreQueryFilters`.
+- Nomes são `snake_case` por convenção; enums com `.HasConversion<string>()`; decimais com `.HasPrecision(...)`; datas sem hora em `DateOnly`.
+- FK para tabela **de outro módulo**: guarde o `long` e não configure a FK. Liste essas colunas no retorno; as FKs compostas entram na integração.
+- Unidade já existe (Tenancy): pode referenciar.
+- Busca sem acento: `query.Buscar(termo, x => x.Nome, x => x.Matricula)`.
+- Código sequencial por cliente (vai no QR): `ISequenciaTenant.ProximoAsync(Sequencias.Turma, ct)`.
+- Duplicidade e concorrência: chave única no banco; a violação já vira 409.
+- Transação: `IUnidadeDeTrabalho.EmTransacaoAsync`.
+
+## 3. Migração (uma por módulo)
+
+```bash
+export DOTNET_ROOT=$HOME/.dotnet PATH=$HOME/.dotnet:$PATH
+dotnet tool restore
+dotnet ef migrations add <Modulo>_Inicial --context AppDbContext \
+  --project src/SistemaCorrecao.Infra.Dados --startup-project src/SistemaCorrecao.Api \
+  --output-dir Migracoes/<Modulo>
+```
+
+- O nome leva o prefixo do módulo. Enquanto não integrar, mantenha **uma** migração: mudou o modelo, apague `Migracoes/<Modulo>`, restaure o snapshot (`git checkout -- src/SistemaCorrecao.Infra.Dados/Migracoes/AppDbContextModelSnapshot.cs`) e gere de novo.
+- `--startup-project` na Api é obrigatório (é ela que tem os assemblies dos módulos).
+- O `ModelSnapshot` é um só. Trabalhe num `git worktree` próprio (`git worktree add ...` e, dentro dele, `git submodule update --init`). Na integração o snapshot conflita: fica o da `main` e a migração de cada módulo é **gerada de novo**, uma após a outra. Por isso não edite a migração à mão (se precisar, avise).
+
+## 4. API
+
+```csharp
+[ApiController]
+[Authorize(Policy = Politicas.Leitor)]   // Politicas.{Leitor,Operador,AdminCliente,AdminEmpresa,AdminGeral}: perfil mínimo
+[ExigeClienteAtivo]                      // 403 cliente-ativo-obrigatorio
+[Route("api/v1/turmas")]
+public sealed class TurmasController(ITurmaService turmas) : ControllerBase
+```
+
+- `IContextoAtual`: `TenantId`, `UnidadeId` (escopo de unidade: aplicar **você**), `Usuario`.
+- Validação: `AbstractValidator<TRequest>` registrado como `IValidator<TRequest>` no `Add<Modulo>Modulo`; o filtro global responde o 400. Listagens: `ParametrosListagem` + `ValidadorDeListagem<T>` + `ConsultaHelper.Interpretar` → `ResultadoPaginado<T>`.
+- Erros: `Erro.NaoEncontrado()` (inclusive recurso de outro tenant ou unidade), `Erro.Validacao(campo, msg)`, `Erro.Conflito`, `Erro.Duplicado`, `Erro.EstadoInvalido`, `Erro.Pendencias`, `Erro.ArquivoGrande`, `Erro.TipoNaoSuportado`, `Erro.AcessoNegado`.
+- Operação longa: `this.JobAceito(jobId)` (202 + `Location`).
+- Upload: `await using var form = await LeitorDeFormulario.LerAsync(Request, new LimitesDeUpload(...), ct)` (lê em fluxo e eleva o limite de 256 KB só ali; ver `Compartilhado.Web`). Confira o tipo pelo conteúdo, nunca pelo nome ou pelo `Content-Type`.
+- Download: `this.ArquivoPrivado(...)` (`private, no-store`).
+- CSV: `CsvEscritor` (BOM, `;`, vírgula decimal, neutraliza fórmulas).
+- Arquivos: `IArmazenamentoArquivos` com `ChaveArquivo.Do(clienteId, "templates", id, "master.png")`; `clienteId` é o id **público** do cliente.
+- Auditoria: `IRegistroAuditoria` com as constantes de `TiposAuditoria` (as do piloto já existem). Sem nome de aluno nem conteúdo de QR.
+
+## 5. Portas entre módulos
+
+Cada módulo publica em `Contracts/Integracao.cs` o que os outros consomem e registra um `...Pendente` (lança `NotImplementedException`).
+
+| Porta | Quem implementa | Quem consome |
+|---|---|---|
+| `IConsultaCadastros` | Cadastros | Avaliacoes, Leitura, Resultados |
+| `IConsultaTemplates` | Templates | Avaliacoes, Leitura, Resultados |
+| `IConsultaAvaliacoes` | Avaliacoes | Templates, Leitura, Resultados |
+| `IParticipacaoAvaliacoes` | Avaliacoes | Leitura |
+| `IConsultaLeitura` | Leitura | Avaliacoes, Resultados |
+| `ICorrecao` | Resultados | Avaliacoes, Leitura |
+
+- **Dono:** substitua o `...Pendente` pela implementação no `Add<Modulo>Modulo` e teste-a.
+- **Consumidor:** programe contra a interface. Nos testes, registre um falso (seção 7). Não referencie o `Domain`/`Infra` de outro módulo nem consulte as tabelas dele.
+- As assinaturas são o combinado. Precisa de outra consulta? Peça no retorno.
+- Listagens que ordenam por dado de outro módulo (resultados por nome) buscam os participantes pela porta e paginam em memória; no volume do piloto basta.
+
+## 6. Jobs
+
+Os tipos (`TipoJob`) já existem. Cada módulo registra os seus:
+
+| Tipo | Módulo | Reprocessar exige |
+|---|---|---|
+| `ValidarImportacao`, `ImportarAlunos` | Cadastros | Operador |
+| `ExtrairLayout` | Templates | AdminCliente |
+| `GerarCartoes`, `GerarListaPresenca` | Avaliacoes | Operador |
+| `ProcessarLote`, `LerCartao` | Leitura | Operador |
+| `CorrigirSimulado` | Resultados | AdminCliente (recálculo) ou Operador |
+
+```csharp
+services.AdicionarJob<ExtrairLayoutParametros, ExtrairLayoutJob>(TipoJob.ExtrairLayout, Perfil.AdminCliente);
+
+var jobId = await fila.EnfileirarAsync(
+    new NovoJob<ExtrairLayoutParametros>(TipoJob.ExtrairLayout, "Template", templatePublicId, new(layoutId)), ct);
+```
+
+- **Salve primeiro, enfileire depois**: `EnfileirarAsync` recusa transação aberta.
+- O handler roda com o cliente, o usuário e a unidade de quem enfileirou, num escopo próprio. Parâmetros: só ids e opções (nunca gabarito, resposta ou dado pessoal).
+- Tem de ser idempotente (repete em falha transitória, até 3 vezes, e pode ser reprocessado). Salve o que fizer: o que ficar pendente no contexto é descartado.
+- Falha permanente: `FalhaPermanenteException`, `InvalidDataException` ou um `Erro.*`. A mensagem vai para o `erro` do job, sem dado pessoal; das demais exceções sai uma mensagem genérica.
+- Para marcar o próprio objeto quando o job termina em `Falhou` (importação, layout, lote, cartão), implemente `IJobComFalha<T>`.
+- Progresso: `DefinirTotalAsync` e `AvancarAsync`. Fan-out (`ProcessarLote` → `LerCartao`): no pai, `DefinirTotalAsync(n)`, `AguardarFilhos()` e enfileire os filhos com `PaiId = contexto.JobId`; o pai conclui quando o último filho termina. Um nível só.
+- `referenciaId` de `ExtrairLayout` é o id do template (adendo). `LerCartao` só aparece em `GET /jobs` com `referenciaId`.
+- `ReaproveitarNaFila = true` para o recálculo de edições seguidas.
+- Não use o Hangfire direto.
+
+## 7. Testes
+
+Unidade: xunit.v3 + NSubstitute (`dotnet-unit-tests`). Integração: PostgreSQL em container (`dotnet-integration-tests`); herde `TesteDeApi` e use o `Mundo M` (empresas, clientes A1/A2/B, unidades, contas).
+
+```csharp
+// API com a porta de outro módulo falsa e, se o teste roda jobs, um servidor próprio.
+await using var fabrica = Api.FabricaCom(
+    s => s.AddSingleton<IConsultaCadastros>(falso), comJobs: true);
+var admin = fabrica.Como(M.A1.Admin.Http);
+
+// Escopo já no cliente, para semear dados ou chamar um serviço.
+await using var escopo = await fabrica.EscopoDoClienteAsync(M.A1.Admin, M.A1);
+var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+```
+
+**Isolamento é obrigatório.** `IsolamentoTestes` falha se uma rota não estiver em nenhuma cobertura. Acrescente as rotas em `Rotas<Modulo>.Rotas` (já existe, no `Ping<Modulo>Testes.cs`; formato `GET turmas/{id}`) e escreva o teste de que outro cliente (e a unidade fora do escopo) recebe 404/403 e nada vaza.
+
+```bash
+dotnet build SistemaCorrecao.slnx          # sem avisos (avisos são erros)
+dotnet test --solution SistemaCorrecao.slnx
+```
+
+A máquina tem 7 GB de RAM: não rode várias suítes de integração em paralelo.
+
+## 8. Pacotes
+
+Versões centrais em `Directory.Packages.props`; acrescente só o `<PackageReference Include="..." />` no `.csproj` do módulo. Disponíveis: `ClosedXML` (XLSX), `PDFsharp` (PDF), `ZXing.Net` (QR), `SkiaSharp` (imagem) e, pelo motor, OpenCvSharp4 e PDFtoImage.
+
+PDFsharp no Linux precisa de um `IFontResolver` próprio; a imagem Docker tem as fontes DejaVu (`/usr/share/fonts/truetype/dejavu`).
+
+## 9. Motor OMR (Templates e Leitura)
+
+- Submódulo em `externos/omr-engine` (`git submodule update --init`). **Não edite o motor aqui.**
+- `AddOmrEngine()` já está registrado. **Não use o `IOmrReader`/`OmrReader` singleton dele**: é um leitor por combinação de calibração (contrato, 6.3).
+- Templates implementa o `ILayoutRepository` (contrato, 6.2; chave em `LayoutRef.Chave`) e substitui o embutido (`services.Replace(...)`). Ele é síncrono e fica em cache entre requisições: trate o tenant a partir da chave, abrindo o próprio escopo.
+- **Limite atual:** no commit fixado, a extração de layout (`ExtratorLayoutCirculos`) é interna e a leitura não devolve a transformação de alinhamento. As duas entram no motor 0.2.0 (contrato, 6.1); o submódulo será atualizado. Até lá, isole essas duas chamadas atrás de uma interface do seu módulo.

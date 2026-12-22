@@ -17,6 +17,12 @@
     <ProjectReference Include="..\..\src\Modulos\Identidade\SistemaCorrecao.Identidade.Infra\SistemaCorrecao.Identidade.Infra.csproj" />
     <ProjectReference Include="..\..\src\Modulos\Tenancy\SistemaCorrecao.Tenancy.Domain\SistemaCorrecao.Tenancy.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modulos\Tenancy\SistemaCorrecao.Tenancy.Application\SistemaCorrecao.Tenancy.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Jobs\SistemaCorrecao.Jobs.Infra\SistemaCorrecao.Jobs.Infra.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Cadastros\SistemaCorrecao.Cadastros.Infra\SistemaCorrecao.Cadastros.Infra.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Templates\SistemaCorrecao.Templates.Infra\SistemaCorrecao.Templates.Infra.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Avaliacoes\SistemaCorrecao.Avaliacoes.Infra\SistemaCorrecao.Avaliacoes.Infra.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Leitura\SistemaCorrecao.Leitura.Infra\SistemaCorrecao.Leitura.Infra.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Resultados\SistemaCorrecao.Resultados.Infra\SistemaCorrecao.Resultados.Infra.csproj" />
     <ProjectReference Include="..\..\src\SistemaCorrecao.Infra.Arquivos\SistemaCorrecao.Infra.Arquivos.csproj" />
     <ProjectReference Include="..\..\src\SistemaCorrecao.Compartilhado.Web\SistemaCorrecao.Compartilhado.Web.csproj" />
   </ItemGroup>

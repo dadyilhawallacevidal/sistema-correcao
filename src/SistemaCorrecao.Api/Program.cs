@@ -6,6 +6,8 @@ using Serilog.Events;
 using SistemaCorrecao.Api.Http;
 using SistemaCorrecao.Api.Inicializacao;
 using SistemaCorrecao.Api.Seguranca;
+using SistemaCorrecao.Avaliacoes.Infra;
+using SistemaCorrecao.Cadastros.Infra;
 using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Erros;
@@ -14,6 +16,9 @@ using SistemaCorrecao.Infra.Arquivos;
 using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Infra.Jobs;
 using SistemaCorrecao.Jobs.Infra;
+using SistemaCorrecao.Leitura.Infra;
+using SistemaCorrecao.Resultados.Infra;
+using SistemaCorrecao.Templates.Infra;
 using SistemaCorrecao.Tenancy.Infra;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -49,6 +54,11 @@ services.AdicionarSeguranca(builder.Configuration);
 services.AdicionarLimiteDeLogin(builder.Configuration);
 
 services.AddJobsModulo(builder.Configuration);
+services.AddCadastrosModulo(builder.Configuration);
+services.AddTemplatesModulo(builder.Configuration);
+services.AddAvaliacoesModulo(builder.Configuration);
+services.AddLeituraModulo(builder.Configuration);
+services.AddResultadosModulo(builder.Configuration);
 
 services.Configure<OpcoesArmazenamento>(builder.Configuration.GetSection(OpcoesArmazenamento.Secao));
 services.AddSingleton<IPostConfigureOptions<OpcoesArmazenamento>>(p =>

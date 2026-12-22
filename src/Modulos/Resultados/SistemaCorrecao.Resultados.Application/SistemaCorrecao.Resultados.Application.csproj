@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SistemaCorrecao.Resultados.Application</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SistemaCorrecao.Resultados.Contracts/SistemaCorrecao.Resultados.Contracts.csproj" />
+    <ProjectReference Include="../SistemaCorrecao.Resultados.Domain/SistemaCorrecao.Resultados.Domain.csproj" />
+    <ProjectReference Include="../../Cadastros/SistemaCorrecao.Cadastros.Contracts/SistemaCorrecao.Cadastros.Contracts.csproj" />
+    <ProjectReference Include="../../Templates/SistemaCorrecao.Templates.Contracts/SistemaCorrecao.Templates.Contracts.csproj" />
+    <ProjectReference Include="../../Avaliacoes/SistemaCorrecao.Avaliacoes.Contracts/SistemaCorrecao.Avaliacoes.Contracts.csproj" />
+    <ProjectReference Include="../../Leitura/SistemaCorrecao.Leitura.Contracts/SistemaCorrecao.Leitura.Contracts.csproj" />
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+</Project>

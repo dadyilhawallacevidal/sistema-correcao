@@ -54,6 +54,16 @@ public interface IJob<in TParametros>
     Task ExecutarAsync(TParametros parametros, IContextoJob contexto, CancellationToken ct);
 }
 
+/// <summary>
+/// Handler que precisa reagir quando o job termina em <c>Falhou</c> (ex.: marcar a importação, o layout ou o
+/// cartão). Roda no mesmo contexto; o que ele não salvar se perde, e uma exceção aqui só vai para o log.
+/// </summary>
+public interface IJobComFalha<in TParametros> : IJob<TParametros>
+    where TParametros : class
+{
+    Task AoFalharAsync(TParametros parametros, IContextoJob contexto, CancellationToken ct);
+}
+
 /// <summary>Progresso do job em execução.</summary>
 public interface IContextoJob
 {
@@ -96,7 +106,8 @@ public interface IFilaJobs
 public sealed record DefinicaoDeJob(
     TipoJob Tipo,
     Perfil PerfilParaReprocessar,
-    Func<IServiceProvider, string, IContextoJob, CancellationToken, Task> Executar)
+    Func<IServiceProvider, string, IContextoJob, CancellationToken, Task> Executar,
+    Func<IServiceProvider, string, IContextoJob, CancellationToken, Task> AoFalhar)
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 }
@@ -116,11 +127,16 @@ public static class RegistroDeJobs
         services.AddSingleton(new DefinicaoDeJob(
             tipo,
             perfilParaReprocessar,
-            (provedor, parametros, contexto, ct) => provedor.GetRequiredService<TJob>().ExecutarAsync(
-                JsonSerializer.Deserialize<TParametros>(parametros, DefinicaoDeJob.Json)
-                    ?? throw new FalhaPermanenteException("Parâmetros do job ausentes."),
-                contexto,
-                ct)));
+            (provedor, parametros, contexto, ct)
+                => provedor.GetRequiredService<TJob>().ExecutarAsync(Ler<TParametros>(parametros), contexto, ct),
+            (provedor, parametros, contexto, ct) => provedor.GetRequiredService<TJob>() is IJobComFalha<TParametros> handler
+                ? handler.AoFalharAsync(Ler<TParametros>(parametros), contexto, ct)
+                : Task.CompletedTask));
         return services;
     }
+
+    private static TParametros Ler<TParametros>(string parametros)
+        where TParametros : class
+        => JsonSerializer.Deserialize<TParametros>(parametros, DefinicaoDeJob.Json)
+            ?? throw new FalhaPermanenteException("Parâmetros do job ausentes.");
 }

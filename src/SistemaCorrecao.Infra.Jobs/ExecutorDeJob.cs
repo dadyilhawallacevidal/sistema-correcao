@@ -47,8 +47,8 @@ public sealed class ExecutorDeJob(
         if (job.Tentativas >= Job.TentativasMaximas)
         {
             // O processo morreu em todas as tentativas.
-            job.Falhar(FalhaInesperada, Agora);
-            await EncerrarAsync(job, ct);
+            await RestaurarContextoAsync(job, ct);
+            await FalharAsync(job, FalhaInesperada, ct);
             return;
         }
 
@@ -100,8 +100,7 @@ public sealed class ExecutorDeJob(
 
             if (permanente || job.Tentativas >= Job.TentativasMaximas)
             {
-                job.Falhar(mensagem, Agora);
-                await EncerrarAsync(job, ct);
+                await FalharAsync(job, mensagem, ct);
             }
             else
             {
@@ -111,6 +110,27 @@ public sealed class ExecutorDeJob(
                 await db.SaveChangesAsync(ct);
             }
         }
+    }
+
+    private async Task FalharAsync(Job job, string mensagem, CancellationToken ct)
+    {
+        var (id, publicId, tipo, parametros, tentativas) = (job.Id, job.PublicId, job.Tipo, job.Parametros, job.Tentativas);
+        db.ChangeTracker.Clear();
+        try
+        {
+            if (definicoes.LastOrDefault(d => d.Tipo == tipo) is { } definicao)
+            {
+                await definicao.AoFalhar(provedor, parametros, new ContextoDeJob(db, id, publicId, tentativas), ct);
+            }
+        }
+        catch (Exception erro) when (erro is not OperationCanceledException)
+        {
+            log.LogError(erro, "O tratamento da falha do job {Tipo} {JobId} também falhou", tipo, publicId);
+        }
+
+        job = await RecarregarAsync(id, ct);
+        job.Falhar(mensagem, Agora);
+        await EncerrarAsync(job, ct);
     }
 
     /// <summary>O que o handler deixou sem salvar não é gravado junto com o estado do job.</summary>
