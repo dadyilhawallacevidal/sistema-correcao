@@ -82,7 +82,7 @@ public sealed class TratadorDeExcecoes(ILogger<TratadorDeExcecoes> log) : IExcep
         var erro = exception switch
         {
             ErroAplicacaoException previsto => previsto,
-            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => Erro.ArquivoGrande(),
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => Erro.CorpoGrande(),
             BadHttpRequestException => Erro.RequisicaoInvalida("A requisição está mal formada."),
             _ => null,
         };

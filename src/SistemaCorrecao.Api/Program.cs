@@ -24,6 +24,11 @@ builder.Host.UseSerilog((_, logger) => logger
     .WriteTo.Console(outputTemplate:
         "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj} {CorrelationId}{NewLine}{Exception}"));
 
+// Corpo pequeno por padrão (Kestrel e IIS); só o upload de logo amplia, com RequestSizeLimit.
+const long CorpoMaximo = 256 * 1024;
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = CorpoMaximo);
+builder.Services.Configure<IISServerOptions>(o => o.MaxRequestBodySize = CorpoMaximo);
+
 var services = builder.Services;
 
 services.AddSingleton(TimeProvider.System);

@@ -89,6 +89,10 @@ public static class Erro
     public static ErroAplicacaoException ArquivoGrande()
         => new(413, "arquivo-grande", "Arquivo acima do limite de 1 MB.");
 
+    /// <summary>Mesmo código do upload: é o único 413 do contrato.</summary>
+    public static ErroAplicacaoException CorpoGrande()
+        => new(413, "arquivo-grande", "Requisição acima do limite de tamanho.");
+
     public static ErroAplicacaoException TipoNaoSuportado()
         => new(415, "tipo-nao-suportado", "Tipo de arquivo não suportado. Envie PNG, JPEG ou SVG.");
 
