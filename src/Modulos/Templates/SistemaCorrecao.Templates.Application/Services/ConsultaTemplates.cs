@@ -1,3 +1,4 @@
+using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Templates.Application.Extensions.DomainExtensions;
 using SistemaCorrecao.Templates.Application.Portas;
@@ -12,7 +13,7 @@ public sealed class ConsultaTemplates(
     IVersaoLayoutRepositorio layouts,
     ICalibracaoRepositorio calibracoes,
     IPosicaoRepositorio posicoes,
-    IClienteDoContexto clientes) : IConsultaTemplates
+    IClienteAtual clientes) : IConsultaTemplates
 {
     public async Task<TemplateRef?> TemplateAsync(Guid publicId, CancellationToken ct)
         => await ReferenciaAsync(await templates.ObterAsync(publicId, ct), ct);

@@ -149,6 +149,21 @@ public sealed class ServicosTestes
         Assert.Equal(SituacaoSimulado.Encerrado, confirmado.Situacao);
     }
 
+    [Theory]
+    [InlineData(SituacaoSimulado.Encerrado)]
+    [InlineData(SituacaoSimulado.Rascunho)]
+    public async Task Com_leitura_em_andamento_nao_encerra_nem_volta_a_rascunho(SituacaoSimulado para)
+    {
+        _simulado.Transicionar(SituacaoSimulado.EmAplicacao);
+        _leitura.LeituraEmAndamentoAsync(_simulado.Id, Arg.Any<CancellationToken>()).Returns(true);
+
+        // Não é pendência que se confirme.
+        var erro = await ErroAsync(() => TransicionarAsync(para, confirmar: true));
+
+        Assert.Equal((409, "pendencias", SituacaoSimulado.EmAplicacao), (erro.Status, erro.Codigo, _simulado.Situacao));
+        await _trabalho.DidNotReceive().SalvarAsync(Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Restrito_a_unidade_nao_escreve()
     {

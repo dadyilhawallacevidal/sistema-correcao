@@ -54,6 +54,9 @@ public interface ILoteRepositorio
 
     Task<IReadOnlyList<LoteArquivo>> ArquivosAsync(long loteId, CancellationToken ct);
 
+    /// <summary>Lote do simulado, ou sem simulado, que ainda não teve as páginas separadas.</summary>
+    Task<bool> HaNaFilaAsync(long simuladoId, CancellationToken ct);
+
     Task<IReadOnlyList<ContagemPorEstado>> ContarAsync(
         IReadOnlyCollection<long> loteIds, long? unidadeDoUsuario, CancellationToken ct);
 }
@@ -90,6 +93,9 @@ public interface ICartaoRepositorio
 
     Task<int> ContarAsync(FiltroDeCartoes filtro, CancellationToken ct);
 
+    /// <summary>Cartão do simulado, ou de simulado ainda desconhecido, esperando leitura.</summary>
+    Task<bool> HaAguardandoLeituraAsync(long simuladoId, CancellationToken ct);
+
     /// <summary>Cartões com leitura, sem os descartados, por simulado.</summary>
     Task<IReadOnlyDictionary<long, int>> ContarLidosAsync(IReadOnlyCollection<long> simuladoIds, long? unidadeDoUsuario, CancellationToken ct);
 
@@ -119,11 +125,9 @@ public interface IAlertaRepositorio
     Task<IReadOnlyDictionary<TipoAlerta, int>> ContarAbertosAsync(FiltroDeCartoes filtro, CancellationToken ct);
 }
 
-/// <summary>Consultas de apoio ao que é comum (cliente, unidades e usuários).</summary>
+/// <summary>Consultas de apoio ao que é comum (unidades e usuários).</summary>
 public interface IReferenciasDaLeitura
 {
-    Task<Guid> ClienteAsync(CancellationToken ct);
-
     Task<long?> UnidadeAsync(Guid publicId, CancellationToken ct);
 
     Task<IReadOnlyDictionary<long, string>> NomesDeUnidadesAsync(IReadOnlyCollection<long> ids, CancellationToken ct);

@@ -85,6 +85,26 @@ public sealed class LotesTestes(ApiFixture api) : TesteDeApi(api)
     }
 
     [Fact]
+    public async Task Estado_do_lote_para_usuario_de_unidade_considera_o_lote_inteiro()
+    {
+        await using var cenario = await Cenario.CriarAsync(Api, M);
+        // As pendências (o repetido) são todas da outra unidade.
+        var (lote, _) = await cenario.LoteLidoAsync(
+            new Pagina(Cenario.Qr(Cenario.Ana)),
+            new Pagina(Cenario.Qr(Cenario.Bruno, turma: 13)),
+            new Pagina(Cenario.Qr(Cenario.Bruno, turma: 13)));
+
+        var detalhe = await cenario.Restrito.Enviar("GET", $"/lotes/{lote}").Json(200);
+        Assert.Equal("ConcluidoComPendencias", detalhe.Texto("estado"));
+        Assert.Equal((1, 0), (detalhe.Em("contadores.lido").GetInt32(), detalhe.Em("contadores.duplicado").GetInt32()));
+
+        var pendentes = await cenario.Restrito.Enviar("GET", "/lotes?estado=ConcluidoComPendencias").Json(200);
+        Assert.Equal([lote], pendentes.Ids());
+        Assert.Equal("ConcluidoComPendencias", pendentes.GetProperty("itens")[0].Texto("estado"));
+        Assert.Empty((await cenario.Restrito.Enviar("GET", "/lotes?estado=Concluido").Json(200)).Ids());
+    }
+
+    [Fact]
     public async Task Reprocessar_o_lote_rele_so_os_estados_pedidos()
     {
         await using var cenario = await Cenario.CriarAsync(Api, M);

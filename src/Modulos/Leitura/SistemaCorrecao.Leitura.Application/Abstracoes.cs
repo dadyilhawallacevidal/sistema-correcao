@@ -32,9 +32,12 @@ public interface IImagensDeCartao
     /// <summary>Nulo quando o conteúdo não é um PDF que abre (corrompido ou com senha).</summary>
     DocumentoPdf? Inspecionar(Stream pdf);
 
-    /// <summary>Uma imagem PNG por página, a 200 dpi em tons de cinza, sob demanda.</summary>
+    /// <summary>
+    /// Uma imagem PNG por página, em ordem, a 200 dpi em tons de cinza, sob demanda. A página que não renderiza
+    /// vem nula, sem interromper as seguintes.
+    /// </summary>
     /// <exception cref="InvalidDataException">O PDF não abre.</exception>
-    IEnumerable<byte[]> Paginas(byte[] pdf);
+    IEnumerable<byte[]?> Paginas(byte[] pdf);
 
     /// <summary>QR da página inteira ou, falhando, do quadrante superior esquerdo.</summary>
     string? LerQr(byte[] png);
@@ -117,4 +120,11 @@ public interface IAlertaService
 public interface IProcessamentoDeCartao
 {
     Task ProcessarAsync(Cartao cartao, CancellationToken ct);
+
+    /// <summary>
+    /// Cartão já identificado de um simulado que saiu de aplicação não é relido nem perde a validade: volta ao
+    /// estado que tinha, só com o alerta.
+    /// </summary>
+    /// <returns>Falso quando não é esse o caso, e nada muda.</returns>
+    Task<bool> ManterSeForaDeAplicacaoAsync(Cartao cartao, CancellationToken ct);
 }

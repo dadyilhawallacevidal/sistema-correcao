@@ -5,8 +5,8 @@ using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Jobs;
 using SistemaCorrecao.Compartilhado.Persistencia;
-using SistemaCorrecao.Leitura.Application.Extensions.DomainExtensions;
 using SistemaCorrecao.Leitura.Application.Factories;
+using SistemaCorrecao.Leitura.Application.Helpers;
 using SistemaCorrecao.Leitura.Application.Jobs;
 using SistemaCorrecao.Leitura.Contracts;
 using SistemaCorrecao.Leitura.Domain;
@@ -49,8 +49,14 @@ public sealed class AcaoDeCartaoService(
             cartao, AcaoRevisao.Identificar, acesso.Usuario, novo: aluno.PublicId.ToString()));
         await unidadeDeTrabalho.SalvarAsync(ct);
 
-        var jobId = await LerAsync(cartao, ct);
-        await CorrigirAsync(anterior.SimuladoId, anterior.AlunoValidoId, ct);
+        // A correção de quem perdeu o cartão vai antes: vale mesmo que a releitura não entre na fila.
+        var jobId = await EnfileirarAsync(
+            cartao,
+            async () =>
+            {
+                await CorrigirAsync(anterior.SimuladoId, anterior.AlunoValidoId, ct);
+                return await LerAsync(cartao, ct);
+            });
         await acesso.AuditarAsync(TiposAuditoria.IdentificacaoManual, $"cartao={cartao.PublicId}", ct);
 
         return new CartaoAceito(cartao.Estado, cartao.Versao, jobId);
@@ -97,7 +103,7 @@ public sealed class AcaoDeCartaoService(
                 }
 
                 (await alertas.AbertoDoCartaoAsync(cartao.Id, ct))?.Resolver(acesso.Usuario, DateTime.UtcNow);
-                cartao.TornarValido(await EstadoPelaLeituraAsync(cartao, ct));
+                cartao.TornarValido(await EstadoDoCartaoHelper.PelaLeituraAsync(cartoes, cartao, ct));
                 cartoes.Adicionar(RevisaoFactory.Create(cartao, AcaoRevisao.TornarValido, acesso.Usuario));
                 await unidadeDeTrabalho.SalvarAsync(ct);
                 return valido;
@@ -121,7 +127,7 @@ public sealed class AcaoDeCartaoService(
         cartoes.Adicionar(RevisaoFactory.Create(cartao, AcaoRevisao.Reprocessar, acesso.Usuario, motivo: request.Motivo));
         await unidadeDeTrabalho.SalvarAsync(ct);
 
-        var jobId = await LerAsync(cartao, ct);
+        var jobId = await EnfileirarAsync(cartao, () => LerAsync(cartao, ct));
         await acesso.AuditarAsync(TiposAuditoria.Reprocessamento, $"cartao={cartao.PublicId}", ct);
 
         return new CartaoReprocessado(cartao.Estado, jobId);
@@ -149,21 +155,25 @@ public sealed class AcaoDeCartaoService(
 
     private static ErroAplicacaoException AlunoDesconhecido() => Erro.Validacao("alunoId", "Aluno não encontrado.");
 
-    /// <summary>O estado que o cartão teria se não fosse duplicado.</summary>
-    private async Task<EstadoCartao> EstadoPelaLeituraAsync(Cartao cartao, CancellationToken ct)
+    /// <summary>Só depois do commit; sem o job, o cartão sai da fila para <c>Erro</c> e pode ser reprocessado.</summary>
+    private async Task<Guid> EnfileirarAsync(Cartao cartao, Func<Task<Guid>> enfileirar)
     {
-        var respostas = await cartoes.RespostasAsync([cartao.Id], ct);
-        var flags = await cartoes.FlagsAsync([cartao.Id], ct);
-        var leitura = cartao.LeituraAtualId is { } id ? await cartoes.LeituraAsync(id, ct) : null;
-
-        return RegrasDeLeitura.EstadoAposLeitura(
-            respostas.TemPendencia(flags), leitura?.Leitura.RequerRevisao ?? true, cartao.Confirmado);
+        try
+        {
+            return await enfileirar();
+        }
+        catch
+        {
+            cartao.Falhar("A leitura não foi agendada.");
+            await unidadeDeTrabalho.SalvarAsync(CancellationToken.None);
+            throw;
+        }
     }
 
     private Task<Guid> LerAsync(Cartao cartao, CancellationToken ct)
         => fila.EnfileirarAsync(
             new NovoJob<ParametrosLerCartao>(
-                TipoJob.LerCartao, ReferenciasDeJob.Cartao, cartao.PublicId, new(cartao.PublicId)),
+                TipoJob.LerCartao, ReferenciasDeJob.Cartao, cartao.PublicId, ParametrosLerCartao.De(cartao)),
             ct);
 
     /// <summary>O aluno perdeu o cartão que valia: a nota dele muda.</summary>

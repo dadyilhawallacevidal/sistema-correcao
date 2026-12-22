@@ -1,13 +1,14 @@
 using SistemaCorrecao.Avaliacoes.Contracts;
 using SistemaCorrecao.Avaliacoes.Domain;
 using SistemaCorrecao.Cadastros.Contracts;
+using SistemaCorrecao.Compartilhado.Helpers;
 using SistemaCorrecao.Templates.Contracts;
 
 namespace SistemaCorrecao.Avaliacoes.Application.Extensions.DomainExtensions;
 
 public static class AvaliacoesExtensions
 {
-    public static string Rotulo(this TurmaRef turma) => $"{turma.Serie} {turma.Nome}";
+    public static string Rotulo(this TurmaRef turma) => TurmaHelper.Rotulo(turma.Serie, turma.Nome);
 
     public static TurmaDoSimuladoResponse ToResponse(this TurmaRef turma, int alunos)
         => new(turma.PublicId, turma.Rotulo(), turma.UnidadeNome, alunos);
@@ -42,7 +43,10 @@ public static class AvaliacoesExtensions
         desatualizado);
 
     public static SimuladoRef ToRef(this Simulado s)
-        => new(s.Id, s.PublicId, s.Codigo, s.Nome, s.AnoLetivo, s.Situacao, s.Ativo);
+        => new(s.Id, s.PublicId, s.Codigo, s.Nome, s.AnoLetivo, s.Situacao, s.Ativo)
+        {
+            UnidadeIds = [.. s.Turmas.Select(t => t.UnidadeId).Distinct()],
+        };
 
     public static ProvaRef ToRef(this Prova p) => new(
         p.SimuladoId,

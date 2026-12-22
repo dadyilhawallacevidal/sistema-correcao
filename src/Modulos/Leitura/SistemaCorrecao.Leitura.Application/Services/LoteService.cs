@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using SistemaCorrecao.Avaliacoes.Contracts;
 using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Compartilhado.Auditoria;
+using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Helpers;
@@ -27,7 +28,8 @@ public sealed class LoteService(
     IUnidadeDeTrabalho unidadeDeTrabalho,
     IConsultaAvaliacoes avaliacoes,
     IOptions<LimitesDeEnvio> opcoes,
-    AcessoALeitura acesso) : ILoteService
+    AcessoALeitura acesso,
+    IClienteAtual clienteAtual) : ILoteService
 {
     private const string CampoArquivos = "arquivos";
 
@@ -58,28 +60,38 @@ public sealed class LoteService(
         lotes.Adicionar(lote);
         await unidadeDeTrabalho.SalvarAsync(ct);
 
-        var cliente = await referencias.ClienteAsync(ct);
         var doLote = new List<LoteArquivo>();
-        foreach (var conferido in conferidos)
+        try
         {
-            var arquivo = LoteFactory.CreateArquivo(lote, conferido.Arquivo.Nome, conferido.Arquivo.Tamanho);
-            if (conferido.Motivo is { } motivo)
+            var cliente = (await clienteAtual.ObterAsync(ct)).PublicId;
+            foreach (var conferido in conferidos)
             {
-                arquivo.Recusar(motivo);
-            }
-            else
-            {
-                var chave = ChaveArquivo.Do(cliente, "lotes", lote.PublicId, $"{arquivo.PublicId}.pdf");
-                var gravado = await arquivos.SalvarAsync(chave, conferido.Arquivo.Abrir(), ct);
-                arquivo.Aceitar(chave, gravado.Sha256, conferido.Paginas);
+                var arquivo = LoteFactory.CreateArquivo(lote, conferido.Arquivo.Nome, conferido.Arquivo.Tamanho);
+                if (conferido.Motivo is { } motivo)
+                {
+                    arquivo.Recusar(motivo);
+                }
+                else
+                {
+                    var chave = ChaveArquivo.Do(cliente, "lotes", lote.PublicId, $"{arquivo.PublicId}.pdf");
+                    var gravado = await arquivos.SalvarAsync(chave, conferido.Arquivo.Abrir(), ct);
+                    arquivo.Aceitar(chave, gravado.Sha256, conferido.Paginas);
+                }
+
+                lotes.Adicionar(arquivo);
+                doLote.Add(arquivo);
             }
 
-            lotes.Adicionar(arquivo);
-            doLote.Add(arquivo);
+            await unidadeDeTrabalho.SalvarAsync(ct);
+        }
+        catch
+        {
+            // Lote sem job ficaria para sempre na fila, segurando o encerramento do simulado.
+            await DesistirAsync(lote, []);
+            throw;
         }
 
-        await unidadeDeTrabalho.SalvarAsync(ct);
-        var jobId = await EnfileirarAsync(lote, ct);
+        var jobId = await EnfileirarAsync(lote, [], ct);
         await acesso.AuditarAsync(
             TiposAuditoria.EnvioDeLote, $"lote={lote.PublicId}; arquivos={doLote.Count}; paginas={paginas}", ct);
 
@@ -100,13 +112,14 @@ public sealed class LoteService(
                 acesso.Usuario),
             ct);
 
-        var contadores = await ContarAsync([.. pagina.Itens.Select(l => l.Id)], ct);
+        var (contadores, estado) = await ContarAsync([.. pagina.Itens.Select(l => l.Id)], ct);
         var simulados = await NomesDeSimuladosAsync(pagina.Itens, ct);
         var usuarios = await referencias.NomesDeUsuariosAsync([.. pagina.Itens.Select(l => l.EnviadoPor).Distinct()], ct);
 
         return new ResultadoPaginado<LoteItem>(
             [
                 .. pagina.Itens.Select(l => l.ToItem(
+                    estado(l),
                     contadores(l.Id),
                     l.SimuladoId is { } s ? simulados.GetValueOrDefault(s) : null,
                     usuarios.GetValueOrDefault(l.EnviadoPor, string.Empty))),
@@ -119,11 +132,12 @@ public sealed class LoteService(
     public async Task<LoteDetalhe> ObterAsync(Guid id, CancellationToken ct)
     {
         var lote = await LoteAsync(id, ct);
-        var contadores = await ContarAsync([lote.Id], ct);
+        var (contadores, estado) = await ContarAsync([lote.Id], ct);
         var simulados = await NomesDeSimuladosAsync([lote], ct);
         var usuarios = await referencias.NomesDeUsuariosAsync([lote.EnviadoPor], ct);
 
         return lote.ToDetalhe(
+            estado(lote),
             contadores(lote.Id),
             await lotes.ArquivosAsync(lote.Id, ct),
             lote.SimuladoId is { } s ? simulados.GetValueOrDefault(s) : null,
@@ -140,20 +154,24 @@ public sealed class LoteService(
             throw Erro.EstadoInvalido("O lote ainda está em processamento.");
         }
 
-        // Falhou antes de ter cartão: tentar de novo é separar os arquivos outra vez.
-        var escolhidos = new List<Cartao>();
-        if (todos.Count == 0)
+        // Página que nunca virou cartão (ou o lote que falhou antes de ter algum): separar o arquivo de novo.
+        // Ela não tem unidade: quem é restrito só a retoma no lote que ele mesmo enviou.
+        var incompletos = acesso.Unidade is null || lote.EnviadoPor == acesso.Usuario
+            ? (await lotes.ArquivosAsync(lote.Id, ct))
+                .Where(a => a.Arquivo is not null && todos.Count(c => c.LoteArquivoId == a.Id) < a.Paginas)
+                .ToList()
+            : [];
+        var escolhidos = todos.Count == 0
+            ? []
+            : await ReprocessaveisAsync(todos, request, incompletos.Count > 0, ct);
+        if (todos.Count == 0 || incompletos.Count > 0)
         {
-            foreach (var arquivo in await lotes.ArquivosAsync(lote.Id, ct))
+            foreach (var arquivo in incompletos)
             {
                 arquivo.Reativar();
             }
 
             lote.Dividir();
-        }
-        else
-        {
-            escolhidos = await ReprocessaveisAsync(todos, request, ct);
         }
 
         foreach (var cartao in escolhidos)
@@ -163,7 +181,7 @@ public sealed class LoteService(
         }
 
         await unidadeDeTrabalho.SalvarAsync(ct);
-        var jobId = await EnfileirarAsync(lote, ct);
+        var jobId = await EnfileirarAsync(lote, escolhidos, ct);
         await acesso.AuditarAsync(
             TiposAuditoria.Reprocessamento, $"lote={lote.PublicId}; cartoes={escolhidos.Count}", ct);
 
@@ -171,7 +189,7 @@ public sealed class LoteService(
     }
 
     private async Task<List<Cartao>> ReprocessaveisAsync(
-        IReadOnlyList<Cartao> todos, ReprocessarLoteRequest request, CancellationToken ct)
+        IReadOnlyList<Cartao> todos, ReprocessarLoteRequest request, bool haPaginas, CancellationToken ct)
     {
         var candidatos = todos
             .Where(c => request.Apenas!.Contains(c.Estado) && (acesso.Unidade is null || c.UnidadeId == acesso.Unidade))
@@ -183,20 +201,43 @@ public sealed class LoteService(
             .ToHashSet();
         var escolhidos = candidatos.Where(c => !fechados.Contains(c.SimuladoId)).ToList();
 
-        return escolhidos.Count > 0
+        return escolhidos.Count > 0 || haPaginas
             ? escolhidos
             : throw Erro.EstadoInvalido("Não há cartões nesses estados para reprocessar.");
     }
 
-    private async Task<Guid> EnfileirarAsync(Lote lote, CancellationToken ct)
+    /// <summary>Só depois do commit; sem o job, desfaz o que ficou esperando por ele.</summary>
+    private async Task<Guid> EnfileirarAsync(Lote lote, IReadOnlyList<Cartao> aReler, CancellationToken ct)
     {
-        var jobId = await fila.EnfileirarAsync(
-            new NovoJob<ParametrosProcessarLote>(
-                TipoJob.ProcessarLote, ReferenciasDeJob.Lote, lote.PublicId, new(lote.PublicId)),
-            ct);
+        Guid jobId;
+        try
+        {
+            jobId = await fila.EnfileirarAsync(
+                new NovoJob<ParametrosProcessarLote>(
+                    TipoJob.ProcessarLote, ReferenciasDeJob.Lote, lote.PublicId, new(lote.PublicId)),
+                ct);
+        }
+        catch
+        {
+            await DesistirAsync(lote, aReler);
+            throw;
+        }
+
         lote.DefinirJob(jobId);
         await unidadeDeTrabalho.SalvarAsync(ct);
         return jobId;
+    }
+
+    /// <summary>O lote fica em <c>Falhou</c> e os cartões que iam ser relidos em <c>Erro</c>, para reprocessar.</summary>
+    private async Task DesistirAsync(Lote lote, IReadOnlyList<Cartao> aReler)
+    {
+        foreach (var cartao in aReler)
+        {
+            cartao.Falhar("A releitura não foi agendada.");
+        }
+
+        lote.Falhar();
+        await unidadeDeTrabalho.SalvarAsync(CancellationToken.None);
     }
 
     private async Task<long?> SimuladoDoEnvioAsync(Guid? id, CancellationToken ct)
@@ -287,10 +328,23 @@ public sealed class LoteService(
         return await lotes.ObterAsync(id, acesso.Unidade, acesso.Usuario, ct) ?? throw Erro.NaoEncontrado();
     }
 
-    private async Task<Func<long, IReadOnlyDictionary<EstadoCartao, int>>> ContarAsync(
-        IReadOnlyCollection<long> ids, CancellationToken ct)
+    /// <summary>
+    /// Os contadores são os da unidade de quem pede; o estado é o do lote inteiro, que senão pareceria concluído
+    /// com trabalho ainda em outra unidade.
+    /// </summary>
+    private async Task<(Func<long, IReadOnlyDictionary<EstadoCartao, int>> Contadores, Func<Lote, EstadoLote> Estado)>
+        ContarAsync(IReadOnlyCollection<long> ids, CancellationToken ct)
     {
-        var contagens = (await lotes.ContarAsync(ids, acesso.Unidade, ct)).ToLookup(c => c.LoteId);
+        var doLote = await PorLoteAsync(ids, null, ct);
+        var daUnidade = acesso.Unidade is { } unidade ? await PorLoteAsync(ids, unidade, ct) : doLote;
+
+        return (daUnidade, l => RegrasDeLeitura.EstadoDoLote(l.Fase, doLote(l.Id), l.TotalPaginas));
+    }
+
+    private async Task<Func<long, IReadOnlyDictionary<EstadoCartao, int>>> PorLoteAsync(
+        IReadOnlyCollection<long> ids, long? unidade, CancellationToken ct)
+    {
+        var contagens = (await lotes.ContarAsync(ids, unidade, ct)).ToLookup(c => c.LoteId);
         return id => contagens[id].ToDictionary(c => c.Estado, c => c.Quantidade);
     }
 

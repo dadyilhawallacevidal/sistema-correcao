@@ -1,4 +1,5 @@
 using SistemaCorrecao.Compartilhado.Arquivos;
+using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Jobs;
 using SistemaCorrecao.Compartilhado.Persistencia;
@@ -15,12 +16,13 @@ namespace SistemaCorrecao.Leitura.Application.Jobs;
 public sealed class ProcessarLoteJob(
     ILoteRepositorio lotes,
     ICartaoRepositorio cartoes,
-    IReferenciasDaLeitura referencias,
+    IClienteAtual clienteAtual,
     IImagensDeCartao imagens,
     IArmazenamentoArquivos arquivos,
     ISequenciaTenant sequencias,
     IFilaJobs fila,
     ICorrecao correcao,
+    IProcessamentoDeCartao processamento,
     IUnidadeDeTrabalho unidadeDeTrabalho) : IJobComFalha<ParametrosProcessarLote>
 {
     public const string SequenciaDeCartoes = "cartao";
@@ -43,10 +45,10 @@ public sealed class ProcessarLoteJob(
             throw new FalhaPermanenteException("Nenhum arquivo legível no lote.");
         }
 
-        lote.IniciarLeitura(todos.Count);
+        lote.IniciarLeitura();
         await unidadeDeTrabalho.SalvarAsync(ct);
 
-        var aLer = todos.Where(c => c.Estado == EstadoCartao.Recebido).Select(c => c.PublicId).ToList();
+        var aLer = todos.Where(c => c.Estado == EstadoCartao.Recebido).Select(ParametrosLerCartao.De).ToList();
         await contexto.DefinirTotalAsync(aLer.Count, ct);
         if (aLer.Count == 0)
         {
@@ -54,10 +56,10 @@ public sealed class ProcessarLoteJob(
         }
 
         contexto.AguardarFilhos();
-        foreach (var id in aLer)
+        foreach (var leitura in aLer)
         {
             await fila.EnfileirarAsync(
-                new NovoJob<ParametrosLerCartao>(TipoJob.LerCartao, ReferenciasDeJob.Cartao, id, new(id))
+                new NovoJob<ParametrosLerCartao>(TipoJob.LerCartao, ReferenciasDeJob.Cartao, leitura.CartaoId, leitura)
                 {
                     PaiId = contexto.JobId,
                     ReaproveitarNaFila = true,
@@ -74,7 +76,7 @@ public sealed class ProcessarLoteJob(
         }
 
         var todos = await cartoes.DoLoteAsync(lote.Id, ct);
-        Cartao[] semLeitura = [.. todos.Where(c => c.Estado == EstadoCartao.Recebido)];
+        var semLeitura = new List<Cartao>();
         if (todos.Count == 0)
         {
             lote.Falhar();
@@ -82,12 +84,24 @@ public sealed class ProcessarLoteJob(
         else
         {
             // O que ficou sem leitura agendada vira erro, para poder ser reprocessado.
-            foreach (var cartao in semLeitura)
+            foreach (var cartao in todos.Where(c => c.Estado == EstadoCartao.Recebido).ToList())
             {
-                cartao.Falhar("A leitura do lote não foi agendada.");
+                if (!await processamento.ManterSeForaDeAplicacaoAsync(cartao, ct))
+                {
+                    cartao.Falhar("A leitura do lote não foi agendada.");
+                    semLeitura.Add(cartao);
+                }
             }
 
-            lote.IniciarLeitura(todos.Count);
+            foreach (var arquivo in await lotes.ArquivosAsync(lote.Id, ct))
+            {
+                if (arquivo.Aceito)
+                {
+                    RecusarFaltantes(arquivo, [.. todos.Where(c => c.LoteArquivoId == arquivo.Id).Select(c => c.Pagina)]);
+                }
+            }
+
+            lote.IniciarLeitura();
         }
 
         await unidadeDeTrabalho.SalvarAsync(ct);
@@ -118,7 +132,7 @@ public sealed class ProcessarLoteJob(
         lote.Dividir();
         await unidadeDeTrabalho.SalvarAsync(ct);
 
-        var cliente = await referencias.ClienteAsync(ct);
+        var cliente = (await clienteAtual.ObterAsync(ct)).PublicId;
         foreach (var arquivo in pendentes)
         {
             var prontas = separadas.GetValueOrDefault(arquivo.Id) ?? [];
@@ -130,11 +144,16 @@ public sealed class ProcessarLoteJob(
                 foreach (var png in imagens.Paginas(pdf))
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (!prontas.Contains(++pagina))
+                    if (!prontas.Contains(++pagina) && png is not null)
                     {
                         await CriarCartaoAsync(cliente, lote, arquivo, pagina, png, ct);
+                        prontas.Add(pagina);
                     }
                 }
+
+                // Só com o arquivo percorrido: recusado antes, uma nova tentativa do job o pularia.
+                RecusarFaltantes(arquivo, prontas);
+                await unidadeDeTrabalho.SalvarAsync(ct);
             }
             catch (InvalidDataException)
             {
@@ -142,6 +161,16 @@ public sealed class ProcessarLoteJob(
                 arquivo.Recusar(ArquivoIlegivel);
                 await unidadeDeTrabalho.SalvarAsync(ct);
             }
+        }
+    }
+
+    private static void RecusarFaltantes(LoteArquivo arquivo, HashSet<int> separadas)
+    {
+        var faltam = Enumerable.Range(1, arquivo.Paginas ?? 0).Where(p => !separadas.Contains(p)).ToList();
+        if (faltam.Count > 0)
+        {
+            arquivo.Recusar(
+                $"Páginas não separadas (reprocesse o lote para tentar de novo): {string.Join(", ", faltam)}.");
         }
     }
 

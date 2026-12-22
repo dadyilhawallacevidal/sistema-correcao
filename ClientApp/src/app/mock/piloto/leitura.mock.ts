@@ -305,6 +305,20 @@ function sincronizar(p: Pedido, lote: LoteMock): void {
 
 const sincronizarTudo = (p: Pedido) => p.estado.lotes.forEach((l) => sincronizar(p, l));
 
+/** Como no backend, o que está na fila sem simulado também conta: pode ser deste. */
+export function leituraEmAndamento(p: PedidoPiloto<unknown>, simuladoId: string): boolean {
+  const pedido = { ...p, estado: p.estadoDe(leituraMock) } as Pedido;
+  sincronizarTudo(pedido);
+  const doSimulado = (x: { clienteId: string; simuladoId: string | null }) =>
+    x.clienteId === p.ator.clienteId && (x.simuladoId === simuladoId || x.simuladoId === null);
+  return (
+    pedido.estado.lotes.some((l) => doSimulado(l) && !terminou(jobDe(pedido, l))) ||
+    pedido.estado.cartoes.some(
+      (c) => doSimulado(c) && (c.estado === 'Recebido' || c.estado === 'Processando'),
+    )
+  );
+}
+
 function contadores(cartoes: CartaoMock[]): ContadoresLote {
   const n = (estado: EstadoCartao) => cartoes.filter((c) => c.estado === estado).length;
   return {

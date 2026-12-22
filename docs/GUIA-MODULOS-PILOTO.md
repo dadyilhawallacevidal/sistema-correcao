@@ -76,7 +76,7 @@ public sealed class TurmasController(ITurmaService turmas) : ControllerBase
 - Upload: `await using var form = await LeitorDeFormulario.LerAsync(Request, new LimitesDeUpload(...), ct)` (lê em fluxo e eleva o limite de 256 KB só ali; ver `Compartilhado.Web`). Confira o tipo pelo conteúdo, nunca pelo nome ou pelo `Content-Type`.
 - Download: `this.ArquivoPrivado(...)` (`private, no-store`).
 - CSV: `CsvEscritor` (BOM, `;`, vírgula decimal, neutraliza fórmulas).
-- Arquivos: `IArmazenamentoArquivos` com `ChaveArquivo.Do(clienteId, "templates", id, "master.png")`; `clienteId` é o id **público** do cliente.
+- Arquivos: `IArmazenamentoArquivos` com `ChaveArquivo.Do(clienteId, "templates", id, "master.png")`; `clienteId` é o id **público** do cliente (`IClienteAtual`, que também dá o slug).
 - Auditoria: `IRegistroAuditoria` com as constantes de `TiposAuditoria` (as do piloto já existem). Sem nome de aluno nem conteúdo de QR.
 
 ## 5. Portas entre módulos
@@ -169,7 +169,8 @@ PDF é pelo SkiaSharp (o PDFsharp 6.5 exige licença); a imagem Docker tem as fo
 
 Desvios aceitos no piloto, achados na revisão do backend.
 
-- **`Infra` referencia o `Domain` de outro módulo (item 11).** Só para declarar as FKs compostas (RN-30): `Avaliacoes.Infra` vê Cadastros e Templates; `Leitura.Infra` vê Avaliacoes, Cadastros, Templates e Identidade (usuário não é dado de cliente: FK simples); `Resultados.Infra` vê Avaliacoes, Cadastros e Leitura. `Application` e `Domain` continuam conversando só pelas portas de `Contracts`; não use essas referências para consultar tabela alheia fora delas.
+- **`Infra` referencia o `Domain` de outro módulo (item 11).** Só para declarar as FKs compostas (RN-30): `Avaliacoes.Infra` vê Cadastros e Templates; `Leitura.Infra` vê Avaliacoes, Cadastros, Templates e Identidade (usuário não é dado de cliente: FK simples); `Resultados.Infra` vê Avaliacoes, Cadastros e Leitura. `Application` e `Domain` continuam conversando só pelas portas de `Contracts`, com uma referência aceita a mais: `Cadastros.Application → Tenancy` (o `Domain` dele, para as unidades, que são comuns). Não use essas referências para consultar tabela alheia fora delas.
 - **Calibração em `jsonb` (item 14).** O contrato, 1.2, descreve uma coluna por parâmetro em `template_calibracao`; a tabela guarda os valores juntos numa coluna `jsonb`, com os nomes das `OpcoesLeitura` do motor. A API não muda. As faixas são validadas só na aplicação (o banco não as confere) e consultar um parâmetro em SQL exige operadores de JSON.
 - **Sem FK: `cartao.leitura_atual_id`.** Fecharia um ciclo (`leitura.cartao_id` já aponta para o cartão). `resultado_pedido.aluno_id` também: 0 é o pedido do simulado inteiro.
 - **Escopo de unidade nas contagens.** `IConsultaLeitura.PendenciasAsync` e `CartoesLidosAsync` recebem a unidade de quem pede; nulo conta o simulado inteiro (é o que valem as transições de estado).
+- **Limite de envio de 200 MB (item 8).** O contrato, item 50, prevê 500 MB por lote; no piloto o limite é 200 MB (o nginx aceita 220 MB). 500 MB fica para a fase seguinte.

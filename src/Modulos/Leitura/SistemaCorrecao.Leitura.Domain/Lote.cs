@@ -42,11 +42,8 @@ public sealed class Lote : EntidadeDeTenant
 
     public void Dividir() => Fase = FaseLote.Dividindo;
 
-    public void IniciarLeitura(int totalPaginas)
-    {
-        TotalPaginas = totalPaginas;
-        Fase = FaseLote.Lendo;
-    }
+    /// <summary><see cref="TotalPaginas"/> é o do envio: página que não saiu continua sendo esperada.</summary>
+    public void IniciarLeitura() => Fase = FaseLote.Lendo;
 
     public void Falhar() => Fase = FaseLote.Falhou;
 }

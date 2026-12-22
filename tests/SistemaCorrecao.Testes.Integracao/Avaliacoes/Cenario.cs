@@ -58,7 +58,9 @@ public sealed class Cenario : IAsyncDisposable
 
     public LayoutRef Layout => Fonte.Modelos[Template.Id].Layout;
 
-    public static async Task<Cenario> CriarAsync(ApiFixture api, Mundo mundo, bool comJobs = false)
+    /// <param name="leituraReal">Mantém a porta de verdade da leitura, sobre as linhas que o teste semear.</param>
+    public static async Task<Cenario> CriarAsync(
+        ApiFixture api, Mundo mundo, bool comJobs = false, bool leituraReal = false)
     {
         var fonte = new FonteFalsa();
         var fabrica = api.FabricaCom(
@@ -67,7 +69,11 @@ public sealed class Cenario : IAsyncDisposable
                 s.AddSingleton(fonte);
                 s.AddScoped<IConsultaCadastros, CadastrosFalso>();
                 s.AddScoped<IConsultaTemplates, TemplatesFalso>();
-                s.AddScoped<IConsultaLeitura, LeituraFalsa>();
+                if (!leituraReal)
+                {
+                    s.AddScoped<IConsultaLeitura, LeituraFalsa>();
+                }
+
                 s.AddScoped<ICorrecao, CorrecaoFalsa>();
             },
             comJobs);
@@ -171,7 +177,7 @@ public sealed class Cenario : IAsyncDisposable
         return template;
     }
 
-    private T Gravar<T>(T entidade)
+    public T Gravar<T>(T entidade)
         where T : class
     {
         using var escopo = Fabrica.Services.CreateScope();

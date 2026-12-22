@@ -88,7 +88,7 @@ internal sealed class LoteRepositorio(AppDbContext db) : ILoteRepositorio
 
         if (filtro.Estado is { } estado)
         {
-            query = PorEstado(query, estado, filtro.UnidadeDoUsuario);
+            query = PorEstado(query, estado);
         }
 
         var total = await query.CountAsync(ct);
@@ -102,6 +102,12 @@ internal sealed class LoteRepositorio(AppDbContext db) : ILoteRepositorio
 
     public async Task<IReadOnlyList<LoteArquivo>> ArquivosAsync(long loteId, CancellationToken ct)
         => await db.Set<LoteArquivo>().Where(a => a.LoteId == loteId).OrderBy(a => a.Id).ToListAsync(ct);
+
+    public Task<bool> HaNaFilaAsync(long simuladoId, CancellationToken ct)
+        => db.Set<Lote>().AnyAsync(
+            l => (l.SimuladoId == simuladoId || l.SimuladoId == null)
+                && (l.Fase == FaseLote.Recebido || l.Fase == FaseLote.Dividindo),
+            ct);
 
     public async Task<IReadOnlyList<ContagemPorEstado>> ContarAsync(
         IReadOnlyCollection<long> loteIds, long? unidadeDoUsuario, CancellationToken ct)
@@ -123,15 +129,19 @@ internal sealed class LoteRepositorio(AppDbContext db) : ILoteRepositorio
         return query.Where(l => l.EnviadoPor == usuario || daUnidade.Any(c => c.LoteId == l.Id));
     }
 
-    /// <summary>O mesmo cálculo de <see cref="RegrasDeLeitura.EstadoDoLote"/>, em SQL.</summary>
-    private IQueryable<Lote> PorEstado(IQueryable<Lote> query, EstadoLote estado, long? unidade)
+    /// <summary>
+    /// O mesmo cálculo de <see cref="RegrasDeLeitura.EstadoDoLote"/>, em SQL, sobre todos os cartões do lote,
+    /// qualquer que seja a unidade de quem pede.
+    /// </summary>
+    private IQueryable<Lote> PorEstado(IQueryable<Lote> query, EstadoLote estado)
     {
-        var cartoes = db.Set<Cartao>().DaUnidade(unidade);
+        var cartoes = db.Set<Cartao>();
         var emLeitura = cartoes.Where(c => c.Estado == EstadoCartao.Recebido || c.Estado == EstadoCartao.Processando);
         var pendentes = cartoes.Where(c => c.Estado == EstadoCartao.RequerRevisao
             || c.Estado == EstadoCartao.NaoIdentificado
             || c.Estado == EstadoCartao.Duplicado
             || c.Estado == EstadoCartao.Erro);
+        var todos = db.Set<Cartao>();
         var lidos = query.Where(l => l.Fase == FaseLote.Lendo);
 
         return estado switch
@@ -140,9 +150,11 @@ internal sealed class LoteRepositorio(AppDbContext db) : ILoteRepositorio
             EstadoLote.Dividindo => query.Where(l => l.Fase == FaseLote.Dividindo),
             EstadoLote.Falhou => query.Where(l => l.Fase == FaseLote.Falhou),
             EstadoLote.Lendo => lidos.Where(l => emLeitura.Any(c => c.LoteId == l.Id)),
-            EstadoLote.ConcluidoComPendencias => lidos.Where(
-                l => !emLeitura.Any(c => c.LoteId == l.Id) && pendentes.Any(c => c.LoteId == l.Id)),
-            _ => lidos.Where(l => !emLeitura.Any(c => c.LoteId == l.Id) && !pendentes.Any(c => c.LoteId == l.Id)),
+            EstadoLote.ConcluidoComPendencias => lidos.Where(l => !emLeitura.Any(c => c.LoteId == l.Id)
+                && (pendentes.Any(c => c.LoteId == l.Id) || todos.Count(c => c.LoteId == l.Id) < l.TotalPaginas)),
+            _ => lidos.Where(l => !emLeitura.Any(c => c.LoteId == l.Id)
+                && !pendentes.Any(c => c.LoteId == l.Id)
+                && todos.Count(c => c.LoteId == l.Id) >= l.TotalPaginas),
         };
     }
 }
@@ -201,6 +213,12 @@ internal sealed class CartaoRepositorio(AppDbContext db, ITenantAtual tenant) : 
 
     public Task<int> ContarAsync(FiltroDeCartoes filtro, CancellationToken ct)
         => db.Set<Cartao>().Filtrar(filtro).CountAsync(ct);
+
+    public Task<bool> HaAguardandoLeituraAsync(long simuladoId, CancellationToken ct)
+        => db.Set<Cartao>().AnyAsync(
+            c => (c.SimuladoId == simuladoId || c.SimuladoId == null)
+                && (c.Estado == EstadoCartao.Recebido || c.Estado == EstadoCartao.Processando),
+            ct);
 
     public async Task<IReadOnlyDictionary<long, int>> ContarLidosAsync(
         IReadOnlyCollection<long> simuladoIds, long? unidadeDoUsuario, CancellationToken ct)
@@ -320,14 +338,8 @@ internal sealed class AlertaRepositorio(AppDbContext db) : IAlertaRepositorio
             .ToDictionaryAsync(g => g.Key, g => g.Total, ct);
 }
 
-internal sealed class ReferenciasDaLeitura(AppDbContext db, ITenantAtual tenant) : IReferenciasDaLeitura
+internal sealed class ReferenciasDaLeitura(AppDbContext db) : IReferenciasDaLeitura
 {
-    public Task<Guid> ClienteAsync(CancellationToken ct)
-    {
-        var id = tenant.TenantId ?? throw Erro.ClienteAtivoObrigatorio();
-        return db.Clientes.Where(c => c.Id == id).Select(c => c.PublicId).SingleAsync(ct);
-    }
-
     public Task<long?> UnidadeAsync(Guid publicId, CancellationToken ct)
         => db.Unidades.Where(u => u.PublicId == publicId).Select(u => (long?)u.Id).FirstOrDefaultAsync(ct);
 

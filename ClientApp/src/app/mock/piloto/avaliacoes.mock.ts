@@ -31,6 +31,7 @@ import {
 import { DATA_PILOTO, IDS_PILOTO, TENANT_PILOTO, UNIDADE_PILOTO } from './base';
 import { alunosVisiveis, turmasVisiveis } from './cadastros.mock';
 import { criarJob } from './jobs.mock';
+import { leituraEmAndamento } from './leitura.mock';
 import { templatesMock } from './templates.mock';
 
 export type ProvaMock = Omit<Prova, 'pesoTotal'>;
@@ -578,6 +579,14 @@ export const avaliacoesMock: ModuloMock<EstadoAvaliacoes> = {
           if (s.turmas.some((t) => !elegiveis(p, t.id))) {
             throw estadoInvalido('Há turma sem aluno elegível.');
           }
+        }
+        // Bloqueio: `confirmarPendencias` não passa por cima.
+        if (s.situacao === 'EmAplicacao' && leituraEmAndamento(p, s.id)) {
+          throw new MockErro(
+            409,
+            'pendencias',
+            'Há cartões em leitura. Aguarde o processamento terminar.',
+          );
         }
         if (para === 'Rascunho') {
           if (s.cartoesLidos > 0) throw estadoInvalido('Já há cartões lidos.');

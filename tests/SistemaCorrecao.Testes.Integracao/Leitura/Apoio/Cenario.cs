@@ -53,7 +53,8 @@ public sealed class Cenario : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<Cenario> CriarAsync(ApiFixture api, Mundo mundo)
+    public static async Task<Cenario> CriarAsync(
+        ApiFixture api, Mundo mundo, Action<IServiceCollection>? trocar = null)
     {
         PortasFalsas portas;
         await using (var escopo = await api.Fabrica.EscopoDoClienteAsync(mundo.A1.Admin, mundo.A1))
@@ -82,6 +83,7 @@ public sealed class Cenario : IAsyncDisposable
                 s.AddSingleton<IConsultaCadastros>(portas);
                 s.AddSingleton<ICorrecao>(portas);
                 s.AddSingleton<ILayoutRepository>(layouts);
+                trocar?.Invoke(s);
             },
             comJobs: true);
 

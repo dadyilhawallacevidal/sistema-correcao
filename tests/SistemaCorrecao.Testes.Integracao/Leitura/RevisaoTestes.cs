@@ -8,6 +8,19 @@ namespace SistemaCorrecao.Testes.Integracao.Leitura;
 public sealed class RevisaoTestes(ApiFixture api) : TesteDeApi(api)
 {
     [Fact]
+    public async Task Cartao_que_nasce_em_revisao_pede_a_correcao_do_aluno()
+    {
+        await using var cenario = await Cenario.CriarAsync(Api, M);
+
+        var (_, cartoes) = await cenario.LoteLidoAsync(
+            new Pagina(Cenario.Qr(Cenario.Ana), Meias: new Dictionary<int, char> { [5] = 'B' }));
+
+        Assert.Equal("RequerRevisao", (await cenario.CartaoAsync(cartoes[0])).Texto("estado"));
+        Assert.Equal(
+            (cenario.Portas.Simulados[0].Id, (long?)cenario.Portas.Alunos[0].Id), Assert.Single(cenario.Portas.Correcoes));
+    }
+
+    [Fact]
     public async Task Fila_decisao_quadro_e_confirmacao()
     {
         await using var cenario = await Cenario.CriarAsync(Api, M);

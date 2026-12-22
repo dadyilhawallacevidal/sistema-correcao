@@ -1,5 +1,6 @@
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
+using SistemaCorrecao.Compartilhado.Helpers;
 
 namespace SistemaCorrecao.Cadastros.Domain;
 
@@ -35,7 +36,7 @@ public sealed class Turma : EntidadeDeTenant
     public bool Ativo { get; private set; } = true;
 
     /// <summary>Como a turma aparece ao lado do aluno (ex.: <c>5º ano B</c>).</summary>
-    public string Rotulo => $"{Serie} {Nome}";
+    public string Rotulo => TurmaHelper.Rotulo(Serie, Nome);
 
     public void Atualizar(int anoLetivo, string serie, string nome, Turno turno)
     {

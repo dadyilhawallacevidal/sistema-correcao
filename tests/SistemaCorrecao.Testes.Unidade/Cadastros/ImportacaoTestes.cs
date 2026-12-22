@@ -195,8 +195,6 @@ public class ImportacaoTestes
     private ImportacaoAlunos ParaExpurgo(EstadoImportacao estado)
     {
         var importacao = Importacao(estado);
-        _c.Clientes.ObterPorIdAsync(CenarioDeCadastros.Tenant, Arg.Any<CancellationToken>())
-            .Returns(new Cliente(1, "Cliente A", "cliente-a", "a.app", Tema.Vazio));
         _c.Importacoes.ListarParaExpurgoAsync(default, default, default)
             .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<ImportacaoAlunos>>([importacao]));
         return importacao;

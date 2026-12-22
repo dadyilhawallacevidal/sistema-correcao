@@ -23,7 +23,6 @@ public static class RegistroAvaliacoes
         services.AddScoped<IParticipanteRepositorio, ParticipanteRepositorio>();
         services.AddScoped<IDocumentoRepositorio, DocumentoRepositorio>();
         services.AddScoped<INomesDeUsuarios, NomesDeUsuarios>();
-        services.AddScoped<IClienteAtual, ClienteAtual>();
         services.AddSingleton<IGeradorDeDocumentos, GeradorDeDocumentosPdf>();
 
         services.AddScoped<AcessoAoSimulado>();

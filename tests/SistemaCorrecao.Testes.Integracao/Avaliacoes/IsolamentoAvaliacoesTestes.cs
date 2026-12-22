@@ -59,8 +59,9 @@ public sealed class IsolamentoAvaliacoesTestes(ApiFixture api) : TesteDeApi(api)
         var consulta = deA1.ServiceProvider.GetRequiredService<IConsultaAvaliacoes>();
         var simulado = await consulta.SimuladoAsync(Guid.Parse(id), ct);
         Assert.Equal((interno, 1, true), (simulado!.Id, simulado.Codigo, simulado.Ativo));
-        Assert.Equal(simulado, await consulta.SimuladoPorCodigoAsync(1, ct));
-        Assert.Equal([simulado], await consulta.SimuladosPorIdAsync([interno, 999_999], ct));
+        Assert.Equal(new[] { c.TurmaA.UnidadeId, c.TurmaB.UnidadeId }.Order(), simulado.UnidadeIds.Order());
+        Assert.Equivalent(simulado, await consulta.SimuladoPorCodigoAsync(1, ct), strict: true);
+        Assert.Equivalent(simulado, Assert.Single(await consulta.SimuladosPorIdAsync([interno, 999_999], ct)), strict: true);
         var prova = await consulta.ProvaAsync(interno, ct);
         Assert.Equal((c.Template.Id, 5, 4, null), (prova!.TemplateId, prova.QtdQuestoes, prova.QtdAlternativas, prova.LayoutId));
         Assert.Equal([1, 2, 3, 4, 5], prova.Questoes.Select(q => q.Numero));
