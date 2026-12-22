@@ -199,8 +199,8 @@ export class AbaSituacaoComponent {
         error: (erro) => {
           this.ocupado.set(false);
           const problema = lerProblema(erro);
-          if (problema.codigo === 'pendencias') void this.confirmarPendencias(para, problema.title);
-          else this.toast.erro(problema.title);
+          if (problema.codigo !== 'pendencias') this.toast.erro(problema.title);
+          else this.tratarPendencias(para, problema.title);
         },
       });
   }
@@ -226,6 +226,21 @@ export class AbaSituacaoComponent {
       this.toast.sucesso('Simulado excluído.');
       void this.router.navigate(['/avaliacoes/simulados']);
     });
+  }
+
+  /**
+   * O 409 `pendencias` de leitura em andamento é bloqueio e só o título o distingue do
+   * confirmável. A volta a rascunho não tem pendência confirmável.
+   */
+  private tratarPendencias(para: SituacaoSimulado, mensagem: string): void {
+    if (para !== 'Rascunho' && !mensagem.includes('em leitura')) {
+      void this.confirmarPendencias(para, mensagem);
+      return;
+    }
+    const acao = para === 'Rascunho' ? 'voltar a rascunho' : 'encerrar';
+    this.toast.erro(
+      `Há leitura de cartões em andamento. Aguarde a conclusão dos lotes para ${acao}.`,
+    );
   }
 
   private async confirmarPendencias(para: SituacaoSimulado, mensagem: string): Promise<void> {
