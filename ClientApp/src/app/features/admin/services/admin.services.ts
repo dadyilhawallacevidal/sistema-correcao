@@ -14,7 +14,7 @@ import {
   UsuarioPayload,
   Vinculo,
 } from '../models/admin.model';
-import { RecursoComLogoService, RecursoService } from './recurso.service';
+import { RecursoComLogoService, RecursoService } from '@shared/services/recurso.service';
 
 @Injectable({ providedIn: 'root' })
 export class EmpresasService extends RecursoComLogoService<Empresa, EmpresaPayload, EmpresaCriada> {
