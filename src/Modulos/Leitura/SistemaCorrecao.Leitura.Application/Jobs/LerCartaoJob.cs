@@ -55,6 +55,12 @@ public sealed class LerCartaoJob(
         {
             cartao.Falhar(Falha);
             await unidadeDeTrabalho.SalvarAsync(ct);
+
+            // Releitura que falhou: a nota calculada com a leitura anterior deixa de valer.
+            if (cartao is { SimuladoId: { } simulado, AlunoValidoId: { } aluno })
+            {
+                await correcao.SolicitarAsync(simulado, aluno, ct);
+            }
         }
     }
 }

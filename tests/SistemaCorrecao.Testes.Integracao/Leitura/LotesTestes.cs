@@ -134,4 +134,22 @@ public sealed class LotesTestes(ApiFixture api) : TesteDeApi(api)
 
         Assert.Equal("Lido", (await cenario.CartaoAsync(cartoes[0])).Texto("estado"));
     }
+
+    [Fact]
+    public async Task Releitura_que_falha_pede_o_recalculo_de_quem_ja_tinha_nota()
+    {
+        await using var cenario = await Cenario.CriarAsync(Api, M);
+        var (_, cartoes) = await cenario.LoteLidoAsync(new Pagina(Cenario.Qr(Cenario.Ana)));
+        cenario.Portas.Correcoes.Clear();
+        cenario.Portas.QuestoesDaProva = 20;
+
+        var reprocessado = await cenario.Operador
+            .Enviar("POST", $"/cartoes/{cartoes[0]}/reprocessar", new { motivo = "Conferir." })
+            .Json(202);
+        await cenario.AguardarJobAsync(reprocessado.Texto("jobId"), "Falhou");
+
+        Assert.Equal("Erro", (await cenario.CartaoAsync(cartoes[0])).Texto("estado"));
+        Assert.Equal(
+            (cenario.Portas.Simulados[0].Id, (long?)cenario.Portas.Alunos[0].Id), Assert.Single(cenario.Portas.Correcoes));
+    }
 }

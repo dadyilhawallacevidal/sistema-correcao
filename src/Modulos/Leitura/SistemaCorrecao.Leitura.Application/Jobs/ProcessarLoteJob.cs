@@ -4,6 +4,7 @@ using SistemaCorrecao.Compartilhado.Jobs;
 using SistemaCorrecao.Compartilhado.Persistencia;
 using SistemaCorrecao.Leitura.Application.Factories;
 using SistemaCorrecao.Leitura.Domain;
+using SistemaCorrecao.Resultados.Contracts;
 
 namespace SistemaCorrecao.Leitura.Application.Jobs;
 
@@ -19,6 +20,7 @@ public sealed class ProcessarLoteJob(
     IArmazenamentoArquivos arquivos,
     ISequenciaTenant sequencias,
     IFilaJobs fila,
+    ICorrecao correcao,
     IUnidadeDeTrabalho unidadeDeTrabalho) : IJobComFalha<ParametrosProcessarLote>
 {
     public const string SequenciaDeCartoes = "cartao";
@@ -72,6 +74,7 @@ public sealed class ProcessarLoteJob(
         }
 
         var todos = await cartoes.DoLoteAsync(lote.Id, ct);
+        Cartao[] semLeitura = [.. todos.Where(c => c.Estado == EstadoCartao.Recebido)];
         if (todos.Count == 0)
         {
             lote.Falhar();
@@ -79,7 +82,7 @@ public sealed class ProcessarLoteJob(
         else
         {
             // O que ficou sem leitura agendada vira erro, para poder ser reprocessado.
-            foreach (var cartao in todos.Where(c => c.Estado == EstadoCartao.Recebido))
+            foreach (var cartao in semLeitura)
             {
                 cartao.Falhar("A leitura do lote não foi agendada.");
             }
@@ -88,6 +91,14 @@ public sealed class ProcessarLoteJob(
         }
 
         await unidadeDeTrabalho.SalvarAsync(ct);
+
+        foreach (var cartao in semLeitura)
+        {
+            if (cartao is { SimuladoId: { } simulado, AlunoValidoId: { } aluno })
+            {
+                await correcao.SolicitarAsync(simulado, aluno, ct);
+            }
+        }
     }
 
     private async Task SepararAsync(Lote lote, CancellationToken ct)
