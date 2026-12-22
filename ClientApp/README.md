@@ -1,6 +1,6 @@
 # ClientApp · Sistema de correção de avaliações
 
-Frontend Angular 22 (standalone, SCSS, sem SSR) da fase 2: identidade e tenancy. Fala com a API pelo contrato `docs/contratos/api-v1-identidade-tenancy.md` (repositório SistemaCorrecao).
+Frontend Angular 22 (standalone, SCSS, sem SSR). Fala com a API pelos contratos `docs/contratos/api-v1-identidade-tenancy.md` e `api-v1-piloto.md` (repositório SistemaCorrecao).
 
 Requisitos: Node 24 e npm 11.
 
@@ -64,9 +64,12 @@ E2E_ADMIN_EMAIL=eu@exemplo.test E2E_ADMIN_SENHA='<senha do AdminGeral>' \
 src/app/
   core/       sessão, interceptores, guards, tema e shell (menu, cabeçalho)
   shared/     componentes e utilitários sem regra de negócio
-  features/   auth, dashboard, admin (forms, models, components, pages)
-  mock/       API em memória, só no modo mock e nos testes
+  features/   auth, dashboard, admin e os módulos do piloto (cadastros, templates,
+              avaliacoes, leitura, resultados)
+  mock/       API em memória, só no modo mock e nos testes (piloto/: um arquivo por módulo)
 ```
+
+Para implementar um módulo do piloto, leia [`docs/GUIA-MODULOS-PILOTO.md`](docs/GUIA-MODULOS-PILOTO.md).
 
 `shared` não importa de `features`. Cada formulário é uma classe que herda de `FormGroup`. Cores e medidas são variáveis CSS em `src/styles.scss`; o `TemaService` sobrescreve as de marca com as duas cores do contrato.
 
