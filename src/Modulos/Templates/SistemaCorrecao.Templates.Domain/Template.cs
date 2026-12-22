@@ -57,8 +57,10 @@ public sealed class Template : EntidadeDeTenant
     public void Atualizar(
         TipoTemplate tipo, int codigoQr, string nome, int qtdQuestoes, int qtdAlternativas, string? versaoTxt, bool emUso)
     {
+        // Versão omitida e versão padrão informada são o mesmo valor.
         var mudaEstrutura = tipo != Tipo || codigoQr != CodigoQr || qtdQuestoes != QtdQuestoes
-            || qtdAlternativas != QtdAlternativas || versaoTxt != VersaoTxt;
+            || qtdAlternativas != QtdAlternativas
+            || (versaoTxt ?? RegrasTemplate.VersaoTxtPadrao) != VersaoTxtEfetiva;
         if (mudaEstrutura && (PrimeiraPublicacaoEm is not null || emUso))
         {
             throw Erro.EstadoInvalido(

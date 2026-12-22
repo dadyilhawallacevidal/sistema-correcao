@@ -54,6 +54,20 @@ public sealed class TemplateTestes
         Assert.Equal("Só o nome", template.Nome);
     }
 
+    [Theory]
+    [InlineData(null, "1.2")]
+    [InlineData("1.2", null)]
+    public void Versao_de_txt_omitida_vale_a_padrao_e_nao_muda_a_estrutura(string? gravada, string? enviada)
+    {
+        var template = new Template(TipoTemplate.Prova, 7, "Prova", 20, 4, gravada);
+        template.RegistrarPublicacao(Agora);
+
+        template.Atualizar(template.Tipo, 7, "Só o nome", 20, 4, enviada, emUso: true);
+
+        Assert.Equal(("Só o nome", "1.2"), (template.Nome, template.VersaoTxtEfetiva));
+        EstadoInvalido(() => template.Atualizar(template.Tipo, 7, "Outra", 20, 4, "1.0", emUso: true));
+    }
+
     [Fact]
     public void A_primeira_publicacao_fica_registrada()
     {
