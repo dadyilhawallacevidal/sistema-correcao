@@ -43,9 +43,7 @@ export type ImportacaoMock = Importacao & {
   clienteId: string;
   /** Unidade de quem enviou, quando o acesso é restrito. */
   unidadeId: string | null;
-  nomeArquivo: string;
   planilha: LinhaPlanilha[];
-  mapeamento: Mapeamento;
   linhas: (ImportacaoLinha & { turmaId?: string })[];
   ignorarAvisos: boolean;
 };
@@ -86,6 +84,11 @@ function achar<T extends { id: string }>(itens: T[], id: string): T {
 const publicar = <T extends { clienteId: string }>({ clienteId: _c, ...item }: T) => item;
 
 /* ---------- turmas ---------- */
+
+const comAlunosAtivos = () => new MockErro(409, 'turma-com-alunos', 'A turma tem alunos ativos.');
+
+const temAlunoAtivo = (estado: EstadoCadastros, turmaId: string) =>
+  estado.alunos.some((a) => a.turmaId === turmaId && a.ativo);
 
 /** Mantém os campos derivados que outros módulos leem. */
 function sincronizar(estado: EstadoCadastros): void {
@@ -134,6 +137,9 @@ function gravarTurma(p: Pedido) {
       semAcento(t.nome) === semAcento(nome),
   );
   if (repetida) throw duplicado('nome de turma nesta unidade, ano, série e turno');
+  if (atual?.ativo && c.ativo === false && temAlunoAtivo(p.estado, atual.id)) {
+    throw comAlunosAtivos();
+  }
 
   const turma: TurmaMock = atual ?? {
     id: novoId(),
@@ -170,9 +176,8 @@ function gravarTurma(p: Pedido) {
 
 function desativarTurma(p: Pedido): undefined {
   const turma = achar(turmasVisiveis(p), p.ids[0]);
-  if (p.estado.alunos.some((a) => a.turmaId === turma.id && a.ativo)) {
-    throw estadoInvalido('A turma tem alunos ativos.');
-  }
+  if (!turma.ativo) return;
+  if (temAlunoAtivo(p.estado, turma.id)) throw comAlunosAtivos();
   turma.ativo = false;
   turma.atualizadoEm = agora();
 }
@@ -218,7 +223,9 @@ function gravarAluno(p: Pedido) {
     erros['dataNascimento'] = ['Informe uma data entre 1900 e hoje.'];
   }
   if (!SITUACOES.includes(situacao)) erros['situacao'] = ['Situação inválida.'];
-  if (!turma || (!turma.ativo && turma.id !== atual?.turmaId)) {
+  // Turma inativa não recebe aluno nem tem aluno ativo.
+  const ativo = c.ativo ?? atual?.ativo ?? true;
+  if (!turma || (!turma.ativo && (turma.id !== atual?.turmaId || ativo))) {
     erros['turmaId'] = ['Informe uma turma ativa.'];
   }
   if (Object.keys(erros).length) throw invalido(erros);
@@ -232,6 +239,8 @@ function gravarAluno(p: Pedido) {
     nome,
     dataNascimento: null,
     turmaId: c.turmaId,
+    turmaNome: '',
+    unidadeNome: '',
     situacao,
     ativo: true,
     criadoEm: agora(),
@@ -336,8 +345,23 @@ function contrato(i: ImportacaoMock): Importacao {
     erros,
     importadas,
     jobId,
+    nomeArquivo: i.nomeArquivo,
+    colunas: i.colunas ?? colunasDe(i.planilha),
+    mapeamento: i.mapeamento,
+    criadoEm: i.criadoEm ?? DATA_PILOTO,
+    atualizadoEm: i.atualizadoEm ?? DATA_PILOTO,
   };
 }
+
+/** Colunas da planilha com duas amostras, lidas no envio. */
+const colunasDe = (planilha: LinhaPlanilha[]) =>
+  COLUNAS.map((nome) => ({
+    nome,
+    amostras: planilha
+      .map((l) => l[nome])
+      .filter(Boolean)
+      .slice(0, 2),
+  }));
 
 function enviarPlanilha(p: Pedido): ImportacaoEnviada {
   const { arquivo, campos } = p.corpo as CorpoMultipart;
@@ -369,8 +393,11 @@ function enviarPlanilha(p: Pedido): ImportacaoEnviada {
     jobId: null,
     planilha,
     mapeamento: {},
+    colunas: colunasDe(planilha),
     linhas: [],
     ignorarAvisos: false,
+    criadoEm: agora(),
+    atualizadoEm: agora(),
   };
   (p.estado.importacoes ??= []).push(importacao);
   return {
@@ -378,13 +405,7 @@ function enviarPlanilha(p: Pedido): ImportacaoEnviada {
     estado: importacao.estado,
     nomeArquivo: importacao.nomeArquivo,
     totalLinhas: importacao.totalLinhas,
-    colunas: COLUNAS.map((nome) => ({
-      nome,
-      amostras: planilha
-        .map((l) => l[nome])
-        .filter(Boolean)
-        .slice(0, 2),
-    })),
+    colunas: importacao.colunas,
     mapeamentoSugerido: SUGESTAO,
   };
 }
@@ -417,6 +438,7 @@ function mapear(p: Pedido) {
     atualizarExistentes: !!p.corpo.atualizarExistentes,
     estado: 'Validando',
     jobId: job.id,
+    atualizadoEm: agora(),
   });
   return { jobId: job.id };
 }
@@ -508,6 +530,7 @@ function validar(importacao: ImportacaoMock, p: Pedido): void {
     avisos: contar('Aviso'),
     erros: contar('Erro'),
     estado: 'Validada',
+    atualizadoEm: agora(),
   });
 }
 
@@ -528,7 +551,7 @@ function confirmar(p: Pedido) {
     referencia: { tipo: 'Importacao', id: importacao.id },
     total: linhas.length,
   });
-  Object.assign(importacao, { estado: 'Importando', jobId: job.id });
+  Object.assign(importacao, { estado: 'Importando', jobId: job.id, atualizadoEm: agora() });
   return { jobId: job.id };
 }
 
@@ -551,6 +574,9 @@ function gravarImportacao(importacao: ImportacaoMock, p: Pedido): void {
         dataNascimento: l.dataNascimento ?? null,
         ativo: true,
         criadoEm: agora(),
+        // Preenchidos por `sincronizar`.
+        turmaNome: '',
+        unidadeNome: '',
       });
     }
   }

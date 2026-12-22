@@ -28,7 +28,7 @@ export interface AlunoRef {
   matricula: string;
   nome: string;
   turmaId: string;
-  /** Só na listagem. */
+  /** Vem na listagem e no `GET /alunos/{id}`. */
   turmaNome?: string;
 }
 

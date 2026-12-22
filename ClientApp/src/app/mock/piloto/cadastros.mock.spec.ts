@@ -41,8 +41,13 @@ describe('cadastros mock', () => {
     await apagar(`/turmas/${nova.id}`);
     expect((await get<Turma>(`/turmas/${nova.id}`)).ativo).toBe(false);
     await expect(apagar(`/turmas/${IDS_PILOTO.turmaB}`)).rejects.toMatchObject({
-      error: { codigo: 'estado-invalido' },
+      status: 409,
+      error: { codigo: 'turma-com-alunos' },
     });
+    const atual = await get<Turma>(`/turmas/${IDS_PILOTO.turmaB}`);
+    await expect(
+      put(`/turmas/${IDS_PILOTO.turmaB}`, { ...atual, ativo: false }),
+    ).rejects.toMatchObject({ status: 409, error: { codigo: 'turma-com-alunos' } });
   });
 
   it('creates, moves and deactivates students keeping the class counters', async () => {

@@ -22,6 +22,8 @@ describe('cadastros services', () => {
       TestBed.inject(AlunosService).listar({ turmaId: IDS_PILOTO.turmaB }),
     );
     expect(alunos.total).toBe(2);
+    const ana = await firstValueFrom(TestBed.inject(AlunosService).obter(IDS_PILOTO.alunoAna));
+    expect(ana).toMatchObject({ turmaNome: '5º ano B', unidadeNome: 'E.M. Monte Alegre' });
   });
 
   it('send the spreadsheet as multipart, map it, follow the job and fetch the report', async () => {
@@ -50,6 +52,9 @@ describe('cadastros services', () => {
 
     const importacao = await firstValueFrom(service.obter(resposta!.id));
     expect(importacao).toMatchObject({ estado: 'Validada', prontas: 2, avisos: 3, erros: 5 });
+    expect(importacao.nomeArquivo).toBe('alunos.xlsx');
+    expect(importacao.mapeamento).toEqual(resposta!.mapeamentoSugerido);
+    expect(importacao.colunas).toEqual(resposta!.colunas);
     const erros = await firstValueFrom(service.linhas(resposta!.id, { resultado: 'Erro' }));
     expect(erros.total).toBe(5);
 
