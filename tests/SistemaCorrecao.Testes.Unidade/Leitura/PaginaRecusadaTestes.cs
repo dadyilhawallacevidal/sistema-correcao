@@ -1,5 +1,6 @@
 using NSubstitute;
 using SistemaCorrecao.Compartilhado.Arquivos;
+using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Jobs;
 using SistemaCorrecao.Compartilhado.Persistencia;
@@ -20,12 +21,14 @@ public sealed class PaginaRecusadaTestes
     private readonly ICartaoRepositorio _cartoes = Substitute.For<ICartaoRepositorio>();
     private readonly IImagensDeCartao _imagens = Substitute.For<IImagensDeCartao>();
     private readonly IArmazenamentoArquivos _arquivos = Substitute.For<IArmazenamentoArquivos>();
+    private readonly IClienteAtual _cliente = Substitute.For<IClienteAtual>();
     private readonly List<Cartao> _doLote = [];
     private readonly Lote _lote = new(1, "L-20270309-001", null, 7, 1, 3);
     private readonly LoteArquivo _arquivo = new(1, 0, "turma.pdf", 8);
 
     public PaginaRecusadaTestes()
     {
+        _cliente.ObterAsync(Ct).Returns(new ClienteAtivo(Guid.NewGuid(), "cliente"));
         _arquivo.Aceitar("arquivo.pdf", new string('a', 64), 3);
         _lotes.ObterAsync(_lote.PublicId, null, null, Ct).Returns(_lote);
         _lotes.ArquivosAsync(_lote.Id, Ct).Returns([_arquivo]);
@@ -36,7 +39,7 @@ public sealed class PaginaRecusadaTestes
     }
 
     private ProcessarLoteJob Job => new(
-        _lotes, _cartoes, Substitute.For<IReferenciasDaLeitura>(), _imagens, _arquivos,
+        _lotes, _cartoes, _cliente, _imagens, _arquivos,
         Substitute.For<ISequenciaTenant>(), Substitute.For<IFilaJobs>(), Substitute.For<ICorrecao>(),
         Substitute.For<IProcessamentoDeCartao>(), Substitute.For<IUnidadeDeTrabalho>());
 

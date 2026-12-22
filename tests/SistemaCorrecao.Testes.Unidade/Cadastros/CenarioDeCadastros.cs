@@ -24,6 +24,7 @@ public sealed class CenarioDeCadastros
 
     public CenarioDeCadastros()
     {
+        ClienteAtual.ObterAsync(Arg.Any<CancellationToken>()).Returns(new ClienteAtivo(Guid.NewGuid(), "cliente-a"));
         Unidade = NovaUnidade(1, "E.M. Monte Alegre", "13045600");
         Turma = Cenario.ComId(new Turma(Tenant, 1, Unidade.Id, 2027, "5º ano", "B", Turno.Matutino), 100);
         Turmas.ObterAsync(Turma.PublicId, Arg.Any<CancellationToken>()).Returns(Turma);
@@ -52,7 +53,7 @@ public sealed class CenarioDeCadastros
 
     public IUnidadeRepositorio Unidades => _base.Unidades;
 
-    public IClienteRepositorio Clientes => _base.Clientes;
+    public IClienteAtual ClienteAtual { get; } = Substitute.For<IClienteAtual>();
 
     public IRegistroAuditoria Auditoria => _base.Auditoria;
 
@@ -64,7 +65,7 @@ public sealed class CenarioDeCadastros
 
     public LogDeTeste Log { get; } = new();
 
-    public ArquivoDaImportacao Arquivo => new(Armazenamento, Clientes, Contexto);
+    public ArquivoDaImportacao Arquivo => new(Armazenamento, ClienteAtual);
 
     public TurmaService TurmaService => new(
         Turmas, Unidades, _base.Sequencias, Trabalho, Auditoria, Contexto);

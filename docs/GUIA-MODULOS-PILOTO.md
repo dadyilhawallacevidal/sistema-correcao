@@ -76,7 +76,7 @@ public sealed class TurmasController(ITurmaService turmas) : ControllerBase
 - Upload: `await using var form = await LeitorDeFormulario.LerAsync(Request, new LimitesDeUpload(...), ct)` (lê em fluxo e eleva o limite de 256 KB só ali; ver `Compartilhado.Web`). Confira o tipo pelo conteúdo, nunca pelo nome ou pelo `Content-Type`.
 - Download: `this.ArquivoPrivado(...)` (`private, no-store`).
 - CSV: `CsvEscritor` (BOM, `;`, vírgula decimal, neutraliza fórmulas).
-- Arquivos: `IArmazenamentoArquivos` com `ChaveArquivo.Do(clienteId, "templates", id, "master.png")`; `clienteId` é o id **público** do cliente.
+- Arquivos: `IArmazenamentoArquivos` com `ChaveArquivo.Do(clienteId, "templates", id, "master.png")`; `clienteId` é o id **público** do cliente (`IClienteAtual`, que também dá o slug).
 - Auditoria: `IRegistroAuditoria` com as constantes de `TiposAuditoria` (as do piloto já existem). Sem nome de aluno nem conteúdo de QR.
 
 ## 5. Portas entre módulos

@@ -338,14 +338,8 @@ internal sealed class AlertaRepositorio(AppDbContext db) : IAlertaRepositorio
             .ToDictionaryAsync(g => g.Key, g => g.Total, ct);
 }
 
-internal sealed class ReferenciasDaLeitura(AppDbContext db, ITenantAtual tenant) : IReferenciasDaLeitura
+internal sealed class ReferenciasDaLeitura(AppDbContext db) : IReferenciasDaLeitura
 {
-    public Task<Guid> ClienteAsync(CancellationToken ct)
-    {
-        var id = tenant.TenantId ?? throw Erro.ClienteAtivoObrigatorio();
-        return db.Clientes.Where(c => c.Id == id).Select(c => c.PublicId).SingleAsync(ct);
-    }
-
     public Task<long?> UnidadeAsync(Guid publicId, CancellationToken ct)
         => db.Unidades.Where(u => u.PublicId == publicId).Select(u => (long?)u.Id).FirstOrDefaultAsync(ct);
 

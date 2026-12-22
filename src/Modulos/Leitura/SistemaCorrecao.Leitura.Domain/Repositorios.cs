@@ -125,11 +125,9 @@ public interface IAlertaRepositorio
     Task<IReadOnlyDictionary<TipoAlerta, int>> ContarAbertosAsync(FiltroDeCartoes filtro, CancellationToken ct);
 }
 
-/// <summary>Consultas de apoio ao que é comum (cliente, unidades e usuários).</summary>
+/// <summary>Consultas de apoio ao que é comum (unidades e usuários).</summary>
 public interface IReferenciasDaLeitura
 {
-    Task<Guid> ClienteAsync(CancellationToken ct);
-
     Task<long?> UnidadeAsync(Guid publicId, CancellationToken ct);
 
     Task<IReadOnlyDictionary<long, string>> NomesDeUnidadesAsync(IReadOnlyCollection<long> ids, CancellationToken ct);

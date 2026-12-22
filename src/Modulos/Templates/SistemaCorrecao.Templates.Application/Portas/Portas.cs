@@ -37,14 +37,6 @@ public interface IMotorDeLayout
     IReadOnlyList<LayoutEmbutido> Embutidos(string conjunto);
 }
 
-public sealed record ClienteAtual(Guid PublicId, string Slug);
-
-/// <summary>Id público e slug do cliente ativo (as chaves de arquivo usam o id público).</summary>
-public interface IClienteDoContexto
-{
-    Task<ClienteAtual> ObterAsync(CancellationToken ct);
-}
-
 /// <summary>Masters em branco de um diretório configurado, para a carga inicial.</summary>
 public interface IOrigemDosMasters
 {

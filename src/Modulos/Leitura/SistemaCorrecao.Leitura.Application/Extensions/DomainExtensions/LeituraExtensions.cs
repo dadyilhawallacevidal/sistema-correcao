@@ -1,6 +1,7 @@
 using OmrEngine.Contracts;
 using SistemaCorrecao.Cadastros.Contracts;
 using SistemaCorrecao.Compartilhado.Dominio;
+using SistemaCorrecao.Compartilhado.Helpers;
 using SistemaCorrecao.Leitura.Application.Helpers;
 using SistemaCorrecao.Leitura.Contracts;
 using SistemaCorrecao.Leitura.Domain;
@@ -69,7 +70,7 @@ public static class LeituraExtensions
         cartao.Pagina,
         aluno?.Nome,
         aluno?.Matricula,
-        turma is null ? null : $"{turma.Serie} {turma.Nome}".Trim(),
+        turma is null ? null : TurmaHelper.Rotulo(turma.Serie, turma.Nome).Trim(),
         respostas.QuestoesPendentes(),
         [.. flags.Where(f => f.Marcada is null).Select(f => f.Nome).Order(StringComparer.Ordinal)]);
 

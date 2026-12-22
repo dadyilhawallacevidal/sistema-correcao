@@ -11,7 +11,7 @@ namespace SistemaCorrecao.Templates.Application.Services;
 public sealed class AcessoTemplates(
     ITemplateRepositorio templates,
     IVersaoLayoutRepositorio layouts,
-    IClienteDoContexto clientes,
+    IClienteAtual clientes,
     IRegistroAuditoria auditoria,
     IContextoAtual contexto)
 {

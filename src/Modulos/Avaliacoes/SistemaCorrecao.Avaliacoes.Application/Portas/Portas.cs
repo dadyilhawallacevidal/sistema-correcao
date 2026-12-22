@@ -27,9 +27,3 @@ public interface INomesDeUsuarios
 {
     Task<IReadOnlyDictionary<long, string>> ObterAsync(IReadOnlyCollection<long> ids, CancellationToken ct);
 }
-
-/// <summary>Id público do cliente ativo, que vai nas chaves de arquivo.</summary>
-public interface IClienteAtual
-{
-    Task<Guid> PublicIdAsync(CancellationToken ct);
-}

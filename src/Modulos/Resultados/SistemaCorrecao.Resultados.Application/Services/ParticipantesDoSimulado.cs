@@ -3,6 +3,7 @@ using SistemaCorrecao.Cadastros.Contracts;
 using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
+using SistemaCorrecao.Compartilhado.Helpers;
 using SistemaCorrecao.Resultados.Contracts;
 using SistemaCorrecao.Resultados.Domain;
 
@@ -16,7 +17,7 @@ public sealed record Participante(
     string UnidadeNome,
     Resultado? Resultado)
 {
-    public string TurmaNome => $"{Turma.Serie} {Turma.Nome}";
+    public string TurmaNome => TurmaHelper.Rotulo(Turma.Serie, Turma.Nome);
 
     public SituacaoResultado Situacao => Resultado?.Situacao ?? SituacaoResultado.SemCartao;
 }

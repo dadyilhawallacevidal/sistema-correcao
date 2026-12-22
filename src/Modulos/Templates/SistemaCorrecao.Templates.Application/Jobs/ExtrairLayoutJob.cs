@@ -1,11 +1,12 @@
-using System.Text;
 using SistemaCorrecao.Compartilhado.Arquivos;
+using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Helpers;
 using SistemaCorrecao.Compartilhado.Jobs;
 using SistemaCorrecao.Compartilhado.Persistencia;
 using SistemaCorrecao.Templates.Application.Helpers;
 using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Domain;
+using System.Text;
 
 namespace SistemaCorrecao.Templates.Application.Jobs;
 
@@ -18,7 +19,7 @@ public sealed record ExtrairLayoutParametros(Guid LayoutId, int MinimoAlternativ
 public sealed class ExtrairLayoutJob(
     ITemplateRepositorio templates,
     IVersaoLayoutRepositorio layouts,
-    IClienteDoContexto clientes,
+    IClienteAtual clientes,
     IArmazenamentoArquivos armazenamento,
     IMotorDeLayout motor,
     IUnidadeDeTrabalho unidadeDeTrabalho) : IJobComFalha<ExtrairLayoutParametros>

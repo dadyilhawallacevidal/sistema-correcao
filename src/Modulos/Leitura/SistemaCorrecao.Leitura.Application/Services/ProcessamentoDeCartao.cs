@@ -1,8 +1,8 @@
-using System.Diagnostics;
 using OmrEngine.Contracts;
 using SistemaCorrecao.Avaliacoes.Contracts;
 using SistemaCorrecao.Cadastros.Contracts;
 using SistemaCorrecao.Compartilhado.Arquivos;
+using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Jobs;
 using SistemaCorrecao.Compartilhado.Persistencia;
@@ -12,6 +12,7 @@ using SistemaCorrecao.Leitura.Application.Helpers;
 using SistemaCorrecao.Leitura.Domain;
 using SistemaCorrecao.Resultados.Contracts;
 using SistemaCorrecao.Templates.Contracts;
+using System.Diagnostics;
 
 namespace SistemaCorrecao.Leitura.Application.Services;
 
@@ -20,7 +21,6 @@ public sealed class ProcessamentoDeCartao(
     ILoteRepositorio lotes,
     ICartaoRepositorio cartoes,
     IAlertaRepositorio alertas,
-    IReferenciasDaLeitura referencias,
     IImagensDeCartao imagens,
     ILeitorDeCartoes leitor,
     ILayoutRepository layouts,
@@ -31,7 +31,8 @@ public sealed class ProcessamentoDeCartao(
     IConsultaTemplates templates,
     ICorrecao correcao,
     IUnidadeDeTrabalho unidadeDeTrabalho,
-    AcessoALeitura acesso) : IProcessamentoDeCartao
+    AcessoALeitura acesso,
+    IClienteAtual cliente) : IProcessamentoDeCartao
 {
     /// <summary>Texto do motor 0.2.0 para o QR não decodificado.</summary>
     private const string AvisoDeQrAusente = "Não foi possível decodificar o QR Code.";
@@ -202,7 +203,7 @@ public sealed class ProcessamentoDeCartao(
         string? alinhada = null;
         if (lida?.Leitura.Alinhamento is not null)
         {
-            alinhada = CartaoFactory.ChaveAlinhada(await referencias.ClienteAsync(ct), cartao);
+            alinhada = CartaoFactory.ChaveAlinhada((await cliente.ObterAsync(ct)).PublicId, cartao);
             await arquivos.SalvarAsync(alinhada, leitor.Alinhar(pagina, lida.Layout, lida.Leitura), ct);
         }
 

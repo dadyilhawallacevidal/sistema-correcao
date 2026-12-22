@@ -19,6 +19,7 @@ public static class RegistroDados
             .AddInterceptors(provedor.GetRequiredService<InterceptorTenantEAuditoria>()));
         services.AddScoped<IUnidadeDeTrabalho, UnidadeDeTrabalho>();
         services.AddScoped<ISequenciaTenant, SequenciaTenant>();
+        services.AddScoped<IClienteAtual, ClienteAtual>();
         services.AddScoped<IVerificadorDeBanco, VerificadorDeBanco>();
         services.AddSingleton<IRegistroAuditoria, RegistroAuditoria>();
         return services;

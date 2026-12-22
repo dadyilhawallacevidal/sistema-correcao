@@ -68,7 +68,7 @@ public sealed class GerarDocumentosJob(
         await contexto.DefinirTotalAsync(turmas.Sum(t => alunos[t.Id].Count()), ct);
 
         var modelo = parametros.Tipo == TipoDocumento.Cartoes ? await CarregarModeloAsync(prova, ct) : null;
-        var clienteId = await cliente.PublicIdAsync(ct);
+        var clienteId = (await cliente.ObterAsync(ct)).PublicId;
         var existentes = (await documentos.ListarAsync(simulado.Id, ct))
             .Where(d => d.Tipo == parametros.Tipo)
             .ToDictionary(d => d.TurmaId);

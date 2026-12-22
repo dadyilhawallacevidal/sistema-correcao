@@ -1,4 +1,5 @@
 using SistemaCorrecao.Compartilhado.Arquivos;
+using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Jobs;
 using SistemaCorrecao.Compartilhado.Persistencia;
@@ -15,7 +16,7 @@ namespace SistemaCorrecao.Leitura.Application.Jobs;
 public sealed class ProcessarLoteJob(
     ILoteRepositorio lotes,
     ICartaoRepositorio cartoes,
-    IReferenciasDaLeitura referencias,
+    IClienteAtual clienteAtual,
     IImagensDeCartao imagens,
     IArmazenamentoArquivos arquivos,
     ISequenciaTenant sequencias,
@@ -131,7 +132,7 @@ public sealed class ProcessarLoteJob(
         lote.Dividir();
         await unidadeDeTrabalho.SalvarAsync(ct);
 
-        var cliente = await referencias.ClienteAsync(ct);
+        var cliente = (await clienteAtual.ObterAsync(ct)).PublicId;
         foreach (var arquivo in pendentes)
         {
             var prontas = separadas.GetValueOrDefault(arquivo.Id) ?? [];

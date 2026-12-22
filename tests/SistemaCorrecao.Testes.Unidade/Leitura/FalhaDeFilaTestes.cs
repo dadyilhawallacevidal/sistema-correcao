@@ -35,9 +35,11 @@ public sealed class FalhaDeFilaTestes
     private readonly IConsultaCadastros _cadastros = Substitute.For<IConsultaCadastros>();
     private readonly ICorrecao _correcao = Substitute.For<ICorrecao>();
     private readonly IContextoAtual _contexto = Substitute.For<IContextoAtual>();
+    private readonly IClienteAtual _cliente = Substitute.For<IClienteAtual>();
 
     public FalhaDeFilaTestes()
     {
+        _cliente.ObterAsync(Ct).Returns(new ClienteAtivo(Guid.NewGuid(), "cliente"));
         _contexto.TenantId.Returns(1L);
         _contexto.UnidadeId.Returns((long?)null);
         _contexto.Usuario.Returns(new UsuarioAtual(7, Guid.NewGuid(), default, null, "jti"));
@@ -56,7 +58,7 @@ public sealed class FalhaDeFilaTestes
     private LoteService Lotes => new(
         _lotes, _cartoes, Substitute.For<IReferenciasDaLeitura>(), _imagens, _arquivos,
         Substitute.For<ISequenciaTenant>(), _fila, _trabalho, _avaliacoes,
-        Options.Create(new LimitesDeEnvio()), Acesso);
+        Options.Create(new LimitesDeEnvio()), Acesso, _cliente);
 
     private AcaoDeCartaoService Acoes => new(
         _cartoes, Substitute.For<IAlertaRepositorio>(), _trabalho, _fila, _avaliacoes, _participacao, _cadastros,

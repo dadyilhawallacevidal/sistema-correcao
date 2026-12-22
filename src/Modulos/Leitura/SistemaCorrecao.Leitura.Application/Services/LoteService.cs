@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using SistemaCorrecao.Avaliacoes.Contracts;
 using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Compartilhado.Auditoria;
+using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Helpers;
@@ -27,7 +28,8 @@ public sealed class LoteService(
     IUnidadeDeTrabalho unidadeDeTrabalho,
     IConsultaAvaliacoes avaliacoes,
     IOptions<LimitesDeEnvio> opcoes,
-    AcessoALeitura acesso) : ILoteService
+    AcessoALeitura acesso,
+    IClienteAtual clienteAtual) : ILoteService
 {
     private const string CampoArquivos = "arquivos";
 
@@ -61,7 +63,7 @@ public sealed class LoteService(
         var doLote = new List<LoteArquivo>();
         try
         {
-            var cliente = await referencias.ClienteAsync(ct);
+            var cliente = (await clienteAtual.ObterAsync(ct)).PublicId;
             foreach (var conferido in conferidos)
             {
                 var arquivo = LoteFactory.CreateArquivo(lote, conferido.Arquivo.Nome, conferido.Arquivo.Tamanho);

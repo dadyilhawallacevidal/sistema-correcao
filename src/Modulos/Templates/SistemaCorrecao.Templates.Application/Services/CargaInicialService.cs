@@ -1,6 +1,6 @@
-using System.Text;
 using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Compartilhado.Auditoria;
+using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Persistencia;
@@ -9,6 +9,7 @@ using SistemaCorrecao.Templates.Application.Helpers;
 using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Contracts;
 using SistemaCorrecao.Templates.Domain;
+using System.Text;
 
 namespace SistemaCorrecao.Templates.Application.Services;
 
@@ -17,7 +18,7 @@ public sealed class CargaInicialService(
     AcessoTemplates acesso,
     ITemplateRepositorio templates,
     IVersaoLayoutRepositorio layouts,
-    IClienteDoContexto clientes,
+    IClienteAtual clientes,
     IOrigemDosMasters masters,
     IMotorDeLayout motor,
     IArmazenamentoArquivos armazenamento,

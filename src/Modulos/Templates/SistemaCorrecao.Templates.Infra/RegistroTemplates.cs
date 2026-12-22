@@ -28,7 +28,6 @@ public static class RegistroTemplates
         services.AddScoped<IVersaoLayoutRepositorio, VersaoLayoutRepositorio>();
         services.AddScoped<ICalibracaoRepositorio, CalibracaoRepositorio>();
         services.AddScoped<IPosicaoRepositorio, PosicaoRepositorio>();
-        services.AddScoped<IClienteDoContexto, ClienteDoContexto>();
         services.AddSingleton<IMotorDeLayout, MotorDeLayout>();
         services.AddSingleton<IOrigemDosMasters, OrigemDosMasters>();
 
