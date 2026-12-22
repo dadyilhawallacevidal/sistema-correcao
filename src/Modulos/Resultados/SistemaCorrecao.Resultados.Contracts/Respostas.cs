@@ -63,7 +63,7 @@ public sealed record ResultadoDetalheResponse(
 
 public sealed record MediaDisciplinaResponse(string Disciplina, decimal? Media);
 
-public sealed record PendenciasResponse(int Revisao, int Alertas, int Erros);
+public sealed record PendenciasDoResumoResponse(int Revisao, int Alertas, int Erros);
 
 /// <summary>
 /// Acerto por questão entre os corrigidos. A anulada conta como acerto (RN-62), então
@@ -94,7 +94,7 @@ public sealed record ResumoSimuladoResponse(
     decimal? NotaMaxima,
     IReadOnlyList<int> Distribuicao,
     IReadOnlyList<MediaDisciplinaResponse> Disciplinas,
-    PendenciasResponse Pendencias,
+    PendenciasDoResumoResponse Pendencias,
     bool Recalculando,
     IReadOnlyList<QuestaoResumoResponse> Questoes);
 

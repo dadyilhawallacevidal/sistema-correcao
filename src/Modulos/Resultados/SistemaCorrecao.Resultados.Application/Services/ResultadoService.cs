@@ -228,15 +228,15 @@ public sealed class ResultadoService(
     /// A porta de leitura conta o simulado inteiro. Quem é restrito a uma unidade vê só o que dá para contar
     /// pelos próprios participantes (e nenhum alerta: ele não vê cartão sem aluno identificado).
     /// </summary>
-    private async Task<PendenciasResponse> PendenciasAsync(long simuladoId, Agregado agregado, CancellationToken ct)
+    private async Task<PendenciasDoResumoResponse> PendenciasAsync(long simuladoId, Agregado agregado, CancellationToken ct)
     {
         if (contexto.UnidadeId is not null)
         {
-            return new PendenciasResponse(agregado.Pendentes, 0, agregado.Erros);
+            return new PendenciasDoResumoResponse(agregado.Pendentes, 0, agregado.Erros);
         }
 
         var pendencias = await leitura.PendenciasAsync(simuladoId, ct);
-        return new PendenciasResponse(pendencias.EmRevisao, pendencias.AlertasAbertos, pendencias.Erros);
+        return new PendenciasDoResumoResponse(pendencias.EmRevisao, pendencias.AlertasAbertos, pendencias.Erros);
     }
 
     private async Task<IReadOnlyList<QuestaoResumoResponse>> QuestoesAsync(
