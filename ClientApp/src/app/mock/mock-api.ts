@@ -129,11 +129,12 @@ export class MockApi {
   /* ---------- identidade e sessão ---------- */
 
   private identidade(dominio: string) {
-    const cliente = this.banco.clientes.find((c) => c.dominio === dominio && c.ativo);
+    // Como a API: a identidade responde mesmo para empresa ou cliente inativo.
+    const cliente = this.banco.clientes.find((c) => c.dominio === dominio);
     const empresa = this.banco.empresas.find((e) =>
       cliente ? e.id === cliente.empresaId : e.dominio === dominio,
     );
-    if (!empresa?.ativo) throw new MockErro(404, 'dominio-desconhecido', 'Domínio desconhecido.');
+    if (!empresa) throw new MockErro(404, 'dominio-desconhecido', 'Domínio desconhecido.');
     return {
       empresa: this.marca(empresa),
       cliente: cliente ? this.marca(cliente) : null,
@@ -333,7 +334,8 @@ export class MockApi {
   /* ---------- empresas ---------- */
 
   private verEmpresa(e: EmpresaMock) {
-    return { ...e, quantidadeClientes: this.banco.clientes.filter((c) => c.empresaId === e.id).length };
+    // A API devolve o tema já resolvido, nunca nulo.
+    return { ...e, tema: this.temaEfetivo(e), quantidadeClientes: this.banco.clientes.filter((c) => c.empresaId === e.id).length };
   }
 
   private listarEmpresas(p: Pedido) {
@@ -748,10 +750,9 @@ export class MockApi {
   }
 
   private temaEfetivo(empresa: EmpresaMock, cliente?: TemaParcial | null): Tema {
-    const base = empresa.tema ?? TEMA_PADRAO;
     return {
-      corPrimaria: cliente?.corPrimaria ?? base.corPrimaria,
-      corSecundaria: cliente?.corSecundaria ?? base.corSecundaria,
+      corPrimaria: cliente?.corPrimaria ?? empresa.tema?.corPrimaria ?? TEMA_PADRAO.corPrimaria,
+      corSecundaria: cliente?.corSecundaria ?? empresa.tema?.corSecundaria ?? TEMA_PADRAO.corSecundaria,
     };
   }
 
