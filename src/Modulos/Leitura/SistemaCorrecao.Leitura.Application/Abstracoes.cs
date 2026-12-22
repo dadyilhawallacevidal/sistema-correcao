@@ -117,4 +117,11 @@ public interface IAlertaService
 public interface IProcessamentoDeCartao
 {
     Task ProcessarAsync(Cartao cartao, CancellationToken ct);
+
+    /// <summary>
+    /// Cartão já identificado de um simulado que saiu de aplicação não é relido nem perde a validade: volta ao
+    /// estado que tinha, só com o alerta.
+    /// </summary>
+    /// <returns>Falso quando não é esse o caso, e nada muda.</returns>
+    Task<bool> ManterSeForaDeAplicacaoAsync(Cartao cartao, CancellationToken ct);
 }

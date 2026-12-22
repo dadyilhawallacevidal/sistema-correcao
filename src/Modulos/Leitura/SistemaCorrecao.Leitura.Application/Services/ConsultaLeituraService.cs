@@ -5,7 +5,8 @@ using SistemaCorrecao.Leitura.Domain;
 namespace SistemaCorrecao.Leitura.Application.Services;
 
 /// <summary>A porta que avaliações e resultados consomem.</summary>
-public sealed class ConsultaLeituraService(ICartaoRepositorio cartoes, IAlertaRepositorio alertas) : IConsultaLeitura
+public sealed class ConsultaLeituraService(
+    ILoteRepositorio lotes, ICartaoRepositorio cartoes, IAlertaRepositorio alertas) : IConsultaLeitura
 {
     public async Task<PendenciasDeLeitura> PendenciasAsync(long simuladoId, long? unidadeId, CancellationToken ct)
     {
@@ -17,6 +18,9 @@ public sealed class ConsultaLeituraService(ICartaoRepositorio cartoes, IAlertaRe
             abertos.Values.Sum(),
             await cartoes.ContarAsync(doSimulado with { Estado = EstadoCartao.Erro }, ct));
     }
+
+    public async Task<bool> LeituraEmAndamentoAsync(long simuladoId, CancellationToken ct)
+        => await lotes.HaNaFilaAsync(simuladoId, ct) || await cartoes.HaAguardandoLeituraAsync(simuladoId, ct);
 
     public Task<IReadOnlyDictionary<long, int>> CartoesLidosAsync(
         IReadOnlyCollection<long> simuladoIds, long? unidadeId, CancellationToken ct)

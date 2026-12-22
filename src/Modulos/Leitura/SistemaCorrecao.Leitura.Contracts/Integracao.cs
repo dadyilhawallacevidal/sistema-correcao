@@ -33,6 +33,12 @@ public interface IConsultaLeitura
 {
     Task<PendenciasDeLeitura> PendenciasAsync(long simuladoId, long? unidadeId, CancellationToken ct);
 
+    /// <summary>
+    /// Há cartão do simulado esperando leitura, ou lote dele na fila. Envio sem simulado também conta: as
+    /// páginas dele podem ser de qualquer um.
+    /// </summary>
+    Task<bool> LeituraEmAndamentoAsync(long simuladoId, CancellationToken ct);
+
     /// <summary>Cartões já lidos por simulado; simulado sem cartão pode não vir.</summary>
     Task<IReadOnlyDictionary<long, int>> CartoesLidosAsync(
         IReadOnlyCollection<long> simuladoIds, long? unidadeId, CancellationToken ct);

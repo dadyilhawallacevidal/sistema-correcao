@@ -1,3 +1,9 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SistemaCorrecao.Compartilhado.Contexto;
+using SistemaCorrecao.Compartilhado.Dominio;
+using SistemaCorrecao.Infra.Dados;
+using SistemaCorrecao.Leitura.Domain;
 using SistemaCorrecao.Leitura.Contracts;
 
 namespace SistemaCorrecao.Testes.Integracao.Avaliacoes;
@@ -146,6 +152,69 @@ public sealed class SimuladosTestes(ApiFixture api) : TesteDeApi(api)
         await c.TransicionarAsync(id, "EmAplicacao");
         c.Fonte.CartoesLidos[interno] = 0;
         Assert.Equal("Rascunho", (await c.TransicionarAsync(id, "Rascunho")).Texto("situacao"));
+    }
+
+    [Theory]
+    [InlineData("cartaoNaFila")]
+    [InlineData("loteNaFila")]
+    [InlineData("loteSemSimuladoNaFila")]
+    public async Task Leitura_em_andamento_bloqueia_o_encerramento_e_a_volta_a_rascunho(string pendente)
+    {
+        await using var c = await Cenario.CriarAsync(Api, M, leituraReal: true);
+        var id = await c.CriarComProvaAsync();
+        var outro = await c.CriarComProvaAsync("Outro");
+        await c.TransicionarAsync(id, "EmAplicacao");
+        await c.TransicionarAsync(outro, "EmAplicacao");
+        var usuario = await UsuarioInternoAsync(c);
+        var simulado = pendente == "loteSemSimuladoNaFila" ? (long?)null : await c.IdInternoAsync(id);
+
+        // O lote do outro simulado, também na fila, não interessa a este.
+        c.Gravar(new Lote(c.Tenant, "L-20270309-900", null, await c.IdInternoAsync(outro), usuario, 1));
+        var lote = c.Gravar(new Lote(c.Tenant, "L-20270309-001", null, simulado, usuario, 1));
+        Cartao? cartao = null;
+        if (pendente == "cartaoNaFila")
+        {
+            Alterar<Lote>(c, lote.Id, l => l.IniciarLeitura(1));
+            var arquivo = c.Gravar(new LoteArquivo(c.Tenant, lote.Id, "turma.pdf", 1));
+            cartao = c.Gravar(new Cartao(c.Tenant, 1, lote.Id, arquivo.Id, 1, simulado, "pagina.png"));
+        }
+
+        foreach (var para in new[] { "Encerrado", "Rascunho" })
+        {
+            var recusa = await c.TransicionarAsync(id, para, confirmar: true, status: 409);
+            Assert.Equal("pendencias", recusa.Texto("codigo"));
+        }
+
+        if (cartao is null)
+        {
+            Alterar<Lote>(c, lote.Id, l => l.Falhar());
+        }
+        else
+        {
+            Alterar<Cartao>(c, cartao.Id, x => x.Falhar("Falhou."));
+        }
+
+        Assert.Equal("Encerrado", (await c.TransicionarAsync(id, "Encerrado", confirmar: true)).Texto("situacao"));
+    }
+
+    private async Task<long> UsuarioInternoAsync(Cenario c)
+    {
+        await using var escopo = await c.Fabrica.EscopoDoClienteAsync(M.A1.Admin, M.A1);
+        return await escopo.ServiceProvider.GetRequiredService<AppDbContext>().Usuarios
+            .Where(u => u.PublicId == Guid.Parse(M.A1.Admin.Id))
+            .Select(u => u.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static void Alterar<T>(Cenario c, long id, Action<T> alterar)
+        where T : Entidade
+    {
+        using var escopo = c.Fabrica.Services.CreateScope();
+        escopo.ServiceProvider.GetRequiredService<ContextoAtual>()
+            .Definir(new UsuarioAtual(0, Guid.Empty, Perfil.Leitor, null, string.Empty), c.Tenant);
+        var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+        alterar(db.Set<T>().Single(e => e.Id == id));
+        db.SaveChanges();
     }
 
     [Fact]

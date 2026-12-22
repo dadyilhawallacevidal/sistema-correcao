@@ -51,7 +51,8 @@ public sealed class LerCartaoJob(
 
     public async Task AoFalharAsync(ParametrosLerCartao parametros, IContextoJob contexto, CancellationToken ct)
     {
-        if (await cartoes.ObterAsync(parametros.CartaoId, null, ct) is { AguardaLeitura: true } cartao)
+        if (await cartoes.ObterAsync(parametros.CartaoId, null, ct) is { AguardaLeitura: true } cartao
+            && !await processamento.ManterSeForaDeAplicacaoAsync(cartao, ct))
         {
             cartao.Falhar(Falha);
             await unidadeDeTrabalho.SalvarAsync(ct);

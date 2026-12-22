@@ -21,6 +21,7 @@ public sealed class ProcessarLoteJob(
     ISequenciaTenant sequencias,
     IFilaJobs fila,
     ICorrecao correcao,
+    IProcessamentoDeCartao processamento,
     IUnidadeDeTrabalho unidadeDeTrabalho) : IJobComFalha<ParametrosProcessarLote>
 {
     public const string SequenciaDeCartoes = "cartao";
@@ -74,7 +75,7 @@ public sealed class ProcessarLoteJob(
         }
 
         var todos = await cartoes.DoLoteAsync(lote.Id, ct);
-        Cartao[] semLeitura = [.. todos.Where(c => c.Estado == EstadoCartao.Recebido)];
+        var semLeitura = new List<Cartao>();
         if (todos.Count == 0)
         {
             lote.Falhar();
@@ -82,9 +83,13 @@ public sealed class ProcessarLoteJob(
         else
         {
             // O que ficou sem leitura agendada vira erro, para poder ser reprocessado.
-            foreach (var cartao in semLeitura)
+            foreach (var cartao in todos.Where(c => c.Estado == EstadoCartao.Recebido).ToList())
             {
-                cartao.Falhar("A leitura do lote não foi agendada.");
+                if (!await processamento.ManterSeForaDeAplicacaoAsync(cartao, ct))
+                {
+                    cartao.Falhar("A leitura do lote não foi agendada.");
+                    semLeitura.Add(cartao);
+                }
             }
 
             lote.IniciarLeitura(todos.Count);

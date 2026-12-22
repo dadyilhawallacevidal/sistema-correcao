@@ -136,6 +136,19 @@ public sealed class Cartao : EntidadeDeTenant
         Versao++;
     }
 
+    /// <summary>A leitura foi abandonada: o cartão volta ao estado que tinha, com o que já se sabia dele.</summary>
+    public void ManterEstado(EstadoCartao estado, string? mensagemDeErro = null)
+    {
+        if (!AguardaLeitura && Estado != EstadoCartao.Erro)
+        {
+            throw EstadoInvalido();
+        }
+
+        Estado = estado;
+        MensagemDeErro = estado == EstadoCartao.Erro ? mensagemDeErro : null;
+        Versao++;
+    }
+
     public void Reprocessar()
     {
         if (!Reprocessaveis.Contains(Estado))

@@ -38,6 +38,11 @@ public sealed class ProcessamentoDeCartao(
 
     public async Task ProcessarAsync(Cartao cartao, CancellationToken ct)
     {
+        if (await ManterSeForaDeAplicacaoAsync(cartao, ct))
+        {
+            return;
+        }
+
         var pagina = await arquivos.LerBytesAsync(cartao.ImagemPagina, ct)
             ?? throw new FalhaPermanenteException("A imagem da página não foi encontrada.");
 
@@ -46,6 +51,29 @@ public sealed class ProcessamentoDeCartao(
             : await ResolverPeloQrAsync(cartao, pagina, ct);
 
         await GravarAsync(cartao, pagina, resolucao, ct);
+    }
+
+    public async Task<bool> ManterSeForaDeAplicacaoAsync(Cartao cartao, CancellationToken ct)
+    {
+        if (cartao.AlunoId is null
+            || await acesso.SimuladoAsync(cartao.SimuladoId, ct) is not { } simulado
+            || simulado.Situacao == SituacaoSimulado.EmAplicacao)
+        {
+            return false;
+        }
+
+        var aberto = await alertas.AbertoDoCartaoAsync(cartao.Id, ct);
+        var estado = cartao.AlunoValidoId is not null ? await EstadoDoCartaoHelper.PelaLeituraAsync(cartoes, cartao, ct)
+            : aberto?.Motivo == MotivosDeAlerta.CartaoJaRecebido ? EstadoCartao.Duplicado
+            : EstadoCartao.Erro;
+        cartao.ManterEstado(estado, "O simulado não está em aplicação.");
+        if (aberto is null)
+        {
+            alertas.Adicionar(new Alerta(cartao.TenantId, cartao.Id, MotivosDeAlerta.SimuladoForaDeAplicacao));
+        }
+
+        await unidadeDeTrabalho.SalvarAsync(ct);
+        return true;
     }
 
     private async Task<Resolucao> ResolverManualAsync(Cartao cartao, byte[] pagina, CancellationToken ct)

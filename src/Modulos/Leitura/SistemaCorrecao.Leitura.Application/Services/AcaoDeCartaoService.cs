@@ -5,8 +5,8 @@ using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Jobs;
 using SistemaCorrecao.Compartilhado.Persistencia;
-using SistemaCorrecao.Leitura.Application.Extensions.DomainExtensions;
 using SistemaCorrecao.Leitura.Application.Factories;
+using SistemaCorrecao.Leitura.Application.Helpers;
 using SistemaCorrecao.Leitura.Application.Jobs;
 using SistemaCorrecao.Leitura.Contracts;
 using SistemaCorrecao.Leitura.Domain;
@@ -97,7 +97,7 @@ public sealed class AcaoDeCartaoService(
                 }
 
                 (await alertas.AbertoDoCartaoAsync(cartao.Id, ct))?.Resolver(acesso.Usuario, DateTime.UtcNow);
-                cartao.TornarValido(await EstadoPelaLeituraAsync(cartao, ct));
+                cartao.TornarValido(await EstadoDoCartaoHelper.PelaLeituraAsync(cartoes, cartao, ct));
                 cartoes.Adicionar(RevisaoFactory.Create(cartao, AcaoRevisao.TornarValido, acesso.Usuario));
                 await unidadeDeTrabalho.SalvarAsync(ct);
                 return valido;
@@ -148,17 +148,6 @@ public sealed class AcaoDeCartaoService(
     }
 
     private static ErroAplicacaoException AlunoDesconhecido() => Erro.Validacao("alunoId", "Aluno não encontrado.");
-
-    /// <summary>O estado que o cartão teria se não fosse duplicado.</summary>
-    private async Task<EstadoCartao> EstadoPelaLeituraAsync(Cartao cartao, CancellationToken ct)
-    {
-        var respostas = await cartoes.RespostasAsync([cartao.Id], ct);
-        var flags = await cartoes.FlagsAsync([cartao.Id], ct);
-        var leitura = cartao.LeituraAtualId is { } id ? await cartoes.LeituraAsync(id, ct) : null;
-
-        return RegrasDeLeitura.EstadoAposLeitura(
-            respostas.TemPendencia(flags), leitura?.Leitura.RequerRevisao ?? true, cartao.Confirmado);
-    }
 
     private Task<Guid> LerAsync(Cartao cartao, CancellationToken ct)
         => fila.EnfileirarAsync(

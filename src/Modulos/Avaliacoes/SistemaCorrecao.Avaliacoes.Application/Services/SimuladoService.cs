@@ -184,6 +184,7 @@ public sealed class SimuladoService(
                 await ExigirProntoParaAplicarAsync(simulado, ct);
                 break;
             case (SituacaoSimulado.EmAplicacao, SituacaoSimulado.Rascunho):
+                await ExigirSemLeituraEmAndamentoAsync(simulado, ct);
                 if ((await leitura.CartoesLidosAsync([simulado.Id], null, ct)).GetValueOrDefault(simulado.Id) > 0)
                 {
                     throw Erro.EstadoInvalido("Já há cartões lidos.");
@@ -195,8 +196,13 @@ public sealed class SimuladoService(
                 }
 
                 break;
-            case (SituacaoSimulado.EmAplicacao, SituacaoSimulado.Encerrado) when request.ConfirmarPendencias is not true:
-                await ExigirSemPendenciasAsync(simulado, ct);
+            case (SituacaoSimulado.EmAplicacao, SituacaoSimulado.Encerrado):
+                await ExigirSemLeituraEmAndamentoAsync(simulado, ct);
+                if (request.ConfirmarPendencias is not true)
+                {
+                    await ExigirSemPendenciasAsync(simulado, ct);
+                }
+
                 break;
         }
 
@@ -226,6 +232,15 @@ public sealed class SimuladoService(
         if (turmas.Any(t => !elegiveis[t].Any()))
         {
             throw Erro.EstadoInvalido("Há turma sem aluno elegível.");
+        }
+    }
+
+    /// <summary>Bloqueio, não pendência que se confirme: fora de aplicação o que está na fila se perde.</summary>
+    private async Task ExigirSemLeituraEmAndamentoAsync(Simulado simulado, CancellationToken ct)
+    {
+        if (await leitura.LeituraEmAndamentoAsync(simulado.Id, ct))
+        {
+            throw Erro.Pendencias("Há cartões em leitura. Aguarde o processamento terminar.");
         }
     }
 

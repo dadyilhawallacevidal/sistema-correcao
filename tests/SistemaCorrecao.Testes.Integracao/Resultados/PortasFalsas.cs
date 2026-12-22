@@ -84,6 +84,8 @@ public sealed class LeituraFalsa(DadosFalsos dados, ITenantAtual tenant) : Porta
 {
     public Task<PendenciasDeLeitura> PendenciasAsync(long simuladoId, long? unidadeId, CancellationToken ct) => Ok(Dados.Pendencias);
 
+    public Task<bool> LeituraEmAndamentoAsync(long simuladoId, CancellationToken ct) => throw new NotSupportedException();
+
     public Task<IReadOnlyDictionary<long, int>> CartoesLidosAsync(
         IReadOnlyCollection<long> simuladoIds, long? unidadeId, CancellationToken ct)
         => throw new NotSupportedException();

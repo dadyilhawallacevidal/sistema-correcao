@@ -103,6 +103,12 @@ internal sealed class LoteRepositorio(AppDbContext db) : ILoteRepositorio
     public async Task<IReadOnlyList<LoteArquivo>> ArquivosAsync(long loteId, CancellationToken ct)
         => await db.Set<LoteArquivo>().Where(a => a.LoteId == loteId).OrderBy(a => a.Id).ToListAsync(ct);
 
+    public Task<bool> HaNaFilaAsync(long simuladoId, CancellationToken ct)
+        => db.Set<Lote>().AnyAsync(
+            l => (l.SimuladoId == simuladoId || l.SimuladoId == null)
+                && (l.Fase == FaseLote.Recebido || l.Fase == FaseLote.Dividindo),
+            ct);
+
     public async Task<IReadOnlyList<ContagemPorEstado>> ContarAsync(
         IReadOnlyCollection<long> loteIds, long? unidadeDoUsuario, CancellationToken ct)
         => await db.Set<Cartao>()
@@ -201,6 +207,12 @@ internal sealed class CartaoRepositorio(AppDbContext db, ITenantAtual tenant) : 
 
     public Task<int> ContarAsync(FiltroDeCartoes filtro, CancellationToken ct)
         => db.Set<Cartao>().Filtrar(filtro).CountAsync(ct);
+
+    public Task<bool> HaAguardandoLeituraAsync(long simuladoId, CancellationToken ct)
+        => db.Set<Cartao>().AnyAsync(
+            c => (c.SimuladoId == simuladoId || c.SimuladoId == null)
+                && (c.Estado == EstadoCartao.Recebido || c.Estado == EstadoCartao.Processando),
+            ct);
 
     public async Task<IReadOnlyDictionary<long, int>> ContarLidosAsync(
         IReadOnlyCollection<long> simuladoIds, long? unidadeDoUsuario, CancellationToken ct)

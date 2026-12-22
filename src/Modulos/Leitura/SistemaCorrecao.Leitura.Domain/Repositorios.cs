@@ -54,6 +54,9 @@ public interface ILoteRepositorio
 
     Task<IReadOnlyList<LoteArquivo>> ArquivosAsync(long loteId, CancellationToken ct);
 
+    /// <summary>Lote do simulado, ou sem simulado, que ainda não teve as páginas separadas.</summary>
+    Task<bool> HaNaFilaAsync(long simuladoId, CancellationToken ct);
+
     Task<IReadOnlyList<ContagemPorEstado>> ContarAsync(
         IReadOnlyCollection<long> loteIds, long? unidadeDoUsuario, CancellationToken ct);
 }
@@ -89,6 +92,9 @@ public interface ICartaoRepositorio
     Task<Cartao?> PrimeiroAsync(FiltroDeCartoes filtro, long depoisDe, CancellationToken ct);
 
     Task<int> ContarAsync(FiltroDeCartoes filtro, CancellationToken ct);
+
+    /// <summary>Cartão do simulado, ou de simulado ainda desconhecido, esperando leitura.</summary>
+    Task<bool> HaAguardandoLeituraAsync(long simuladoId, CancellationToken ct);
 
     /// <summary>Cartões com leitura, sem os descartados, por simulado.</summary>
     Task<IReadOnlyDictionary<long, int>> ContarLidosAsync(IReadOnlyCollection<long> simuladoIds, long? unidadeDoUsuario, CancellationToken ct);
