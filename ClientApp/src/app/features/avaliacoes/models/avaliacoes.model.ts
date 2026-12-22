@@ -7,6 +7,8 @@ export type { SituacaoSimulado };
 
 /** Linha de `GET /simulados`. */
 export interface Simulado extends SimuladoRef {
+  /** `false` = excluído. */
+  ativo: boolean;
   periodoInicio: string;
   periodoFim: string;
   quantidadeTurmas: number;
@@ -36,6 +38,12 @@ export interface SimuladoDetalhe extends SimuladoRef {
   temProva: boolean;
   gabaritoCompleto: boolean;
   pendencias: Pendencias;
+  cartoesLidos: number;
+  pendenciasRevisao: number;
+  /** `false` = excluído: o `GET` responde, mas toda escrita dá 409. */
+  ativo: boolean;
+  criadoEm: string;
+  atualizadoEm: string;
 }
 
 export interface SimuladoPayload {

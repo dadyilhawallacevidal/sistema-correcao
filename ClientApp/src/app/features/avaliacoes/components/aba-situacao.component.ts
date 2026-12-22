@@ -172,7 +172,10 @@ export class AbaSituacaoComponent {
 
   protected readonly ocupado = signal(false);
   protected readonly podeGerir = computed(
-    () => temPerfilMinimo(this.auth.perfil(), 'AdminCliente') && !this.auth.restritoAUnidade(),
+    () =>
+      this.simulado().ativo &&
+      temPerfilMinimo(this.auth.perfil(), 'AdminCliente') &&
+      !this.auth.restritoAUnidade(),
   );
   protected readonly podeOperar = computed(() => temPerfilMinimo(this.auth.perfil(), 'Operador'));
   protected readonly participantes = computed(

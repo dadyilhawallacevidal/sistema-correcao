@@ -3,7 +3,6 @@
  * e o gabarito vêm dos simulados e da massa de cadastros; aqui ficam só os
  * cartões lidos. Nada de resultado é gravado: tudo é recalculado na consulta.
  */
-import { AcertoQuestao, ResumoComQuestoes } from '@features/resultados/resultados.extensoes';
 import {
   ClasseQuestao,
   DisciplinaAluno,
@@ -11,7 +10,9 @@ import {
   QuestaoResultado,
   ResultadoAluno,
   ResultadoDetalhe,
+  QuestaoResumo,
   ResumoGrupo,
+  ResumoSimulado,
   ResumoTurma,
   ResumoUnidade,
   SituacaoResultado,
@@ -332,9 +333,17 @@ const linha = ({ correcao, ...a }: Participante): ResultadoAluno => {
   };
 };
 
-/** Sem nota fica no fim da ordem crescente. */
-const porNota = (a: { nota: number | null }, b: { nota: number | null }) =>
-  (a.nota ?? Infinity) - (b.nota ?? Infinity) || 0;
+/**
+ * Sem valor fica no fim nos dois sentidos, como no backend. Na ordem decrescente
+ * `paginar` chama `comparar(b, a)`, então o substituto de `null` se inverte.
+ */
+function porValor<T>(params: URLSearchParams, valor: (item: T) => number | null) {
+  const vazio = params.get('ordenar')?.startsWith('-') ? -Infinity : Infinity;
+  return (a: T, b: T) => (valor(a) ?? vazio) - (valor(b) ?? vazio) || 0;
+}
+
+const porNomeDoAluno = (a: { nome: string; matricula: string }, b: typeof a) =>
+  a.nome.localeCompare(b.nome, 'pt-BR') || a.matricula.localeCompare(b.matricula);
 
 const faixaDe = (c: Correcao) => Math.min(4, Math.floor((c.nota! / c.notaMaxima!) * 5 + 1e-9));
 
@@ -365,14 +374,24 @@ function agregado(nome: string, itens: Participante[]): ResumoGrupo {
   };
 }
 
-function acertoPorQuestao(corrigidos: Correcao[]): AcertoQuestao[] {
-  return (corrigidos[0]?.questoes ?? []).map((q, i) => ({
-    numero: q.numero,
-    disciplina: q.disciplina,
-    anulada: q.classe === 'Anulada',
-    acertos: corrigidos.filter((c) => c.questoes[i].pontos > 0).length,
-    total: corrigidos.length,
-  }));
+/** Todas as questões da prova, mesmo sem nenhum cartão corrigido. */
+function acertoPorQuestao(prova: QuestaoProvaMock[], corrigidos: Correcao[]): QuestaoResumo[] {
+  return prova.map((q, i) => {
+    const classes = corrigidos.map((c) => c.questoes[i].classe);
+    const conta = (...quais: ClasseQuestao[]) => classes.filter((c) => quais.includes(c)).length;
+    const acertos = conta('Acerto', 'Anulada');
+    return {
+      numero: q.numero,
+      disciplina: q.disciplina,
+      gabarito: q.gabarito || null,
+      acertos,
+      erros: conta('Erro'),
+      brancos: conta('Branco'),
+      rasuras: conta('Rasura'),
+      percentualAcerto: corrigidos.length ? duasCasas((10000 * acertos) / corrigidos.length) : null,
+      anulada: q.anulada,
+    };
+  });
 }
 
 const recalculando = (p: Pedido, simuladoId: string) =>
@@ -386,9 +405,11 @@ const recalculando = (p: Pedido, simuladoId: string) =>
         (j.estado === 'NaFila' || j.estado === 'Processando'),
     );
 
-function resumo(p: Pedido): ResumoComQuestoes {
-  const itens = participantes(p);
+function resumo(p: Pedido): ResumoSimulado {
+  const itens = filtrados(p);
   const simulado = simuladoDoPedido(p);
+  const prova = provaDe(p);
+  const comPeso = prova.some((q) => q.peso !== null);
   const { nome: _n, ...geral } = agregado('', itens);
   const notas = corrigidosDe(itens).map((c) => c.nota!);
   const com = (situacao: SituacaoResultado) =>
@@ -401,9 +422,13 @@ function resumo(p: Pedido): ResumoComQuestoes {
     erros: com('Erro'),
     menor: notas.length ? Math.min(...notas) : null,
     maior: notas.length ? Math.max(...notas) : null,
-    pendencias: simulado.pendencias,
+    notaMaxima: !prova.length ? null : comPeso ? somaPontos(prova.map((q) => q.peso ?? 0)) : 10,
+    // Para quem é de unidade, só as pendências das turmas visíveis.
+    pendencias: p.ator.unidadeId
+      ? { revisao: com('Pendente'), alertas: 0, erros: com('Erro') }
+      : simulado.pendencias,
     recalculando: !!recalculando(p, simulado.id),
-    questoes: acertoPorQuestao(corrigidosDe(itens)),
+    questoes: acertoPorQuestao(prova, corrigidosDe(itens)),
   };
 }
 
@@ -412,14 +437,18 @@ function agrupar(itens: Participante[], chave: 'turmaId' | 'unidadeId'): Partici
 }
 
 const paginarGrupos = <T extends ResumoGrupo>(grupos: T[], params: URLSearchParams) =>
-  paginar(grupos, params, {
-    texto: (g) => [g.nome],
-    ordenacao: {
-      nome: por<T>('nome'),
-      media: (a, b) => (a.media ?? Infinity) - (b.media ?? Infinity) || 0,
+  paginar(
+    [...grupos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    params,
+    {
+      texto: (g) => [g.nome],
+      ordenacao: {
+        nome: por<T>('nome'),
+        media: porValor<T>(params, (g) => g.media),
+      },
+      padrao: 'nome',
     },
-    padrao: 'nome',
-  });
+  );
 
 /* ---------- CSV ---------- */
 
@@ -431,8 +460,20 @@ function celula(valor: string | number | null): string {
 
 const RESPOSTA_CSV: Record<string, string> = { '-': 'BRANCO', '*': 'RASURA', '?': '' };
 
+const nomeDoArquivo = (p: Pedido, extensao: 'csv' | 'xlsx') => {
+  const turma = turmasVisiveis(p).find((t) => t.id === p.params.get('turmaId'));
+  return `resultados-s${simuladoDoPedido(p).codigo}${turma ? `-t${turma.codigo}` : ''}.${extensao}`;
+};
+
+/** O mock não monta a planilha: só o nome e o tipo imitam o backend. */
+const xlsx = (p: Pedido) =>
+  new ArquivoResposta(
+    'planilha do mock',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    nomeDoArquivo(p, 'xlsx'),
+  );
+
 function csv(p: Pedido): ArquivoResposta {
-  const simulado = simuladoDoPedido(p);
   const prova = provaDe(p);
   const itens = filtrados(p).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const cabecalho = [
@@ -462,11 +503,13 @@ function csv(p: Pedido): ArquivoResposta {
       ),
     ];
   });
-  const turma = turmasVisiveis(p).find((t) => t.id === p.params.get('turmaId'));
-  const nome = `resultados-s${simulado.codigo}${turma ? `-t${turma.codigo}` : ''}.csv`;
   const conteudo = [cabecalho, ...linhas].map((l) => l.map(celula).join(';')).join('\r\n');
   // BOM: o Excel reconhece o UTF-8.
-  return new ArquivoResposta(`\uFEFF${conteudo}\r\n`, 'text/csv; charset=utf-8', nome);
+  return new ArquivoResposta(
+    `\uFEFF${conteudo}\r\n`,
+    'text/csv; charset=utf-8',
+    nomeDoArquivo(p, 'csv'),
+  );
 }
 
 export const resultadosMock: ModuloMock<EstadoResultados> = {
@@ -481,12 +524,22 @@ export const resultadosMock: ModuloMock<EstadoResultados> = {
     },
     {
       metodo: 'GET',
+      padrao: /^\/simulados\/([^/]+)\/resultados\.xlsx$/,
+      perfil: 'Leitor',
+      acao: xlsx,
+    },
+    {
+      metodo: 'GET',
       padrao: /^\/simulados\/([^/]+)\/resultados$/,
       perfil: 'Leitor',
       acao: (p) =>
-        paginar(filtrados(p).map(linha), p.params, {
+        paginar(filtrados(p).map(linha).sort(porNomeDoAluno), p.params, {
           texto: (a) => [a.nome, a.matricula],
-          ordenacao: { nome: por('nome'), matricula: por('matricula'), nota: porNota },
+          ordenacao: {
+            nome: por('nome'),
+            matricula: por('matricula'),
+            nota: porValor<ResultadoAluno>(p.params, (a) => a.nota),
+          },
           padrao: 'nome',
         }),
     },
@@ -500,6 +553,9 @@ export const resultadosMock: ModuloMock<EstadoResultados> = {
         return {
           ...a.correcao,
           aluno: { id: a.alunoId, nome: a.nome, matricula: a.matricula },
+          turmaNome: a.turmaNome,
+          unidadeNome: a.unidadeNome,
+          motivo: a.correcao.motivo ?? null,
           cartaoId: a.cartaoId,
           flags: a.flags,
           calculadoEm: a.cartaoId ? (p.estado.calculadoEm[p.ids[0]] ?? null) : null,

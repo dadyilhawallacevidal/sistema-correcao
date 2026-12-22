@@ -167,10 +167,16 @@ export class AbaGabaritoComponent implements OnInit {
   protected readonly podeVer = computed(() => temPerfilMinimo(this.auth.perfil(), 'Operador'));
   protected readonly editavel = computed(
     () =>
-      this.simulado().situacao === 'Rascunho' && this.podeVer() && !this.auth.restritoAUnidade(),
+      this.simulado().ativo &&
+      this.simulado().situacao === 'Rascunho' &&
+      this.podeVer() &&
+      !this.auth.restritoAUnidade(),
   );
   private readonly gestor = computed(
-    () => temPerfilMinimo(this.auth.perfil(), 'AdminCliente') && !this.auth.restritoAUnidade(),
+    () =>
+      this.simulado().ativo &&
+      temPerfilMinimo(this.auth.perfil(), 'AdminCliente') &&
+      !this.auth.restritoAUnidade(),
   );
   protected readonly podeAlterar = computed(
     () => this.gestor() && this.simulado().situacao === 'EmAplicacao',

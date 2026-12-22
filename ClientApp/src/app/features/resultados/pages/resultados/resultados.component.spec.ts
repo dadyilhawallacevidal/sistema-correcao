@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { of } from 'rxjs';
 import { DialogoService } from '@shared/services/dialogo.service';
 import {
   GESTOR,
@@ -12,6 +13,7 @@ import {
   textoDe,
 } from '../../../../../testing/apoio';
 import { IDS_PILOTO } from '../../../../mock/piloto/base';
+import { ResultadosService } from '../../services/resultados.service';
 import { ResultadosComponent } from './resultados.component';
 
 describe('ResultadosComponent', () => {
@@ -64,5 +66,30 @@ describe('ResultadosComponent', () => {
     await atualizar(fixture);
     expect(textoDe(fixture)).toContain('Exportar CSV');
     expect(textoDe(fixture)).not.toContain('Recalcular');
+  });
+
+  it('exports the selection as CSV or XLSX', async () => {
+    await entrar(GESTOR);
+    const exportar = vi
+      .spyOn(TestBed.inject(ResultadosService), 'exportar')
+      .mockReturnValue(of(''));
+    const fixture = await renderizar(ResultadosComponent, { simuladoId: IDS_PILOTO.simulado7 });
+    await atualizar(fixture);
+
+    botao(fixture.nativeElement, 'Exportar XLSX').click();
+    botao(fixture.nativeElement, 'Exportar CSV').click();
+    expect(exportar.mock.calls.map((c) => c[2])).toEqual(['xlsx', 'csv']);
+  });
+
+  it('shows the answer key and the counts per question', async () => {
+    await entrar(GESTOR);
+    const fixture = await renderizar(ResultadosComponent, { simuladoId: IDS_PILOTO.simulado7 });
+    await atualizar(fixture);
+
+    const texto = textoDe(fixture);
+    expect(texto).toContain('Gabarito');
+    expect(
+      fixture.nativeElement.querySelector('app-grafico-questoes li').getAttribute('aria-label'),
+    ).toBe('Questão 1 · Língua Portuguesa · gabarito A · 100% (2 de 2)');
   });
 });

@@ -26,6 +26,8 @@ export interface Template extends TemplateRef {
   versaoTxt: VersaoTxt | null;
   temMaster: boolean;
   versaoLayoutPublicada: number | null;
+  criadoEm: string;
+  atualizadoEm: string;
 }
 
 export type CampoPosicao = 'Qr' | 'Nome' | 'Matricula' | 'Turma' | 'Unidade';
@@ -49,7 +51,10 @@ export interface TemplateDetalhe extends TemplateRef {
   emUso: boolean;
   layoutPublicado: { id: string; versao: number } | null;
   calibracaoVersao: number;
+  /** Sempre as cinco posições. */
   posicoes: Posicao[];
+  criadoEm: string;
+  atualizadoEm: string;
 }
 
 export interface TemplatePayload {
@@ -112,6 +117,7 @@ export interface LayoutResumo {
   origem: OrigemLayout;
   consistente: boolean;
   motivo: string;
+  criadoEm: string;
 }
 
 /** `GET /templates/{id}/layouts/{versao}`. */
@@ -119,6 +125,8 @@ export interface LayoutDetalhe {
   id: string;
   versao: number;
   situacao: SituacaoLayout;
+  origem: OrigemLayout;
+  motivo: string;
   largura: number;
   altura: number;
   qtdQuestoes: number;
@@ -148,8 +156,8 @@ export interface CalibracaoValores {
 export interface Calibracao {
   /** 0 = só padrões. */
   versao: number;
-  /** Ausente na resposta do `PUT`. */
-  valores?: CalibracaoValores;
+  /** Objeto completo, com `null` onde vale o padrão. */
+  valores: CalibracaoValores;
   efetivos: {
     limiarMarcada: number;
     limiarDuvidoso: number;

@@ -18,6 +18,8 @@ const detalhe: TemplateDetalhe = {
   layoutPublicado: null,
   calibracaoVersao: 0,
   posicoes: [],
+  criadoEm: '2027-01-01T00:00:00Z',
+  atualizadoEm: '2027-01-01T00:00:00Z',
 };
 
 describe('templates forms', () => {

@@ -24,7 +24,11 @@ describe('ResultadosService against the mock', () => {
       ['Bruno Exemplo', 'Corrigido', 8.18],
       ['Carla Exemplo', 'NaoCorrigido', null],
     ]);
-    expect((await listar({ ordenar: '-nota' }))[0].nome).toBe('Carla Exemplo');
+    // Sem nota fica por último nos dois sentidos.
+    const nomes = async (ordenar: string) =>
+      (await listar({ ordenar })).map((a) => a.nome.split(' ')[0]);
+    expect(await nomes('-nota')).toEqual(['Bruno', 'Ana', 'Carla']);
+    expect(await nomes('nota')).toEqual(['Ana', 'Bruno', 'Carla']);
     expect((await listar({ turmaId: IDS_PILOTO.turmaB })).length).toBe(2);
     expect((await listar({ situacao: 'NaoCorrigido' }))[0].motivo).toBe('ausente');
     expect((await listar({ busca: '4502' }))[0].nome).toBe('Bruno Exemplo');
@@ -34,6 +38,7 @@ describe('ResultadosService against the mock', () => {
     await entrar(GESTOR);
     const ana = await firstValueFrom(servico().obter(simulado, IDS_PILOTO.alunoAna));
     expect(ana).toMatchObject({ nota: 6.82, acertos: 30, erros: 12, brancos: 2, anuladas: 0 });
+    expect(ana).toMatchObject({ turmaNome: '5º ano B', unidadeNome: 'E.M. Monte Alegre' });
     expect(ana.questoes).toHaveLength(44);
     expect(ana.disciplinas).toHaveLength(2);
     await expect(firstValueFrom(servico().obter(simulado, 'outro'))).rejects.toMatchObject({
@@ -55,13 +60,27 @@ describe('ResultadosService against the mock', () => {
       recalculando: false,
     });
     expect(resumo.questoes).toHaveLength(44);
-    expect(resumo.questoes![2]).toMatchObject({ anulada: false, acertos: 2, total: 2 });
+    expect(resumo.notaMaxima).toBe(10);
+    expect(resumo.questoes[2]).toEqual({
+      numero: 3,
+      disciplina: 'Língua Portuguesa',
+      gabarito: 'C',
+      acertos: 2,
+      erros: 0,
+      brancos: 0,
+      rasuras: 0,
+      percentualAcerto: 100,
+      anulada: false,
+    });
+    expect(resumo.questoes[4]).toMatchObject({ acertos: 1, erros: 1, percentualAcerto: 50 });
 
     const turmas = await firstValueFrom(servico().turmas(simulado, { ordenar: '-media' }));
     expect(turmas.itens.map((t) => [t.nome, t.participantes, t.media])).toEqual([
-      ['5º ano A', 1, null],
       ['5º ano B', 2, 7.5],
+      ['5º ano A', 1, null],
     ]);
+    const crescente = await firstValueFrom(servico().turmas(simulado, { ordenar: 'media' }));
+    expect(crescente.itens.map((t) => t.nome)).toEqual(['5º ano B', '5º ano A']);
     const unidades = await firstValueFrom(servico().unidades(simulado));
     expect(unidades.itens).toMatchObject([{ nome: 'E.M. Monte Alegre', participantes: 3 }]);
   });
@@ -111,5 +130,15 @@ describe('ResultadosService against the mock', () => {
     expect(linhas[1]).toContain(
       '2019004471;Ana Beatriz Exemplo;E.M. Monte Alegre;5º ano B;Corrigido;;6,82;30;12;2;0;0;A;B',
     );
+  });
+
+  it('downloads the XLSX of the same selection', async () => {
+    await entrar(LEITOR);
+    const salvar = vi.spyOn(TestBed.inject(DownloadService), 'salvar').mockImplementation(() => {});
+    const nome = await firstValueFrom(
+      servico().exportar(simulado, { turmaId: IDS_PILOTO.turmaB }, 'xlsx'),
+    );
+    expect(nome).toBe('resultados-s7-t12.xlsx');
+    expect(salvar.mock.calls[0][0].type).toContain('spreadsheetml');
   });
 });

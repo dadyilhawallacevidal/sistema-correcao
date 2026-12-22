@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { DialogoService } from '@shared/services/dialogo.service';
 import {
   GESTOR,
@@ -13,6 +14,7 @@ import {
   textoDe,
 } from '../../../../testing/apoio';
 import { IDS_PILOTO } from '../../../mock/piloto/base';
+import { SimuladosService } from '../services/simulados.service';
 import { SimuladoDetalheComponent } from './simulado-detalhe/simulado-detalhe.component';
 import { SimuladoEditarComponent } from './simulado-editar/simulado-editar.component';
 import { SimuladoNovoComponent } from './simulado-novo/simulado-novo.component';
@@ -169,5 +171,33 @@ describe('avaliacoes pages', () => {
       id,
       'situacao',
     ]);
+  });
+
+  it('shows an excluded exam as read only', async () => {
+    await entrar(GESTOR);
+    const simulados = TestBed.inject(SimuladosService);
+    const criado = await firstValueFrom(
+      simulados.criar({
+        nome: 'Descartado',
+        anoLetivo: 2027,
+        periodoInicio: '2027-04-01',
+        periodoFim: '2027-04-02',
+        turmaIds: [IDS_PILOTO.turmaB],
+      }),
+    );
+    await firstValueFrom(simulados.desativar(criado.id));
+
+    const fixture = await renderizar(SimuladoDetalheComponent, {
+      id: criado.id,
+      aba: 'situacao',
+    });
+    await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('Este simulado foi excluído');
+    expect(textoDe(fixture)).not.toContain('Iniciar aplicação');
+
+    const edicao = await renderizar(SimuladoEditarComponent, { id: criado.id });
+    await atualizar(edicao);
+    expect(textoDe(edicao)).toContain('nada pode ser alterado');
+    expect(textoDe(edicao)).not.toContain('Salvar');
   });
 });

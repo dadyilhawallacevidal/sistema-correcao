@@ -25,7 +25,7 @@
       </div>
       <div>
         <dt>Unidade</dt>
-        <dd>{{ turma()?.unidadeNome ?? '—' }}</dd>
+        <dd>{{ a.unidadeNome }}</dd>
       </div>
       <div>
         <dt>Turma</dt>
@@ -34,7 +34,7 @@
             <a [routerLink]="['/cadastros/turmas', t.id]">{{ t.serie }} {{ t.nome }}</a>
             · {{ t.anoLetivo }} · {{ t.turno }}
           } @else {
-            —
+            {{ a.turmaNome }}
           }
         </dd>
       </div>

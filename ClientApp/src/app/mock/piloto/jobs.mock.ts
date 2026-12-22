@@ -40,6 +40,7 @@ export function criarJob<E>(pedido: PedidoPiloto<E>, novo: NovoJob): Job {
     erro: null,
     tentativas: 1,
     criadoEm: agora(),
+    atualizadoEm: agora(),
     concluidoEm: null,
     referencia: null,
     ...novo,
@@ -60,6 +61,7 @@ function avancar(job: JobMock, p: PedidoPiloto<EstadoJobs>): void {
   if (jobTerminado(job)) return;
   const primeira = job.estado === 'NaFila';
   job.estado = 'Processando';
+  job.atualizadoEm = agora();
   if (job.falharCom && !primeira) {
     job.estado = 'Falhou';
     job.erro = job.falharCom;
@@ -76,7 +78,12 @@ function avancar(job: JobMock, p: PedidoPiloto<EstadoJobs>): void {
 export const jobsMock: ModuloMock<EstadoJobs> = {
   nome: 'jobs',
   semear: () => {
-    const base = { clienteId: TENANT_PILOTO, criadoEm: DATA_PILOTO, tentativas: 1 };
+    const base = {
+      clienteId: TENANT_PILOTO,
+      criadoEm: DATA_PILOTO,
+      atualizadoEm: DATA_PILOTO,
+      tentativas: 1,
+    };
     return {
       jobs: [
         {
@@ -157,6 +164,7 @@ export const jobsMock: ModuloMock<EstadoJobs> = {
           falhas: 0,
           erro: null,
           concluidoEm: null,
+          atualizadoEm: agora(),
         });
         delete job.falharCom;
         return { jobId: job.id, estado: job.estado };
