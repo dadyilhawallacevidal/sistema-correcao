@@ -1,0 +1,79 @@
+@if (falhou()) {
+  <app-aviso tipo="danger">
+    Não foi possível carregar o lote.
+    <button type="button" class="btn btn-sm btn-secondary" (click)="carregar()">Tentar novamente</button>
+  </app-aviso>
+}
+@if (lote(); as l) {
+  <app-page-header [titulo]="'Lote ' + l.codigo" [descricao]="l.totalPaginas + ' página(s)'">
+    <app-estado maquina="lote" [estado]="l.estado" />
+    <a class="btn btn-secondary" routerLink="/leitura/lotes">Voltar</a>
+    <a class="btn btn-secondary" routerLink="/leitura/alertas" [queryParams]="{ loteId: l.id }">Alertas</a>
+    @if (!emAndamento()) {
+      <button type="button" class="btn btn-secondary" (click)="reprocessando.set(!reprocessando())">
+        Reprocessar
+      </button>
+    }
+    <a class="btn btn-primary" routerLink="/leitura/revisao" [queryParams]="{ loteId: l.id }">
+      Revisar este lote
+    </a>
+  </app-page-header>
+
+  <app-acompanhar-job
+    class="job"
+    [jobId]="emAndamento() ? l.jobId : null"
+    (atualizado)="atualizar()"
+  />
+
+  @if (reprocessando()) {
+    <form [formGroup]="form" (ngSubmit)="reprocessar()" novalidate>
+      <app-form-secao titulo="Reprocessar cartões">
+        @if (envio.erros()) {
+          <app-aviso tipo="danger">{{ envio.erros() }}</app-aviso>
+        }
+        @if (form.hasError('semEstado')) {
+          <app-aviso tipo="warning">Escolha ao menos um estado.</app-aviso>
+        }
+        <p class="ajuda">As decisões já tomadas na revisão são preservadas.</p>
+        <app-dynamic-form [formulario]="form" [campos]="campos" />
+      </app-form-secao>
+      <app-form-acoes>
+        <button type="button" class="btn btn-secondary" (click)="reprocessando.set(false)">Cancelar</button>
+        <button type="submit" class="btn btn-primary" [disabled]="envio.salvando()">
+          Reprocessar cartões
+        </button>
+      </app-form-acoes>
+    </form>
+  }
+
+  <div class="grade-kpi indicadores">
+    @for (i of indicadores(); track i.rotulo) {
+      <app-kpi [rotulo]="i.rotulo" [valor]="'' + i.valor" [tom]="i.valor ? i.tom : undefined" />
+    }
+  </div>
+
+  <app-form-secao titulo="Arquivos">
+    <ul class="arquivos">
+      @for (a of l.arquivos; track $index) {
+        <li>
+          <span>{{ a.nome }}</span>
+          @if (a.aceito) {
+            <span class="pill pill-success">Aceito{{ a.paginas ? ' · ' + a.paginas + ' página(s)' : '' }}</span>
+          } @else {
+            <span class="pill pill-danger">Recusado</span>
+            <small>{{ a.motivo }}</small>
+          }
+        </li>
+      }
+    </ul>
+  </app-form-secao>
+
+  <app-consulta
+    [colunas]="colunas"
+    [buscar]="buscar"
+    [acoes]="acoes"
+    [filtros]="filtros()"
+    rotuloBusca="Buscar por matrícula, nome ou número"
+    vazio="Nenhum cartão."
+  />
+}

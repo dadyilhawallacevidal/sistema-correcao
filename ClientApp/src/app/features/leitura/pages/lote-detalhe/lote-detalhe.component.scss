@@ -1,0 +1,17 @@
+.job,
+.indicadores {
+  margin-bottom: 1rem;
+}
+.arquivos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.arquivos li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+  overflow-wrap: anywhere;
+}

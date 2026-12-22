@@ -1,0 +1,20 @@
+<app-page-header titulo="Alertas" descricao="Cartões que o motor não conseguiu atribuir a um aluno.">
+  <a class="btn btn-primary" routerLink="/leitura/revisao" [queryParams]="{ simuladoId: simuladoId(), loteId: loteId() }">
+    Fila de revisão{{ resumo() ? ' (' + resumo()!.revisao + ')' : '' }}
+  </a>
+</app-page-header>
+@if (resumo()?.erro) {
+  <app-aviso tipo="danger">
+    {{ resumo()!.erro }} cartão(ões) com erro de leitura:
+    <a routerLink="/leitura/lotes">abra o lote para reprocessar ou descartar</a>.
+  </app-aviso>
+}
+<app-filtro-leitura [simuladoId]="simuladoId()" />
+<app-abas [abas]="abas()" />
+<app-consulta
+  [colunas]="colunas"
+  [buscar]="buscar"
+  [acoes]="acoes"
+  [filtros]="filtros"
+  vazio="Nenhum alerta."
+/>

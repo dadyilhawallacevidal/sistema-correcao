@@ -1,0 +1,149 @@
+<app-page-header [titulo]="cartao() ? 'Cartão #' + cartao()!.numero : 'Cartão'">
+  @if (cartao(); as c) {
+    <app-estado maquina="cartao" [estado]="c.estado" />
+  }
+  @if (restantes() !== null) {
+    <span class="pill pill-neutral" data-teste="restantes">{{ restantes() }} na fila</span>
+  }
+  <a class="btn btn-secondary" routerLink="/leitura/revisao" queryParamsHandling="preserve">Fila</a>
+  <button type="button" class="btn btn-secondary" [disabled]="ocupado()" (click)="proximo()">
+    Próximo <kbd>→</kbd>
+  </button>
+</app-page-header>
+
+@if (falhou()) {
+  <app-aviso tipo="danger">
+    Não foi possível carregar o cartão.
+    <button type="button" class="btn btn-sm btn-secondary" (click)="recarregar()">Tentar novamente</button>
+  </app-aviso>
+}
+
+@if (cartao(); as c) {
+  @if (c.alerta; as a) {
+    <app-aviso tipo="warning">
+      <strong>{{ nomeTipo[a.tipo] }}:</strong> {{ nomeMotivo[a.motivo] }}.
+      @if (a.matriculaLida) {
+        Matrícula lida: <span class="mono">{{ a.matriculaLida }}</span>.
+      }
+      @if (soDescarte()) {
+        Este cartão só pode ser descartado.
+      }
+      @if (a.cartaoValidoId) {
+        <a [routerLink]="['/leitura/revisao', a.cartaoValidoId]">Ver o cartão válido</a>
+      }
+    </app-aviso>
+  }
+  @for (aviso of c.leitura?.avisos ?? []; track $index) {
+    <app-aviso tipo="info">{{ aviso }}</app-aviso>
+  }
+  <app-acompanhar-job class="job" [jobId]="jobId()" (concluido)="recarregar()" />
+
+  <div class="revisao">
+    <div class="imagem">
+      <app-visualizador-imagem
+        [imagem]="imagem()"
+        [marcacoes]="marcacoes()"
+        [foco]="foco()"
+        [descricao]="'Imagem do cartão ' + c.numero"
+        (marcacaoClicada)="escolherMarcacao($event)"
+      >
+        @if (c.leitura) {
+          <button type="button" class="btn btn-sm btn-ghost" (click)="alternarImagem()">
+            {{ tipoEfetivo() === 'alinhada' ? 'Ver original' : 'Ver alinhada' }}
+          </button>
+        }
+      </app-visualizador-imagem>
+      <small>
+        Amarelo: questão em dúvida. Vinho: rasura ou marca fora da bolha. Azul: marca lida.
+      </small>
+    </div>
+
+    <div class="stack">
+      <div class="card card-body">
+        <strong>{{ c.aluno?.nome ?? 'Aluno não identificado' }}</strong>
+        @if (c.aluno) {
+          <div><small>Matrícula <span class="mono">{{ c.aluno.matricula }}</span></small></div>
+        }
+        <div>
+          <small>
+            {{ c.simulado?.nome ?? 'Sem simulado' }} · {{ c.qrLido ? 'QR lido' : 'QR não lido' }}
+            @if (c.leitura; as l) {
+              · confiança {{ l.confianca | percentual }} · layout v{{ l.versaoLayout }} · motor {{ l.versaoMotor }}
+            }
+          </small>
+        </div>
+        @if (editavel() && !corrigindoIdentificacao()) {
+          <div>
+            <button type="button" class="btn btn-sm btn-ghost" (click)="corrigindoIdentificacao.set(true)">
+              Corrigir identificação
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (mostraIdentificar()) {
+        <app-identificar-cartao
+          [simuladoId]="c.simulado?.id"
+          [versao]="c.versao"
+          [ocupado]="ocupado()"
+          (identificar)="identificar($event)"
+        />
+      }
+
+      @if (questao(); as q) {
+        <app-questao-revisao
+          [cartaoId]="c.id"
+          [questao]="q"
+          [versaoCalibracao]="c.leitura?.versaoCalibracao ?? 0"
+          [editavel]="editavel()"
+          [ocupado]="ocupado()"
+          (decidir)="decidir($event)"
+        />
+      }
+
+      @if (c.questoes.length) {
+        <app-respostas-cartao
+          [questoes]="c.questoes"
+          [selecionada]="selecionada()"
+          (selecionar)="selecionada.set($event)"
+        />
+      }
+      @if (c.flags.length) {
+        <app-quadro-aplicador
+          [flags]="c.flags"
+          [editavel]="editavel()"
+          [ocupado]="ocupado()"
+          (alterar)="marcarFlag($event)"
+        />
+      }
+
+      <div class="card card-body row acoes">
+        @if (c.estado === 'RequerRevisao') {
+          <button type="button" class="btn btn-primary" [disabled]="ocupado() || pendencias() > 0" (click)="concluir()">
+            Concluir revisão
+          </button>
+          @if (pendencias() > 0) {
+            <small>{{ pendencias() }} pendência(s) sem decisão.</small>
+          }
+        }
+        @if (c.estado === 'Duplicado') {
+          <button type="button" class="btn btn-primary" [disabled]="ocupado()" (click)="tornarValido()">
+            Tornar válido
+          </button>
+        }
+        @if (podeReprocessar()) {
+          <button type="button" class="btn btn-secondary" [disabled]="ocupado()" (click)="reprocessar()">
+            Reprocessar
+          </button>
+        }
+        @if (podeDescartar()) {
+          <button type="button" class="btn btn-ghost descartar" [disabled]="ocupado()" (click)="descartar()">
+            Descartar
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+} @else if (!falhou()) {
+  <p>Carregando cartão…</p>
+}

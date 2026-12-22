@@ -1,0 +1,13 @@
+<app-page-header titulo="Lotes e fila OMR" descricao="PDFs digitalizados e o andamento da leitura.">
+  <a class="btn btn-primary" routerLink="/leitura/lotes/novo" [queryParams]="{ simuladoId: simuladoId() }">
+    Enviar PDFs
+  </a>
+</app-page-header>
+<app-filtro-leitura [simuladoId]="simuladoId()" />
+<app-consulta
+  [colunas]="colunas"
+  [buscar]="buscar"
+  [acoes]="acoes"
+  [filtros]="filtros"
+  vazio="Nenhum lote enviado."
+/>

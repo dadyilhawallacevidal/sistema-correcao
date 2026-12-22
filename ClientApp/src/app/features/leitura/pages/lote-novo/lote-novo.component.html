@@ -1,0 +1,30 @@
+<app-page-header titulo="Novo lote" descricao="Envie os PDFs digitalizados; cada página é um cartão." />
+@if (envio.erros()) {
+  <app-aviso tipo="danger">{{ envio.erros() }}</app-aviso>
+}
+<form [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+  <app-form-secao titulo="Lote">
+    <div class="stack">
+      <app-seletor rotulo="Simulado (opcional)" [fonte]="simulados" formControlName="simuladoId" />
+      <app-dynamic-form [formulario]="form" [campos]="campos" />
+    </div>
+  </app-form-secao>
+  <app-form-secao titulo="Arquivos">
+    <app-upload-arquivos
+      rotulo="Arraste os PDFs ou clique para escolher"
+      [aceitos]="['.pdf']"
+      [multiplo]="true"
+      [tamanhoMaximo]="limites.tamanhoMaximo"
+      [tamanhoTotalMaximo]="limites.tamanhoTotalMaximo"
+      [quantidadeMaxima]="limites.quantidadeMaxima"
+      [progresso]="progresso()"
+      [(arquivos)]="arquivos"
+    />
+  </app-form-secao>
+  <app-form-acoes>
+    <a class="btn btn-secondary" routerLink="/leitura/lotes">Voltar</a>
+    <button type="submit" class="btn btn-primary" [disabled]="envio.salvando() || !arquivos().length">
+      Enviar e ler
+    </button>
+  </app-form-acoes>
+</form>

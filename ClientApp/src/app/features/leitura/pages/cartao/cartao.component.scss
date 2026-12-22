@@ -1,0 +1,30 @@
+.job {
+  margin-bottom: 1rem;
+}
+.revisao {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+/* A imagem acompanha a rolagem do painel da direita. */
+.imagem {
+  position: sticky;
+  top: calc(var(--layout-header-h) + 0.5rem);
+}
+.descartar {
+  color: var(--danger);
+  margin-left: auto;
+}
+kbd {
+  font-size: var(--fs-xs);
+  opacity: 0.7;
+}
+@media (max-width: 1000px) {
+  .revisao {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .imagem {
+    position: static;
+  }
+}

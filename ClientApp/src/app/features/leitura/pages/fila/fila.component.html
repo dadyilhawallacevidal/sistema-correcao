@@ -1,0 +1,22 @@
+<app-page-header
+  titulo="Revisão"
+  [descricao]="total() === null ? '' : total() + ' cartão(ões) aguardando revisão.'"
+>
+  <button type="button" class="btn btn-primary" [disabled]="buscandoProximo()" (click)="revisarProximo()">
+    Revisar próximo
+  </button>
+</app-page-header>
+<app-filtro-leitura [simuladoId]="simuladoId()" [turmaId]="turmaId()" [comTurma]="true">
+  @if (loteId()) {
+    <a class="btn btn-sm btn-ghost" routerLink="/leitura/revisao" [queryParams]="{ loteId: null }" queryParamsHandling="merge">
+      Só um lote · limpar
+    </a>
+  }
+</app-filtro-leitura>
+<app-consulta
+  [colunas]="colunas"
+  [buscar]="buscar"
+  [acoes]="acoes"
+  rotuloBusca="Buscar por matrícula, nome ou número"
+  vazio="Nenhum cartão em revisão."
+/>
