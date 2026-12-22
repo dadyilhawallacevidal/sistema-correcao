@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import {
   anonimoGuard,
   autenticadoGuard,
+  clienteAtivoGuard,
   perfilMinimoGuard,
   senhaDefinitivaGuard,
   sessaoProntaGuard,
@@ -42,6 +43,32 @@ export const routes: Routes = [
         data: { titulo: 'Dashboard', trilha: 'Visão geral' },
         loadComponent: () =>
           import('@features/dashboard/pages/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+      },
+      // Piloto: cada módulo declara as próprias rotas em `features/<modulo>/`.
+      {
+        path: 'cadastros',
+        canActivate: [clienteAtivoGuard],
+        loadChildren: () => import('@features/cadastros/cadastros.routes').then((m) => m.CADASTROS_ROUTES),
+      },
+      {
+        path: 'templates',
+        canActivate: [clienteAtivoGuard, perfilMinimoGuard('Operador')],
+        loadChildren: () => import('@features/templates/templates.routes').then((m) => m.TEMPLATES_ROUTES),
+      },
+      {
+        path: 'avaliacoes',
+        canActivate: [clienteAtivoGuard],
+        loadChildren: () => import('@features/avaliacoes/avaliacoes.routes').then((m) => m.AVALIACOES_ROUTES),
+      },
+      {
+        path: 'leitura',
+        canActivate: [clienteAtivoGuard, perfilMinimoGuard('Operador')],
+        loadChildren: () => import('@features/leitura/leitura.routes').then((m) => m.LEITURA_ROUTES),
+      },
+      {
+        path: 'resultados',
+        canActivate: [clienteAtivoGuard],
+        loadChildren: () => import('@features/resultados/resultados.routes').then((m) => m.RESULTADOS_ROUTES),
       },
       {
         path: 'admin/empresas',

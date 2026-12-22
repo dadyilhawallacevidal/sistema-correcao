@@ -27,6 +27,13 @@ export const sessaoProntaGuard: CanActivateFn = () => {
   return true;
 };
 
+/** Os módulos do piloto exigem cliente ativo, também para admin de empresa e plataforma. */
+export const clienteAtivoGuard: CanActivateFn = () => {
+  if (inject(AuthService).me()?.clienteAtivo) return true;
+  inject(ToastService).info('Selecione um cliente para usar este módulo.');
+  return inject(Router).createUrlTree(['/selecionar-cliente']);
+};
+
 export function perfilMinimoGuard(minimo: Perfil): CanActivateFn {
   return () => {
     if (temPerfilMinimo(inject(AuthService).perfil(), minimo)) return true;

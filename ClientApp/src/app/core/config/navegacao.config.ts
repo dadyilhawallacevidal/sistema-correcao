@@ -30,6 +30,8 @@ const ICONE = {
   empresa: 'M3 7h18v14H3zM8 7V3h8v4M3 13h18',
   usuario: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0',
   template: 'M3 3h18v18H3zM3 9h18M9 21V9',
+  importar: 'M12 3v12M7 10l5 5 5-5M4 21h16',
+  revisao: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
 };
 
 export const MENU: GrupoMenu[] = [
@@ -37,29 +39,33 @@ export const MENU: GrupoMenu[] = [
   {
     titulo: 'Cadastros',
     itens: [
-      { rotulo: 'Alunos', icone: ICONE.pessoas },
-      { rotulo: 'Turmas', icone: ICONE.escola },
+      { rotulo: 'Alunos', rota: '/cadastros/alunos', perfilMinimo: 'Leitor', icone: ICONE.pessoas },
+      { rotulo: 'Turmas', rota: '/cadastros/turmas', perfilMinimo: 'Leitor', icone: ICONE.escola },
+      { rotulo: 'Importar alunos', rota: '/cadastros/importacao', perfilMinimo: 'Operador', icone: ICONE.importar },
     ],
   },
   {
     titulo: 'Avaliação',
     itens: [
+      { rotulo: 'Templates de cartão', rota: '/templates', perfilMinimo: 'Operador', icone: ICONE.template },
       { rotulo: 'Banco de itens', icone: ICONE.lista },
-      { rotulo: 'Simulados', icone: ICONE.lista },
-      { rotulo: 'Documentos (cartões, capas)', icone: ICONE.documento },
+      { rotulo: 'Simulados', rota: '/avaliacoes/simulados', perfilMinimo: 'Leitor', icone: ICONE.documento },
+      { rotulo: 'QSE', icone: ICONE.lista },
+      { rotulo: 'Discursivo', icone: ICONE.documento },
     ],
   },
   {
     titulo: 'Correção',
     itens: [
-      { rotulo: 'Leitura OMR', icone: ICONE.leitura },
-      { rotulo: 'Alertas e revisão', icone: ICONE.alerta },
-      { rotulo: 'Resultados', icone: ICONE.barras },
+      { rotulo: 'Lotes e fila OMR', rota: '/leitura/lotes', perfilMinimo: 'Operador', icone: ICONE.leitura },
+      { rotulo: 'Revisão', rota: '/leitura/revisao', perfilMinimo: 'Operador', icone: ICONE.revisao },
+      { rotulo: 'Alertas', rota: '/leitura/alertas', perfilMinimo: 'Operador', icone: ICONE.alerta },
     ],
   },
   {
     titulo: 'Análise',
     itens: [
+      { rotulo: 'Resultados', rota: '/resultados', perfilMinimo: 'Leitor', icone: ICONE.barras },
       { rotulo: 'Relatórios e BI', icone: ICONE.linha },
       { rotulo: 'TRI / Proficiência', icone: ICONE.curva },
     ],
@@ -76,7 +82,6 @@ export const MENU: GrupoMenu[] = [
       },
       { rotulo: 'Unidades', rota: '/admin/unidades', perfilMinimo: 'Leitor', icone: ICONE.escola },
       { rotulo: 'Usuários e perfis', rota: '/admin/usuarios', perfilMinimo: 'AdminCliente', icone: ICONE.usuario },
-      { rotulo: 'Templates de cartão', icone: ICONE.template },
     ],
   },
 ];

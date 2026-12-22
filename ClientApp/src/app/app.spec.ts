@@ -47,8 +47,8 @@ describe('App', () => {
 
     expect(tela.querySelector('[data-teste=cliente]')?.textContent).toContain('SEDUC-PA');
     expect(tela.querySelector('[data-teste=empresa]')?.textContent).toContain('Inove');
-    expect(tela.querySelectorAll('app-sidebar a.item').length).toBe(4);
-    expect(tela.querySelectorAll('app-sidebar .breve').length).toBeGreaterThan(5);
+    expect(tela.querySelectorAll('app-sidebar a.item').length).toBe(13);
+    expect(tela.querySelectorAll('app-sidebar .breve').length).toBe(5);
     expect(document.documentElement.style.getPropertyValue('--brand-primary')).toBe('#5B1D3A');
 
     tela.querySelector<HTMLAnchorElement>('a[href="/admin/usuarios"]')!.click();
