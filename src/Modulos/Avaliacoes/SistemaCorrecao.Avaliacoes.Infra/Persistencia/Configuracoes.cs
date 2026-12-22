@@ -18,6 +18,7 @@ internal sealed class SimuladoConfiguracao : IEntityTypeConfiguration<Simulado>
     public void Configure(EntityTypeBuilder<Simulado> b)
     {
         b.EhDeTenant("simulado");
+        b.ComTokenDeConcorrencia();
         b.Property(s => s.Nome).HasMaxLength(Simulado.NomeMaximo).UsarColacaoDeNome();
         b.Property(s => s.Situacao).HasConversion<string>().HasMaxLength(20);
         b.HasIndex(s => new { s.TenantId, s.Codigo }).IsUnique();
@@ -59,6 +60,7 @@ internal sealed class ProvaConfiguracao : IEntityTypeConfiguration<Prova>
     public void Configure(EntityTypeBuilder<Prova> b)
     {
         b.EhDeTenant("prova");
+        b.ComTokenDeConcorrencia();
         b.Ignore(p => p.GabaritoCompleto);
         b.Ignore(p => p.PesoTotal);
         b.ReferenciaNoTenant<Prova, Simulado>(nameof(Prova.SimuladoId));

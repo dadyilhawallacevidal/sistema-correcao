@@ -37,6 +37,9 @@ public sealed class Simulado : EntidadeDeTenant
 
     public bool Ativo { get; private set; } = true;
 
+    /// <summary>Sobe quando as turmas mudam: sem isso a linha do simulado não entraria na concorrência.</summary>
+    public int Revisao { get; private set; }
+
     public IReadOnlyCollection<SimuladoTurma> Turmas => _turmas;
 
     public void Atualizar(string nome, int anoLetivo, DateOnly periodoInicio, DateOnly periodoFim)
@@ -66,9 +69,15 @@ public sealed class Simulado : EntidadeDeTenant
         }
 
         var atuais = _turmas.Select(t => t.TurmaId).ToHashSet();
-        foreach (var (turmaId, unidadeId) in turmas.Where(t => !atuais.Contains(t.TurmaId)).DistinctBy(t => t.TurmaId))
+        var incluidas = turmas.Where(t => !atuais.Contains(t.TurmaId)).DistinctBy(t => t.TurmaId).ToList();
+        foreach (var (turmaId, unidadeId) in incluidas)
         {
             _turmas.Add(new SimuladoTurma(TenantId, turmaId, unidadeId));
+        }
+
+        if (removidas.Count > 0 || incluidas.Count > 0)
+        {
+            Revisao++;
         }
 
         return [.. removidas.Select(t => t.TurmaId)];

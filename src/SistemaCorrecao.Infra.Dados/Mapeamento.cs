@@ -36,6 +36,18 @@ public static class Mapeamento
             .HasPrincipalKey(nameof(IDeTenant.TenantId), nameof(Entidade.Id))
             .OnDelete(DeleteBehavior.Restrict);
 
+    /// <summary>
+    /// Concorrência otimista pela coluna de sistema <c>xmin</c>: gravar sobre uma linha que outra operação mudou
+    /// depois da leitura vira 409 <c>conflito</c>. Vale só para a própria linha: quem muda apenas filhas precisa
+    /// mudar a raiz também.
+    /// </summary>
+    public static EntityTypeBuilder<T> ComTokenDeConcorrencia<T>(this EntityTypeBuilder<T> b)
+        where T : class
+    {
+        b.Property<uint>("xmin").HasColumnName("xmin").HasColumnType("xid").IsRowVersion();
+        return b;
+    }
+
     /// <summary>Nomes: ignora caixa (distingue acentos) e ordena como texto em português.</summary>
     public static PropertyBuilder<TProperty> UsarColacaoDeNome<TProperty>(this PropertyBuilder<TProperty> propriedade)
         => propriedade.UseCollation(AppDbContext.ColacaoNome);

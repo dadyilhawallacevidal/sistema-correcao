@@ -12,6 +12,7 @@ internal sealed class TemplateConfiguracao : IEntityTypeConfiguration<Template>
     public void Configure(EntityTypeBuilder<Template> b)
     {
         b.EhDeTenant("template");
+        b.ComTokenDeConcorrencia();
         b.Property(t => t.Tipo).HasConversion<string>().HasMaxLength(20);
         b.Property(t => t.Situacao).HasConversion<string>().HasMaxLength(20);
         b.Property(t => t.Nome).HasMaxLength(RegrasTemplate.NomeMaximo).UsarColacaoDeNome();
@@ -27,6 +28,8 @@ internal sealed class VersaoLayoutConfiguracao : IEntityTypeConfiguration<Versao
     public void Configure(EntityTypeBuilder<VersaoLayout> b)
     {
         b.EhDeTenant("template_layout");
+        // Publicar um rascunho e trocar o master (que o arquiva) ao mesmo tempo: um dos dois recebe conflito.
+        b.ComTokenDeConcorrencia();
         b.ReferenciaNoTenant<VersaoLayout, Template>(nameof(VersaoLayout.TemplateId));
         b.Ignore(l => l.Qr);
         b.Property(l => l.Situacao).HasConversion<string>().HasMaxLength(20);

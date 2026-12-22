@@ -12,7 +12,7 @@ using SistemaCorrecao.Infra.Dados;
 namespace SistemaCorrecao.Infra.Dados.Migracoes.Resultados
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261222050518_Resultados_Inicial")]
+    [Migration("20261222051448_Resultados_Inicial")]
     partial class Resultados_Inicial
     {
         /// <inheritdoc />
@@ -178,6 +178,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Resultados
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id")
                         .HasName("pk_prova");
@@ -406,6 +412,10 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Resultados
                         .HasColumnType("uuid")
                         .HasColumnName("public_id");
 
+                    b.Property<int>("Revisao")
+                        .HasColumnType("integer")
+                        .HasColumnName("revisao");
+
                     b.Property<string>("Situacao")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -415,6 +425,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Resultados
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id")
                         .HasName("pk_simulado");
@@ -2183,6 +2199,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Resultados
                         .HasColumnType("character varying(30)")
                         .HasColumnName("versao_txt");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id")
                         .HasName("pk_template");
 
@@ -2331,6 +2353,12 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes.Resultados
                     b.Property<int>("Versao")
                         .HasColumnType("integer")
                         .HasColumnName("versao");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id")
                         .HasName("pk_template_layout");
