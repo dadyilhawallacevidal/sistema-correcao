@@ -23,10 +23,14 @@ public static class LeituraExtensions
     public static ArquivoDoLote ToResponse(this LoteArquivo a) => new(a.NomeArquivo, a.Aceito, a.Paginas, a.MotivoRecusa);
 
     public static LoteItem ToItem(
-        this Lote lote, IReadOnlyDictionary<EstadoCartao, int> contadores, string? simuladoNome, string enviadoPor) => new(
+        this Lote lote,
+        EstadoLote estado,
+        IReadOnlyDictionary<EstadoCartao, int> contadores,
+        string? simuladoNome,
+        string enviadoPor) => new(
         lote.PublicId,
         lote.Codigo,
-        RegrasDeLeitura.EstadoDoLote(lote.Fase, contadores),
+        estado,
         simuladoNome,
         enviadoPor,
         lote.CriadoEm,
@@ -35,13 +39,14 @@ public static class LeituraExtensions
 
     public static LoteDetalhe ToDetalhe(
         this Lote lote,
+        EstadoLote estado,
         IReadOnlyDictionary<EstadoCartao, int> contadores,
         IEnumerable<LoteArquivo> arquivos,
         string? simuladoNome,
         string enviadoPor) => new(
         lote.PublicId,
         lote.Codigo,
-        RegrasDeLeitura.EstadoDoLote(lote.Fase, contadores),
+        estado,
         lote.TotalPaginas,
         lote.JobId,
         contadores.ToContadores(),

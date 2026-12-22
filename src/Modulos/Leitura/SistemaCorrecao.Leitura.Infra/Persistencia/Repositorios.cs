@@ -88,7 +88,7 @@ internal sealed class LoteRepositorio(AppDbContext db) : ILoteRepositorio
 
         if (filtro.Estado is { } estado)
         {
-            query = PorEstado(query, estado, filtro.UnidadeDoUsuario);
+            query = PorEstado(query, estado);
         }
 
         var total = await query.CountAsync(ct);
@@ -129,10 +129,13 @@ internal sealed class LoteRepositorio(AppDbContext db) : ILoteRepositorio
         return query.Where(l => l.EnviadoPor == usuario || daUnidade.Any(c => c.LoteId == l.Id));
     }
 
-    /// <summary>O mesmo cálculo de <see cref="RegrasDeLeitura.EstadoDoLote"/>, em SQL.</summary>
-    private IQueryable<Lote> PorEstado(IQueryable<Lote> query, EstadoLote estado, long? unidade)
+    /// <summary>
+    /// O mesmo cálculo de <see cref="RegrasDeLeitura.EstadoDoLote"/>, em SQL, sobre todos os cartões do lote,
+    /// qualquer que seja a unidade de quem pede.
+    /// </summary>
+    private IQueryable<Lote> PorEstado(IQueryable<Lote> query, EstadoLote estado)
     {
-        var cartoes = db.Set<Cartao>().DaUnidade(unidade);
+        var cartoes = db.Set<Cartao>();
         var emLeitura = cartoes.Where(c => c.Estado == EstadoCartao.Recebido || c.Estado == EstadoCartao.Processando);
         var pendentes = cartoes.Where(c => c.Estado == EstadoCartao.RequerRevisao
             || c.Estado == EstadoCartao.NaoIdentificado

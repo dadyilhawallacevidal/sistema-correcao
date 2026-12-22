@@ -100,13 +100,14 @@ public sealed class LoteService(
                 acesso.Usuario),
             ct);
 
-        var contadores = await ContarAsync([.. pagina.Itens.Select(l => l.Id)], ct);
+        var (contadores, estado) = await ContarAsync([.. pagina.Itens.Select(l => l.Id)], ct);
         var simulados = await NomesDeSimuladosAsync(pagina.Itens, ct);
         var usuarios = await referencias.NomesDeUsuariosAsync([.. pagina.Itens.Select(l => l.EnviadoPor).Distinct()], ct);
 
         return new ResultadoPaginado<LoteItem>(
             [
                 .. pagina.Itens.Select(l => l.ToItem(
+                    estado(l),
                     contadores(l.Id),
                     l.SimuladoId is { } s ? simulados.GetValueOrDefault(s) : null,
                     usuarios.GetValueOrDefault(l.EnviadoPor, string.Empty))),
@@ -119,11 +120,12 @@ public sealed class LoteService(
     public async Task<LoteDetalhe> ObterAsync(Guid id, CancellationToken ct)
     {
         var lote = await LoteAsync(id, ct);
-        var contadores = await ContarAsync([lote.Id], ct);
+        var (contadores, estado) = await ContarAsync([lote.Id], ct);
         var simulados = await NomesDeSimuladosAsync([lote], ct);
         var usuarios = await referencias.NomesDeUsuariosAsync([lote.EnviadoPor], ct);
 
         return lote.ToDetalhe(
+            estado(lote),
             contadores(lote.Id),
             await lotes.ArquivosAsync(lote.Id, ct),
             lote.SimuladoId is { } s ? simulados.GetValueOrDefault(s) : null,
@@ -287,10 +289,23 @@ public sealed class LoteService(
         return await lotes.ObterAsync(id, acesso.Unidade, acesso.Usuario, ct) ?? throw Erro.NaoEncontrado();
     }
 
-    private async Task<Func<long, IReadOnlyDictionary<EstadoCartao, int>>> ContarAsync(
-        IReadOnlyCollection<long> ids, CancellationToken ct)
+    /// <summary>
+    /// Os contadores são os da unidade de quem pede; o estado é o do lote inteiro, que senão pareceria concluído
+    /// com trabalho ainda em outra unidade.
+    /// </summary>
+    private async Task<(Func<long, IReadOnlyDictionary<EstadoCartao, int>> Contadores, Func<Lote, EstadoLote> Estado)>
+        ContarAsync(IReadOnlyCollection<long> ids, CancellationToken ct)
     {
-        var contagens = (await lotes.ContarAsync(ids, acesso.Unidade, ct)).ToLookup(c => c.LoteId);
+        var doLote = await PorLoteAsync(ids, null, ct);
+        var daUnidade = acesso.Unidade is { } unidade ? await PorLoteAsync(ids, unidade, ct) : doLote;
+
+        return (daUnidade, l => RegrasDeLeitura.EstadoDoLote(l.Fase, doLote(l.Id)));
+    }
+
+    private async Task<Func<long, IReadOnlyDictionary<EstadoCartao, int>>> PorLoteAsync(
+        IReadOnlyCollection<long> ids, long? unidade, CancellationToken ct)
+    {
+        var contagens = (await lotes.ContarAsync(ids, unidade, ct)).ToLookup(c => c.LoteId);
         return id => contagens[id].ToDictionary(c => c.Estado, c => c.Quantidade);
     }
 
