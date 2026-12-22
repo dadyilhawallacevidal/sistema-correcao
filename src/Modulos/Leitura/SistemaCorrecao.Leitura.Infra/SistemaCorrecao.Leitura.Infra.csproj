@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>SistemaCorrecao.Leitura.Infra</RootNamespace>
+    <!-- PDFtoImage declara plataformas suportadas; o servidor é Linux (mesma exceção do motor). -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

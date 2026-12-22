@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../SistemaCorrecao.Compartilhado/SistemaCorrecao.Compartilhado.csproj" />
+    <ProjectReference Include="../SistemaCorrecao.Leitura.Domain/SistemaCorrecao.Leitura.Domain.csproj" />
   </ItemGroup>
 </Project>
