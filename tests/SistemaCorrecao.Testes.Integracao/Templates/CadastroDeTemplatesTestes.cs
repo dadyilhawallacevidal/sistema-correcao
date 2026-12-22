@@ -113,7 +113,7 @@ public sealed class CadastroDeTemplatesTestes(ApiFixture api) : TesteDeTemplates
         // Listagem, criação e carga inicial não recebem id alheio.
         await admin.Enviar("GET", "/templates?ordenar=tipo").Json(400);
         await admin.Enviar("POST", "/templates", new { tipo = "Prova", nome = "x" }).Json(400);
-        await admin.Enviar("POST", "/templates/carga-inicial", new { conjunto = "nao-existe" }).Json(400);
+        await admin.Enviar("POST", "/templates/carga-inicial", new { conjunto = "nao-existe" }).Json(403);
         await leitor.Enviar("GET", "/templates").Json(403);
         await leitor.Enviar("POST", "/templates", Cadastro(50)).Json(403);
         await operador.Enviar("POST", "/templates", Cadastro(50)).Json(403);

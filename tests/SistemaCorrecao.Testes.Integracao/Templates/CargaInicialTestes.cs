@@ -13,7 +13,8 @@ public sealed class CargaInicialTestes(ApiFixture api) : TesteDeTemplates(api)
         Directory.CreateDirectory(Path.Combine(masters, "semed-manaus"));
         await File.WriteAllBytesAsync(Path.Combine(masters, "semed-manaus", "32.png"), Master, Ct);
         await using var fabrica = Api.CriarFabrica(new() { ["CargaInicial:Masters"] = masters });
-        var http = fabrica.Como(M.A1.Admin.Http);
+        // O conjunto de outro município é importado por quem administra a empresa.
+        var http = fabrica.Como(await M.AdminEmpresaEmAsync(M.X, M.A1.Id));
 
         // O padrão é o conjunto com o nome do cliente, que aqui não existe.
         await http.Enviar("POST", "/templates/carga-inicial", new { }).Json(400);
@@ -63,8 +64,23 @@ public sealed class CargaInicialTestes(ApiFixture api) : TesteDeTemplates(api)
     [InlineData("sjm", 3)]
     public async Task Cada_conjunto_embutido_e_importado(string conjunto, int quantos)
     {
-        var carga = await M.B.Admin.Http.Enviar("POST", "/templates/carga-inicial", new { conjunto }).Json(200);
+        var admin = await M.AdminEmpresaEmAsync(M.Y, M.B.Id);
+
+        var carga = await admin.Enviar("POST", "/templates/carga-inicial", new { conjunto }).Json(200);
 
         Assert.Equal(quantos, carga.Em("criados").GetInt32());
+    }
+
+    [Fact]
+    public async Task AdminCliente_so_importa_o_conjunto_do_proprio_municipio()
+    {
+        const string rota = "/templates/carga-inicial";
+
+        var erro = await M.A1.Admin.Http.Enviar("POST", rota, new { conjunto = "semed-manaus" }).Json(403);
+        Assert.Equal("acesso-negado", erro.Texto("codigo"));
+        Assert.Equal(0, (await M.A1.Admin.Http.Enviar("GET", "/templates").Json(200)).Em("total").GetInt32());
+
+        // O próprio nome passa pela permissão (aqui não há layouts embutidos com ele).
+        await M.A1.Admin.Http.Enviar("POST", rota, new { conjunto = M.A1.Slug }).Json(400);
     }
 }

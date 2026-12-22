@@ -1,6 +1,7 @@
 using System.Text;
 using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Compartilhado.Auditoria;
+using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Persistencia;
 using SistemaCorrecao.Templates.Application.Factories;
@@ -28,6 +29,12 @@ public sealed class CargaInicialService(
         acesso.ExigirEscrita();
         var cliente = await clientes.ObterAsync(ct);
         var conjunto = request.Conjunto ?? cliente.Slug;
+        // Os embutidos de outro município só quem administra a empresa importa.
+        if (acesso.Perfil < Perfil.AdminEmpresa && !string.Equals(conjunto, cliente.Slug, StringComparison.OrdinalIgnoreCase))
+        {
+            throw Erro.AcessoNegado("Importe o conjunto do seu município ou peça ao administrador da empresa.");
+        }
+
         var embutidos = motor.Embutidos(conjunto);
         if (embutidos.Count == 0)
         {

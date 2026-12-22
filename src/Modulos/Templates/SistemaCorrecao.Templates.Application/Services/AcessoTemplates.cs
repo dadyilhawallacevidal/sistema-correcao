@@ -1,5 +1,6 @@
 using SistemaCorrecao.Compartilhado.Auditoria;
 using SistemaCorrecao.Compartilhado.Contexto;
+using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Domain;
@@ -17,6 +18,8 @@ public sealed class AcessoTemplates(
     public long Tenant => contexto.TenantId ?? throw Erro.ClienteAtivoObrigatorio();
 
     public long UsuarioId => contexto.Usuario.Id;
+
+    public Perfil Perfil => contexto.Usuario.Perfil;
 
     /// <summary>Quem está restrito a uma unidade não escreve em templates.</summary>
     public void ExigirEscrita()
