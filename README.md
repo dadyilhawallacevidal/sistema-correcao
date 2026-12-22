@@ -54,6 +54,8 @@ cd ClientApp && npm ci && npm start          # http://localhost:4200, com proxy 
 | `Banco__MigrarNaInicializacao` | não | `true` em Development, `false` fora | Aplica as migrações ao subir |
 | `Cors__Origens__0` | sim, fora de Development | `http://localhost:4200` só em Development | Origens liberadas (`__1`, `__2`… para mais); sem ela a API não sobe |
 | `Seguranca__IteracoesHash` | não | `600000` | Iterações do PBKDF2 |
+| `Seguranca__TentativasPorIp` | não | `20` | Tentativas de login por IP a cada 15 minutos |
+| `Proxy__Confiaveis__0` | se o proxy estiver em outra máquina | só a própria máquina | IP do proxy cujo `X-Forwarded-For` vale (`__1`, `__2`… para mais) |
 | `ASPNETCORE_ENVIRONMENT` | não | `Production` | `Development` liga Swagger, chave e senha de dev |
 
 A API não termina TLS: em produção, publique-a atrás de um proxy com HTTPS, na mesma origem do Angular.
