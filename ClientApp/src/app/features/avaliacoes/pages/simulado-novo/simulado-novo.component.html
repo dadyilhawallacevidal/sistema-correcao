@@ -1,0 +1,46 @@
+<app-page-header
+  titulo="Novo simulado"
+  descricao="Gabarito avulso, para prova impressa fora do sistema."
+/>
+<app-passos [passos]="passos" [atual]="passo()" />
+@if (erro()) {
+  <app-aviso tipo="danger">{{ erro() }}</app-aviso>
+}
+@switch (passo()) {
+  @case (0) {
+    <app-dados-simulado [form]="simulado" />
+  }
+  @case (1) {
+    <app-turmas-participantes [form]="simulado" (escolhidas)="turmas.set($event)" />
+  }
+  @case (2) {
+    <app-prova-template [form]="prova" (escolhido)="template.set($event)" />
+  }
+  @case (3) {
+    <app-gabarito-editor [form]="prova" />
+  }
+  @case (4) {
+    @if (revisao(); as r) {
+      <app-revisao-simulado
+        [dados]="r.dados"
+        [turmas]="r.turmas"
+        [template]="template()"
+        [qtdAlternativas]="r.qtdAlternativas"
+        [resumo]="r.resumo"
+      />
+    }
+  }
+}
+<app-form-acoes>
+  <a class="btn btn-ghost" routerLink="/avaliacoes/simulados">Cancelar</a>
+  @if (passo() > 0) {
+    <button type="button" class="btn btn-secondary" (click)="voltar()">Voltar</button>
+  }
+  @if (ultimo()) {
+    <button type="button" class="btn btn-primary" [disabled]="salvando()" (click)="criar()">
+      Criar simulado
+    </button>
+  } @else {
+    <button type="button" class="btn btn-primary" (click)="avancar()">Avançar</button>
+  }
+</app-form-acoes>

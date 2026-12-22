@@ -1,0 +1,24 @@
+@if (simulado(); as s) {
+  <app-page-header [titulo]="s.nome" [descricao]="descricao()">
+    <app-estado maquina="simulado" [estado]="s.situacao" />
+    <a class="btn btn-secondary" routerLink="/avaliacoes/simulados">Voltar à lista</a>
+  </app-page-header>
+  <app-abas [abas]="abas()" />
+  @switch (aba()) {
+    @case ('gabarito') {
+      <app-aba-gabarito [simulado]="s" (mudou)="recarregar()" />
+    }
+    @case ('documentos') {
+      <app-aba-documentos [simulado]="s" />
+    }
+    @default {
+      <app-aba-situacao [simulado]="s" (mudou)="recarregar()" />
+    }
+  }
+} @else if (falhou()) {
+  <app-aviso tipo="danger">
+    Não foi possível abrir o simulado. <a routerLink="/avaliacoes/simulados">Voltar à lista</a>.
+  </app-aviso>
+} @else {
+  <p class="muted">Carregando…</p>
+}

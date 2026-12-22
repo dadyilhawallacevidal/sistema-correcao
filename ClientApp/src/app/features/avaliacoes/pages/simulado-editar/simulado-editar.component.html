@@ -1,0 +1,23 @@
+<app-page-header titulo="Editar simulado" />
+@if (envio.erros()) {
+  <app-aviso tipo="danger">{{ envio.erros() }}</app-aviso>
+}
+@if (situacao() === 'EmAplicacao') {
+  <app-aviso tipo="info">Aplicação iniciada: turmas e ano letivo não podem mudar.</app-aviso>
+} @else if (situacao() === 'Encerrado') {
+  <app-aviso tipo="warning">Simulado encerrado: nada pode ser alterado.</app-aviso>
+}
+@if (situacao()) {
+  <form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+    <app-dados-simulado [form]="form" />
+    <app-turmas-participantes [form]="form" />
+    <app-form-acoes>
+      <a class="btn btn-secondary" [routerLink]="['/avaliacoes/simulados', id(), 'situacao']"
+        >Voltar</a
+      >
+      @if (situacao() !== 'Encerrado') {
+        <button type="submit" class="btn btn-primary" [disabled]="envio.salvando()">Salvar</button>
+      }
+    </app-form-acoes>
+  </form>
+}

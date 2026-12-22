@@ -1,0 +1,14 @@
+<app-page-header titulo="Simulados" descricao="Avaliações, gabaritos e documentos de aplicação.">
+  @if (podeCriar()) {
+    <a class="btn btn-primary" routerLink="/avaliacoes/simulados/novo">+ Novo simulado</a>
+  }
+</app-page-header>
+<app-consulta
+  [colunas]="colunas"
+  [buscar]="buscar"
+  [acoes]="acoes"
+  [filtros]="filtros"
+  ordenacaoInicial="-periodoInicio"
+  rotuloBusca="Buscar por nome ou código"
+  vazio="Nenhum simulado encontrado."
+/>
