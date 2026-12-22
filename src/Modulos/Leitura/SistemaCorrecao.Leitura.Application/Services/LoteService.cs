@@ -58,28 +58,38 @@ public sealed class LoteService(
         lotes.Adicionar(lote);
         await unidadeDeTrabalho.SalvarAsync(ct);
 
-        var cliente = await referencias.ClienteAsync(ct);
         var doLote = new List<LoteArquivo>();
-        foreach (var conferido in conferidos)
+        try
         {
-            var arquivo = LoteFactory.CreateArquivo(lote, conferido.Arquivo.Nome, conferido.Arquivo.Tamanho);
-            if (conferido.Motivo is { } motivo)
+            var cliente = await referencias.ClienteAsync(ct);
+            foreach (var conferido in conferidos)
             {
-                arquivo.Recusar(motivo);
-            }
-            else
-            {
-                var chave = ChaveArquivo.Do(cliente, "lotes", lote.PublicId, $"{arquivo.PublicId}.pdf");
-                var gravado = await arquivos.SalvarAsync(chave, conferido.Arquivo.Abrir(), ct);
-                arquivo.Aceitar(chave, gravado.Sha256, conferido.Paginas);
+                var arquivo = LoteFactory.CreateArquivo(lote, conferido.Arquivo.Nome, conferido.Arquivo.Tamanho);
+                if (conferido.Motivo is { } motivo)
+                {
+                    arquivo.Recusar(motivo);
+                }
+                else
+                {
+                    var chave = ChaveArquivo.Do(cliente, "lotes", lote.PublicId, $"{arquivo.PublicId}.pdf");
+                    var gravado = await arquivos.SalvarAsync(chave, conferido.Arquivo.Abrir(), ct);
+                    arquivo.Aceitar(chave, gravado.Sha256, conferido.Paginas);
+                }
+
+                lotes.Adicionar(arquivo);
+                doLote.Add(arquivo);
             }
 
-            lotes.Adicionar(arquivo);
-            doLote.Add(arquivo);
+            await unidadeDeTrabalho.SalvarAsync(ct);
+        }
+        catch
+        {
+            // Lote sem job ficaria para sempre na fila, segurando o encerramento do simulado.
+            await DesistirAsync(lote, []);
+            throw;
         }
 
-        await unidadeDeTrabalho.SalvarAsync(ct);
-        var jobId = await EnfileirarAsync(lote, ct);
+        var jobId = await EnfileirarAsync(lote, [], ct);
         await acesso.AuditarAsync(
             TiposAuditoria.EnvioDeLote, $"lote={lote.PublicId}; arquivos={doLote.Count}; paginas={paginas}", ct);
 
@@ -165,7 +175,7 @@ public sealed class LoteService(
         }
 
         await unidadeDeTrabalho.SalvarAsync(ct);
-        var jobId = await EnfileirarAsync(lote, ct);
+        var jobId = await EnfileirarAsync(lote, escolhidos, ct);
         await acesso.AuditarAsync(
             TiposAuditoria.Reprocessamento, $"lote={lote.PublicId}; cartoes={escolhidos.Count}", ct);
 
@@ -190,15 +200,38 @@ public sealed class LoteService(
             : throw Erro.EstadoInvalido("Não há cartões nesses estados para reprocessar.");
     }
 
-    private async Task<Guid> EnfileirarAsync(Lote lote, CancellationToken ct)
+    /// <summary>Só depois do commit; sem o job, desfaz o que ficou esperando por ele.</summary>
+    private async Task<Guid> EnfileirarAsync(Lote lote, IReadOnlyList<Cartao> aReler, CancellationToken ct)
     {
-        var jobId = await fila.EnfileirarAsync(
-            new NovoJob<ParametrosProcessarLote>(
-                TipoJob.ProcessarLote, ReferenciasDeJob.Lote, lote.PublicId, new(lote.PublicId)),
-            ct);
+        Guid jobId;
+        try
+        {
+            jobId = await fila.EnfileirarAsync(
+                new NovoJob<ParametrosProcessarLote>(
+                    TipoJob.ProcessarLote, ReferenciasDeJob.Lote, lote.PublicId, new(lote.PublicId)),
+                ct);
+        }
+        catch
+        {
+            await DesistirAsync(lote, aReler);
+            throw;
+        }
+
         lote.DefinirJob(jobId);
         await unidadeDeTrabalho.SalvarAsync(ct);
         return jobId;
+    }
+
+    /// <summary>O lote fica em <c>Falhou</c> e os cartões que iam ser relidos em <c>Erro</c>, para reprocessar.</summary>
+    private async Task DesistirAsync(Lote lote, IReadOnlyList<Cartao> aReler)
+    {
+        foreach (var cartao in aReler)
+        {
+            cartao.Falhar("A releitura não foi agendada.");
+        }
+
+        lote.Falhar();
+        await unidadeDeTrabalho.SalvarAsync(CancellationToken.None);
     }
 
     private async Task<long?> SimuladoDoEnvioAsync(Guid? id, CancellationToken ct)

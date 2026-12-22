@@ -49,8 +49,14 @@ public sealed class AcaoDeCartaoService(
             cartao, AcaoRevisao.Identificar, acesso.Usuario, novo: aluno.PublicId.ToString()));
         await unidadeDeTrabalho.SalvarAsync(ct);
 
-        var jobId = await LerAsync(cartao, ct);
-        await CorrigirAsync(anterior.SimuladoId, anterior.AlunoValidoId, ct);
+        // A correção de quem perdeu o cartão vai antes: vale mesmo que a releitura não entre na fila.
+        var jobId = await EnfileirarAsync(
+            cartao,
+            async () =>
+            {
+                await CorrigirAsync(anterior.SimuladoId, anterior.AlunoValidoId, ct);
+                return await LerAsync(cartao, ct);
+            });
         await acesso.AuditarAsync(TiposAuditoria.IdentificacaoManual, $"cartao={cartao.PublicId}", ct);
 
         return new CartaoAceito(cartao.Estado, cartao.Versao, jobId);
@@ -121,7 +127,7 @@ public sealed class AcaoDeCartaoService(
         cartoes.Adicionar(RevisaoFactory.Create(cartao, AcaoRevisao.Reprocessar, acesso.Usuario, motivo: request.Motivo));
         await unidadeDeTrabalho.SalvarAsync(ct);
 
-        var jobId = await LerAsync(cartao, ct);
+        var jobId = await EnfileirarAsync(cartao, () => LerAsync(cartao, ct));
         await acesso.AuditarAsync(TiposAuditoria.Reprocessamento, $"cartao={cartao.PublicId}", ct);
 
         return new CartaoReprocessado(cartao.Estado, jobId);
@@ -148,6 +154,21 @@ public sealed class AcaoDeCartaoService(
     }
 
     private static ErroAplicacaoException AlunoDesconhecido() => Erro.Validacao("alunoId", "Aluno não encontrado.");
+
+    /// <summary>Só depois do commit; sem o job, o cartão sai da fila para <c>Erro</c> e pode ser reprocessado.</summary>
+    private async Task<Guid> EnfileirarAsync(Cartao cartao, Func<Task<Guid>> enfileirar)
+    {
+        try
+        {
+            return await enfileirar();
+        }
+        catch
+        {
+            cartao.Falhar("A leitura não foi agendada.");
+            await unidadeDeTrabalho.SalvarAsync(CancellationToken.None);
+            throw;
+        }
+    }
 
     private Task<Guid> LerAsync(Cartao cartao, CancellationToken ct)
         => fila.EnfileirarAsync(
