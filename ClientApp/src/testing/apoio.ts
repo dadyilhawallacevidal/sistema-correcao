@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { Provider, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -25,7 +25,7 @@ export function configurarComMock(providers: Provider[] = []): void {
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes, withComponentInputBinding()),
-      provideHttpClient(withInterceptors([erroInterceptor, authInterceptor, mockInterceptor])),
+      provideHttpClient(withXhr(), withInterceptors([erroInterceptor, authInterceptor, mockInterceptor])),
       ...providers,
     ],
   });

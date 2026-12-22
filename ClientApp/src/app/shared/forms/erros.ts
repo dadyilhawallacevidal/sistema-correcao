@@ -6,6 +6,8 @@ const MENSAGENS: Record<string, (p: Record<string, number>) => string> = {
   email: () => 'E-mail inválido.',
   minlength: (p) => `Informe ao menos ${p['requiredLength']} caracteres.`,
   maxlength: (p) => `Informe no máximo ${p['requiredLength']} caracteres.`,
+  min: (p) => `O mínimo é ${p['min']}.`,
+  max: (p) => `O máximo é ${p['max']}.`,
   pattern: () => 'Formato inválido.',
   cor: () => 'Use o formato #RRGGBB.',
   contraste: () => 'Contraste com texto branco abaixo de 4,5:1.',
@@ -24,12 +26,12 @@ export function mensagemErro(controle: AbstractControl | null): string {
 
 /**
  * Distribui `errors` do ProblemDetails pelos controles (chave `a.b` = grupo
- * aninhado). Devolve as mensagens sem controle correspondente.
+ * aninhado; `a[2].b` = item de `FormArray`). Devolve as mensagens sem controle correspondente.
  */
 export function aplicarErrosServidor(form: FormGroup, problema: Problema): string[] {
   const sobras: string[] = [];
   for (const [campo, mensagens] of Object.entries(problema.errors ?? {})) {
-    const controle = form.get(campo);
+    const controle = form.get(campo.replace(/\[(\d+)\]/g, '.$1'));
     // Erro num grupo não tem onde aparecer no template: vai para o aviso do formulário.
     if (controle && controle.enabled && !(controle instanceof FormGroup)) {
       controle.setErrors({ servidor: mensagens.join(' ') });

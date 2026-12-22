@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, throwError } from 'rxjs';
+import { catchError, from, switchMap, throwError } from 'rxjs';
 import { FORMULARIO } from '@shared/forms/envio';
 import { lerProblema } from '@shared/models/problema.model';
 import { ToastService } from '@shared/services/toast.service';
@@ -14,6 +14,11 @@ export const erroInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
 
   return next(req).pipe(
+    catchError((erro) =>
+      erro instanceof HttpErrorResponse && erro.error instanceof Blob
+        ? from(lerCorpo(erro, erro.error)).pipe(switchMap((lido) => throwError(() => lido)))
+        : throwError(() => erro),
+    ),
     catchError((erro) => {
       const problema = lerProblema(erro);
       if (problema.codigo === 'troca-senha-obrigatoria') {
@@ -34,3 +39,20 @@ export const erroInterceptor: HttpInterceptorFn = (req, next) => {
     }),
   );
 };
+
+/** Download (`responseType: 'blob'`): devolve o erro com o JSON já lido. */
+async function lerCorpo(erro: HttpErrorResponse, corpo: Blob): Promise<HttpErrorResponse> {
+  let lido: unknown = null;
+  try {
+    lido = JSON.parse(await corpo.text());
+  } catch {
+    // Corpo que não é JSON (proxy, HTML de erro): fica sem detalhes.
+  }
+  return new HttpErrorResponse({
+    error: lido,
+    status: erro.status,
+    statusText: erro.statusText,
+    headers: erro.headers,
+    url: erro.url ?? undefined,
+  });
+}

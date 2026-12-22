@@ -7,11 +7,15 @@
     @for (filtro of filtros(); track filtro.nome) {
       <div class="campo">
         <label [for]="'filtro-' + filtro.nome">{{ filtro.rotulo }}</label>
-        <select [id]="'filtro-' + filtro.nome" [formControlName]="filtro.nome">
-          @for (o of filtro.opcoes; track o.valor) {
-            <option [value]="o.valor">{{ o.rotulo }}</option>
-          }
-        </select>
+        @if (filtro.tipo === 'data') {
+          <input type="date" [id]="'filtro-' + filtro.nome" [formControlName]="filtro.nome" />
+        } @else {
+          <select [id]="'filtro-' + filtro.nome" [formControlName]="filtro.nome">
+            @for (o of filtro.opcoes; track o.valor) {
+              <option [value]="o.valor">{{ o.rotulo }}</option>
+            }
+          </select>
+        }
       </div>
     }
   </form>
@@ -21,7 +25,16 @@
       <thead>
         <tr>
           @for (coluna of colunas(); track coluna.titulo) {
-            <th>{{ coluna.titulo }}</th>
+            <th [class.num]="coluna.num" [attr.aria-sort]="sentido(coluna.ordenar)">
+              @if (coluna.ordenar) {
+                <button type="button" class="ordenar" (click)="ordenarPor(coluna.ordenar)">
+                  {{ coluna.titulo }}
+                  <span aria-hidden="true">{{ sentido(coluna.ordenar) === 'ascending' ? '▲' : sentido(coluna.ordenar) === 'descending' ? '▼' : '↕' }}</span>
+                </button>
+              } @else {
+                {{ coluna.titulo }}
+              }
+            </th>
           }
           @if (acoes().length) {
             <th><span class="sr">Ações</span></th>
@@ -29,10 +42,10 @@
         </tr>
       </thead>
       <tbody>
-        @for (item of resultado()?.itens; track item.id) {
+        @for (item of resultado()?.itens; track chave()(item)) {
           <tr>
             @for (coluna of colunas(); track coluna.titulo) {
-              <td>
+              <td [class.num]="coluna.num">
                 <div class="celula">
                   @if (coluna.marca) {
                     <app-marca

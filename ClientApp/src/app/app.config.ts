@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import {
   ApplicationConfig,
   inject,
@@ -20,7 +20,11 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes, withComponentInputBinding()),
     // Ordem importa: o de erro vê o resultado após o refresh; o do ambiente (mock) fica por último.
-    provideHttpClient(withInterceptors([erroInterceptor, authInterceptor, ...environment.interceptores])),
+    // XHR, e não fetch: só ele informa o progresso de upload.
+    provideHttpClient(
+      withXhr(),
+      withInterceptors([erroInterceptor, authInterceptor, ...environment.interceptores]),
+    ),
     provideAppInitializer(() => {
       // Lê o `?dominio=` de teste antes que um redirect de guard descarte a query.
       inject(IdentidadeService).dominio();

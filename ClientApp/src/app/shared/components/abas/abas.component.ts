@@ -1,9 +1,12 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 export interface Aba {
   rotulo: string;
   rota: string;
+  /** Abas que só diferem na query (ex.: `{ tipo: 'Duplicado' }`). */
+  query?: Record<string, string>;
+  contador?: number;
 }
 
 @Component({
@@ -11,8 +14,17 @@ export interface Aba {
   imports: [RouterLink, RouterLinkActive],
   template: `
     <nav class="abas">
-      @for (aba of abas(); track aba.rota) {
-        <a [routerLink]="aba.rota" routerLinkActive="ativo">{{ aba.rotulo }}</a>
+      @for (aba of abas(); track aba.rotulo) {
+        <a
+          [routerLink]="aba.rota"
+          [queryParams]="aba.query"
+          routerLinkActive="ativo"
+          [routerLinkActiveOptions]="{ exact: comQuery() }"
+          >{{ aba.rotulo }}
+          @if (aba.contador !== undefined) {
+            <span class="pill pill-neutral">{{ aba.contador }}</span>
+          }
+        </a>
       }
     </nav>
   `,
@@ -40,4 +52,5 @@ export interface Aba {
 })
 export class AbasComponent {
   readonly abas = input.required<Aba[]>();
+  protected readonly comQuery = computed(() => this.abas().some((a) => a.query));
 }

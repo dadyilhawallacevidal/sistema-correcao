@@ -24,6 +24,13 @@ import { CampoConfig } from '@shared/models/campo.model';
                   <option [ngValue]="o.valor">{{ o.rotulo }}</option>
                 }
               </select>
+            } @else if (campo.tipo === 'textarea') {
+              <textarea rows="3" [id]="idDe(campo)" [formControl]="controle(campo)" [attr.aria-invalid]="!!erro(campo)"></textarea>
+            } @else if (campo.tipo === 'number') {
+              <!-- type estático: só assim o valor do controle é número. -->
+              <input type="number" [id]="idDe(campo)" [formControl]="controle(campo)" [attr.aria-invalid]="!!erro(campo)" />
+            } @else if (campo.tipo === 'date') {
+              <input type="date" [id]="idDe(campo)" [formControl]="controle(campo)" [attr.aria-invalid]="!!erro(campo)" />
             } @else {
               <input
                 [type]="campo.tipo ?? 'text'"
@@ -88,6 +95,6 @@ export class DynamicFormComponent {
   }
 
   protected idDe(campo: CampoConfig): string {
-    return 'campo-' + campo.nome.replace('.', '-');
+    return 'campo-' + campo.nome.replaceAll('.', '-');
   }
 }

@@ -8,7 +8,15 @@ export interface Dialogo {
   confirmar: string;
   cancelar?: string;
   perigo?: boolean;
-  responder: (ok: boolean) => void;
+  /** Pede um texto; "confirmar" só habilita dentro dos limites. */
+  campo?: CampoDialogo;
+  responder: (ok: boolean, texto?: string) => void;
+}
+
+export interface CampoDialogo {
+  rotulo: string;
+  minimo: number;
+  maximo: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -17,6 +25,31 @@ export class DialogoService {
 
   confirmar(titulo: string, mensagem: string, confirmar = 'Confirmar', perigo = false): Promise<boolean> {
     return this.abrir({ titulo, mensagem, confirmar, cancelar: 'Cancelar', perigo });
+  }
+
+  /** Para as ações que o contrato exige `motivo`. `null` = cancelado. */
+  pedirTexto(
+    titulo: string,
+    mensagem: string,
+    campo: CampoDialogo = { rotulo: 'Motivo', minimo: 3, maximo: 500 },
+    confirmar = 'Confirmar',
+    perigo = false,
+  ): Promise<string | null> {
+    this.atual()?.responder(false);
+    return new Promise((resolve) => {
+      this.atual.set({
+        titulo,
+        mensagem,
+        campo,
+        confirmar,
+        cancelar: 'Cancelar',
+        perigo,
+        responder: (ok, texto) => {
+          this.atual.set(null);
+          resolve(ok ? (texto ?? '') : null);
+        },
+      });
+    });
   }
 
   /** A senha só existe neste diálogo: fechou, não há como reler. */

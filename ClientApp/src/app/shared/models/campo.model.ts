@@ -7,7 +7,7 @@ export interface CampoConfig {
   /** Caminho do controle no formulário (aceita `grupo.campo`). */
   nome: string;
   rotulo: string;
-  tipo?: 'text' | 'email' | 'password' | 'select' | 'checkbox';
+  tipo?: 'text' | 'email' | 'password' | 'select' | 'checkbox' | 'number' | 'date' | 'textarea';
   opcoes?: Opcao[];
   /** Sugestões livres (datalist) para campos de texto. */
   sugestoes?: string[];

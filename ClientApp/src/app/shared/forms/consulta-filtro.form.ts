@@ -6,7 +6,7 @@ export class ConsultaFiltroForm extends FormGroup<Record<string, FormControl<str
   constructor(filtros: FiltroSelect[] = []) {
     super({ busca: new FormControl('', { nonNullable: true }) });
     for (const filtro of filtros) {
-      this.addControl(filtro.nome, new FormControl('', { nonNullable: true }));
+      this.addControl(filtro.nome, new FormControl(filtro.valorInicial ?? '', { nonNullable: true }));
     }
   }
 

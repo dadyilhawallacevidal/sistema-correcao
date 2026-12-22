@@ -14,13 +14,19 @@ import { MarcaComponent } from '../marca';
   templateUrl: './consulta.component.html',
   styleUrl: './consulta.component.scss',
 })
-export class ConsultaComponent<T extends { id: string }> implements OnInit {
+export class ConsultaComponent<T extends object> implements OnInit {
   readonly colunas = input.required<Coluna<T>[]>();
   readonly buscar = input.required<(p: ParametrosListagem) => Observable<Pagina<T>>>();
   readonly acoes = input<AcaoLinha<T>[]>([]);
   readonly filtros = input<FiltroSelect[]>([]);
   readonly rotuloBusca = input('Buscar');
   readonly vazio = input('Nenhum registro encontrado.');
+  /** Identidade da linha, quando o item não tem `id` (ex.: resultados por `alunoId`). */
+  readonly chave = input<(item: T) => unknown>((item) => (item as { id?: string }).id ?? item);
+  /** Ex.: `-criadoEm`. Vazio = padrão do servidor. */
+  readonly ordenacaoInicial = input('');
+
+  protected readonly ordenacao = signal('');
 
   protected form = new ConsultaFiltroForm();
   protected readonly pagina = signal(1);
@@ -44,6 +50,7 @@ export class ConsultaComponent<T extends { id: string }> implements OnInit {
 
   ngOnInit(): void {
     this.form = new ConsultaFiltroForm(this.filtros());
+    this.ordenacao.set(this.ordenacaoInicial());
     this.pedidos
       .pipe(
         tap(() => {
@@ -52,7 +59,12 @@ export class ConsultaComponent<T extends { id: string }> implements OnInit {
         }),
         // switchMap descarta respostas atrasadas de buscas anteriores.
         switchMap(() =>
-          this.buscar()({ ...this.form.parametros, pagina: this.pagina(), tamanho: this.tamanho }).pipe(
+          this.buscar()({
+            ...this.form.parametros,
+            ...(this.ordenacao() ? { ordenar: this.ordenacao() } : {}),
+            pagina: this.pagina(),
+            tamanho: this.tamanho,
+          }).pipe(
             map((r) => ({ r, ok: true })),
             catchError(() => of({ r: null, ok: false })),
           ),
@@ -82,6 +94,17 @@ export class ConsultaComponent<T extends { id: string }> implements OnInit {
   irPara(pagina: number): void {
     this.pagina.set(pagina);
     this.recarregar();
+  }
+
+  protected ordenarPor(campo: string): void {
+    const atual = this.ordenacao();
+    this.ordenacao.set(atual === campo ? `-${campo}` : atual === `-${campo}` ? '' : campo);
+    this.irPara(1);
+  }
+
+  protected sentido(campo: string | undefined): 'ascending' | 'descending' | null {
+    if (!campo) return null;
+    return this.ordenacao() === campo ? 'ascending' : this.ordenacao() === `-${campo}` ? 'descending' : null;
   }
 
   protected rotulo(acao: AcaoLinha<T>, item: T): string {
