@@ -57,6 +57,8 @@ export interface ClientePayload {
 }
 
 export interface Unidade extends Auditavel {
+  /** Sequencial por cliente; vai no QR (contrato do piloto, seção 1). */
+  codigo: number;
   nome: string;
   codigoInep: string | null;
   distrito: string | null;

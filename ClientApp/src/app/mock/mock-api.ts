@@ -17,6 +17,8 @@ import {
   criarBanco,
 } from './mock-dados';
 import { MockErro, duplicado, invalido, naoEncontrado, negado } from './mock-erro';
+import { MODULOS_PILOTO } from './piloto';
+import { ArquivoEnviadoMock, ArquivoResposta, ModuloMock, PedidoPiloto } from './piloto/apoio-mock';
 
 const CHAVE = 'sc.mock.v1';
 const MINUTOS_ACESSO = 15;
@@ -24,6 +26,7 @@ const MINUTOS_ACESSO = 15;
 export interface RespostaMock {
   status: number;
   body: unknown;
+  headers?: Record<string, string>;
 }
 
 interface Claims {
@@ -36,11 +39,7 @@ interface Claims {
   exp: number;
 }
 
-export interface ArquivoMock {
-  dataUrl: string;
-  tipo: string;
-  tamanho: number;
-}
+export type ArquivoMock = ArquivoEnviadoMock;
 
 interface Pedido {
   metodo: string;
@@ -76,10 +75,64 @@ export class MockApi {
       const achado = verbo === metodo ? padrao.exec(caminho) : null;
       if (!achado) continue;
       const body = acao({ metodo, params, corpo, token, ids: achado.slice(1) });
-      this.armazenamento?.setItem(CHAVE, JSON.stringify(this.banco));
+      this.persistir();
       return { status: status ?? (body === undefined ? 204 : 200), body: body ?? null };
     }
+    const piloto = this.responderPiloto({ metodo, params, corpo, token, ids: [] }, caminho);
+    if (piloto) return piloto;
     throw naoEncontrado();
+  }
+
+  private responderPiloto(p: Pedido, caminho: string): RespostaMock | null {
+    for (const modulo of MODULOS_PILOTO) {
+      for (const rota of modulo.rotas) {
+        const achado = rota.metodo === p.metodo ? rota.padrao.exec(caminho) : null;
+        if (!achado) continue;
+        const ator = this.exigir(p, rota.perfil);
+        const clienteId = this.tenant(ator);
+        const contexto = <E>(alvo: ModuloMock<E>): PedidoPiloto<E> => ({
+          params: p.params,
+          corpo: p.corpo,
+          ids: achado.slice(1),
+          ator: {
+            usuarioId: ator.sub,
+            nome: ator.usuario.nome,
+            perfil: ator.perfil,
+            clienteId,
+            unidadeId: ator.unidade_id,
+          },
+          estado: this.fatia(alvo),
+          estadoDe: (outro) => this.fatia(outro),
+          unidades: () => this.unidadesVisiveis(p).map((u) => this.publicarUnidade(u)),
+          jobTerminado: (job) => {
+            for (const ouvinte of MODULOS_PILOTO) {
+              ouvinte.aoTerminarJob?.[job.tipo]?.(job, contexto(ouvinte));
+            }
+          },
+        });
+        const body = rota.acao(contexto(modulo));
+        this.persistir();
+        const status = rota.status ?? (body === undefined ? 204 : 200);
+        if (!(body instanceof ArquivoResposta)) return { status, body: body ?? null };
+        const disposicao = body.nome ? { 'Content-Disposition': `attachment; filename="${body.nome}"` } : null;
+        return { status, body, headers: { 'Content-Type': body.tipo, ...disposicao } };
+      }
+    }
+    return null;
+  }
+
+  private fatia<E>(modulo: ModuloMock<E>): E {
+    // Banco salvo antes do piloto não tem a chave.
+    this.banco.piloto ??= {};
+    return (this.banco.piloto[modulo.nome] ??= modulo.semear()) as E;
+  }
+
+  private persistir(): void {
+    try {
+      this.armazenamento?.setItem(CHAVE, JSON.stringify(this.banco));
+    } catch {
+      // Cota do navegador (upload grande): os dados seguem só em memória.
+    }
   }
 
   private readonly rotas: Rota[] = [
@@ -523,7 +576,8 @@ export class MockApi {
     const outras = this.banco.unidades.filter((u) => u.clienteId === tenant && u.id !== atual?.id);
     if (outras.some((u) => igual(u.nome, c.nome))) throw duplicado('nome');
     if (c.codigoInep && outras.some((u) => u.codigoInep === c.codigoInep)) throw duplicado('código INEP');
-    const unidade: UnidadeMock = atual ?? ({ id: novoId(), clienteId: tenant, criadoEm: agora() } as UnidadeMock);
+    const codigo = 1 + Math.max(0, ...this.banco.unidades.filter((u) => u.clienteId === tenant).map((u) => u.codigo ?? 0));
+    const unidade: UnidadeMock = atual ?? ({ id: novoId(), clienteId: tenant, codigo, criadoEm: agora() } as UnidadeMock);
     Object.assign(unidade, {
       nome: c.nome,
       codigoInep: c.codigoInep || null,

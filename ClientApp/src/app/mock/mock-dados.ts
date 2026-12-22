@@ -35,6 +35,8 @@ export interface BancoMock {
   usuarios: UsuarioMock[];
   refresh: Record<string, RefreshMock>;
   tentativas: Record<string, number>;
+  /** Uma fatia por módulo do piloto (`mock/piloto/`), semeada no primeiro uso. */
+  piloto: Record<string, unknown>;
 }
 
 const DATA = '2026-12-02T10:00:00Z';
@@ -114,6 +116,7 @@ export function criarBanco(): BancoMock {
     ...base,
     id: id(100 + i),
     clienteId: IDS.manaus,
+    codigo: i + 1,
     nome: `E.M. ${nomes[i % nomes.length]}${i < nomes.length ? '' : ` ${Math.floor(i / nomes.length) + 1}`}`,
     codigoInep: String(13045600 + i),
     distrito: distritos[i % distritos.length],
@@ -122,6 +125,7 @@ export function criarBanco(): BancoMock {
     ...base,
     id: id(150),
     clienteId: IDS.seducpa,
+    codigo: 1,
     nome: 'E.E. Ver-o-Peso',
     codigoInep: '15000001',
     distrito: 'URE Belém',
@@ -180,5 +184,5 @@ export function criarBanco(): BancoMock {
     ),
   ];
 
-  return { empresas, clientes, unidades, usuarios, refresh: {}, tentativas: {} };
+  return { empresas, clientes, unidades, usuarios, refresh: {}, tentativas: {}, piloto: {} };
 }
