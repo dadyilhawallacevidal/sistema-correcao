@@ -155,6 +155,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UsarArquivosDaSpa();
 app.UseRouting();
 app.UseCors();
 app.UseRateLimiter();
@@ -163,6 +164,7 @@ app.UseMiddleware<ContextoMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 app.MapearPainelDeJobs();
+app.MapearSpa();
 
 await PreparacaoDoBanco.PrepararAsync(app);
 await app.RunAsync();
