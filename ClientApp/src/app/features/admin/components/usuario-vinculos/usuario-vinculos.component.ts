@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { switchMap } from 'rxjs';
 import { DynamicFormComponent } from '@shared/components/dynamic-form';
@@ -29,10 +29,20 @@ export class UsuarioVinculosComponent implements OnInit {
   protected readonly form = new VinculoForm();
   protected readonly vinculos = signal<Vinculo[]>([]);
   protected readonly clientes = signal<Opcao<string>[]>([]);
+  private readonly clienteEscolhido = toSignal(this.form.controls.clienteId.valueChanges, { initialValue: '' });
   private readonly unidades = toSignal(
     this.form.controls.clienteId.valueChanges.pipe(switchMap((id) => this.opcoes.unidadesDo(id))),
     { initialValue: [] as Opcao<string>[] },
   );
+
+  /** `GET /unidades` não lista outro cliente: a unidade já gravada precisa seguir como opção. */
+  private readonly opcoesUnidade = computed<Opcao<string>[]>(() => {
+    const unidades = this.unidades();
+    const atual = this.vinculos().find((v) => v.clienteId === this.clienteEscolhido());
+    if (!atual?.unidadeId || unidades.some((u) => u.valor === atual.unidadeId)) return unidades;
+    const rotulo = `Mantida a unidade atual: ${atual.unidadeNome ?? 'uma unidade'}`;
+    return [...unidades, { valor: atual.unidadeId, rotulo }];
+  });
 
   protected readonly campos = computed<CampoConfig[]>(() => [
     {
@@ -45,10 +55,15 @@ export class UsuarioVinculosComponent implements OnInit {
       nome: 'unidadeId',
       rotulo: 'Unidade',
       tipo: 'select',
-      opcoes: [{ valor: '', rotulo: 'Rede toda' }, ...this.unidades()],
+      opcoes: [{ valor: '', rotulo: 'Rede toda' }, ...this.opcoesUnidade()],
       ajuda: 'Só é possível restringir a uma unidade no cliente ativo.',
     },
   ]);
+
+  constructor() {
+    // Regravar o vínculo não pode trocar o alcance sem o usuário pedir.
+    this.form.controls.clienteId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.manterUnidadeAtual());
+  }
 
   ngOnInit(): void {
     this.carregar();
@@ -83,6 +98,15 @@ export class UsuarioVinculosComponent implements OnInit {
   }
 
   private carregar(): void {
-    this.usuarios.vinculos(this.usuarioId()).subscribe((v) => this.vinculos.set(v));
+    this.usuarios.vinculos(this.usuarioId()).subscribe((v) => {
+      this.vinculos.set(v);
+      if (this.form.controls.unidadeId.pristine) this.manterUnidadeAtual();
+    });
+  }
+
+  private manterUnidadeAtual(): void {
+    const { clienteId, unidadeId } = this.form.controls;
+    unidadeId.setValue(this.vinculos().find((v) => v.clienteId === clienteId.value)?.unidadeId ?? '');
+    unidadeId.markAsPristine();
   }
 }
