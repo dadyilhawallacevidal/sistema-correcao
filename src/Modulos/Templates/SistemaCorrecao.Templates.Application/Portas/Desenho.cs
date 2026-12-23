@@ -15,6 +15,58 @@ public sealed record LogosDoDesenho(ImagemDeLogo? Cliente = null, ImagemDeLogo? 
     public ImagemDeLogo? De(DonoDoLogo dono) => dono == DonoDoLogo.Cliente ? Cliente : Empresa;
 }
 
+/// <summary>Uma imagem do repositório do template, já em PNG, orientada e com o lado limitado.</summary>
+public sealed record ImagemDoDesenho(byte[] Conteudo, int Largura, int Altura);
+
+/// <summary>As imagens à disposição do desenho, pelo <c>imagemId</c>; a ausente não tem entrada.</summary>
+public sealed record ImagensDoDesenho(IReadOnlyDictionary<Guid, ImagemDoDesenho> PorId)
+{
+    public static ImagensDoDesenho Nenhuma { get; } = new(new Dictionary<Guid, ImagemDoDesenho>());
+
+    public ImagemDoDesenho? De(Guid imagemId) => PorId.GetValueOrDefault(imagemId);
+}
+
+/// <summary>O que o OCR leu numa região; a confiança é a média das palavras, de 0 a 100.</summary>
+public sealed record TextoReconhecido(string Texto, double ConfiancaMedia);
+
+/// <summary>O programa de reconhecimento de texto não está instalado (a importação segue só com imagens).</summary>
+public sealed class ReconhecedorIndisponivelException(string mensagem, Exception? causa = null)
+    : Exception(mensagem, causa);
+
+/// <summary>Reconhecimento de texto de um recorte do master.</summary>
+public interface IReconhecedorDeTexto
+{
+    /// <param name="png">O recorte, em PNG.</param>
+    /// <returns>Nulo quando nada foi reconhecido.</returns>
+    /// <exception cref="ReconhecedorIndisponivelException">O programa não está disponível.</exception>
+    Task<TextoReconhecido?> ReconhecerAsync(byte[] png, CancellationToken ct);
+}
+
+/// <summary>Um recorte do master que virou componente <c>Imagem</c>, com o <c>imagemId</c> que o documento usa.</summary>
+public sealed record RecorteRecuperado(Guid ImagemId, ImagemDoDesenho Imagem);
+
+/// <summary>Quantos componentes a recuperação produziu e quantas regiões ela descartou.</summary>
+public sealed record ContagemRecuperada(int Textos, int Imagens, int Linhas, int Retangulos, int Ignorados);
+
+/// <summary>Aviso de uma importação (só na resposta), com os códigos do contrato <c>api-desenho-v2</c>.</summary>
+public sealed record AvisoDeImportacao(string Codigo, string Mensagem);
+
+public sealed record ConteudoRecuperado(
+    IReadOnlyList<ElementoDoDesenho> Elementos,
+    IReadOnlyList<RecorteRecuperado> Recortes,
+    ContagemRecuperada Contagem,
+    IReadOnlyList<AvisoDeImportacao> Avisos);
+
+/// <summary>Recupera textos, imagens, linhas e retângulos de um master enviado como arquivo (melhor esforço).</summary>
+public interface IRecuperadorDeConteudo
+{
+    /// <param name="master">O master normalizado (2480 de largura), em PNG colorido.</param>
+    /// <param name="documentoConvertido">A geometria convertida: diz o que o documento já imprime.</param>
+    /// <param name="vagasDeImagem">Quantos recortes o template ainda aceita.</param>
+    Task<ConteudoRecuperado> RecuperarAsync(
+        byte[] master, DocumentoDesenho documentoConvertido, int vagasDeImagem, CancellationToken ct);
+}
+
 /// <summary>Master desenhado, em PNG em tons de cinza, com os avisos do desenho (<c>texto-cortado</c>).</summary>
 public sealed record MasterDesenhado(byte[] Png, int Largura, int Altura, IReadOnlyList<AvisoDeLayout> Avisos);
 
