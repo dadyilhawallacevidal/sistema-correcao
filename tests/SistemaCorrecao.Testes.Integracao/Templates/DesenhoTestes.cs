@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SistemaCorrecao.Infra.Dados;
@@ -78,6 +79,18 @@ public sealed class DesenhoTestes(ApiFixture api) : TesteDeDesenho(api)
             .Enviar("PUT", rota, new { revisao = 0, documento = new { versaoEsquema = 9 } })
             .Json(400);
         Assert.Equal("validacao", foraDoEsquema.Texto("codigo"));
+        var aninhado = await http.Enviar("PUT", rota, new
+        {
+            revisao = 0,
+            documento = new
+            {
+                versaoEsquema = 1,
+                pagina = new { largura = 2480, altura = 3508 },
+                elementos = new[] { new { tipo = "Qr", id = "qr", x = 100, y = 100, largura = 540 } },
+            },
+        }).Json(400);
+        Assert.True(
+            aninhado.Em("errors").TryGetProperty("documento.elementos[0].altura", out _), aninhado.GetRawText());
         var semMotivo = await http.Enviar("POST", $"{rota}/renderizar", new { revisao = 0, motivo = "x" }).Json(400);
         Assert.True(semMotivo.Em("errors").TryGetProperty("motivo", out _), semMotivo.GetRawText());
         await http.Enviar("POST", $"{rota}/importar-de/{id}", new { }).Json(400);
@@ -141,10 +154,32 @@ public sealed class DesenhoTestes(ApiFixture api) : TesteDeDesenho(api)
 
         Avaliacoes.TemplateEmUso = true;
         await Recusado("POST", $"/templates/{id}/desenho/renderizar", new { revisao = 1, motivo = "Em uso" });
+        // Em uso, o desenho continua editável: é ele que se copia para um template novo.
+        await SalvarAsync(http, id, 1, Desenhos.Padrao());
         Avaliacoes.TemplateEmUso = false;
 
-        await http.Enviar("POST", $"/templates/{id}/desenho/renderizar", new { revisao = 1, motivo = "Primeira" }).Json(202);
-        await Recusado("POST", $"/templates/{id}/desenho/renderizar", new { revisao = 1, motivo = "De novo" });
+        await http.Enviar("POST", $"/templates/{id}/desenho/renderizar", new { revisao = 2, motivo = "Primeira" }).Json(202);
+        await Recusado("POST", $"/templates/{id}/desenho/renderizar", new { revisao = 2, motivo = "De novo" });
+    }
+
+    [Fact]
+    public async Task Renderizacoes_simultaneas_geram_uma_versao_so()
+    {
+        await using var fabrica = FabricaSemServidorDeJobs();
+        var http = fabrica.Como(M.A1.Admin.Http);
+        var id = await CriarDesenhadoAsync(http);
+        await SalvarAsync(http, id, 0, Desenhos.Padrao());
+
+        var respostas = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => http.Enviar(
+            "POST", $"/templates/{id}/desenho/renderizar", new { revisao = 1, motivo = "Juntas" })));
+
+        Assert.Single(respostas, r => r.StatusCode == HttpStatusCode.Accepted);
+        foreach (var recusada in respostas.Where(r => r.StatusCode != HttpStatusCode.Accepted))
+        {
+            Assert.Equal("estado-invalido", (await Task.FromResult(recusada).Json(409)).Texto("codigo"));
+        }
+
+        Assert.Equal(1, (await http.Enviar("GET", $"/templates/{id}/layouts").Json(200)).GetArrayLength());
     }
 
     [Fact]

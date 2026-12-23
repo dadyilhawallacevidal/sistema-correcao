@@ -267,7 +267,8 @@ public sealed class LayoutDeTemplatesTestes(ApiFixture api) : TesteDeDesenho(api
         var desenhado = (await http.Enviar("POST", "/templates", Cartao(40, "Desenho")).Json(201)).Texto("id");
         var quadro = Desenhos.Flags() with { Itens = [.. Desenhos.Flags().Itens.Take(2)] };
         await SalvarAsync(
-            http, desenhado, 0, Desenhos.Documento([Desenhos.Qr(), .. Desenhos.Campos(), Desenhos.Grade(), quadro]));
+            http, desenhado, 0, Desenhos.Documento(
+                [Desenhos.Qr(), .. Desenhos.Campos(), Desenhos.Grade(), quadro, .. Desenhos.Adornos()]));
         await RenderizarAsync(http, desenhado, 1);
         await http.Enviar("POST", $"/templates/{desenhado}/layouts/1/publicar").Json(200);
         using var download = await http.Enviar("GET", $"/templates/{desenhado}/master");
