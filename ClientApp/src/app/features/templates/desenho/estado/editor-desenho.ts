@@ -40,6 +40,9 @@ const PERFIL_VAZIO: PerfilDoDesenho = { flags: [], letrasCodigo: '', porLinha: 5
 const limitar = (v: number, minimo: number, maximo: number) =>
   Math.min(maximo, Math.max(minimo, v));
 
+/** Inteiro para longe do zero: uma correção de borda nunca fica aquém da borda. */
+const paraLonge = (v: number) => Math.sign(v) * Math.ceil(Math.abs(v));
+
 /** Aplica o redimensionamento a um elemento; o resultado só tem inteiros. */
 function redimensionado(
   e: Elemento,
@@ -335,6 +338,6 @@ export class EditorDesenho {
       tamanho > pagina ? 0 : inicio < 0 ? -inicio : Math.min(0, pagina - (inicio + tamanho));
     const dx = corrigir(caixa.x, caixa.largura, LARGURA_PAGINA);
     const dy = corrigir(caixa.y, caixa.altura, ALTURA_PAGINA);
-    return dx || dy ? { ...e, x: e.x + Math.ceil(dx), y: e.y + Math.ceil(dy) } : e;
+    return dx || dy ? { ...e, x: e.x + paraLonge(dx), y: e.y + paraLonge(dy) } : e;
   }
 }

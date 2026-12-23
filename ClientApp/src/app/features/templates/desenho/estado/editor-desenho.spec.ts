@@ -1,6 +1,6 @@
 import { Elemento, ElementoGradeDeQuestoes } from '../../models/desenho.model';
 import { PALETA } from '../utils/elementos';
-import { mmParaPontos } from '../utils/geometria';
+import { caixaDoElemento, mmParaPontos } from '../utils/geometria';
 import { EditorDesenho, documentoVazio } from './editor-desenho';
 
 const item = (chave: string) => PALETA.flatMap((g) => g.itens).find((i) => i.chave === chave)!;
@@ -91,6 +91,25 @@ describe('EditorDesenho', () => {
     editor.inserir(item('qr'));
     editor.mover('qr', -5000, 9000);
     expect([primeiro(editor).x, primeiro(editor).y]).toEqual([0, 3508 - 540]);
+  });
+
+  it('stays inside the right and bottom edges when the box has a fraction of a point', () => {
+    const editor = editorPronto();
+    // O rótulo de flag começa a 1,7 × raio: a borda direita do quadro não é inteira.
+    editor.inserir(item('flags'), { x: 2400, y: 3450 });
+    const caixa = () =>
+      caixaDoElemento(primeiro(editor), editor.documento().bolha, editor.perfil());
+    const dentro = () => {
+      const { x, y, largura, altura } = caixa();
+      expect(x + largura).toBeLessThanOrEqual(2480);
+      expect(y + altura).toBeLessThanOrEqual(3508);
+      expect(x + largura).toBeGreaterThan(2479);
+      expect(y + altura).toBeGreaterThan(3507);
+    };
+    dentro();
+    editor.mover('flags', -300, -300);
+    editor.mover('flags', 900, 900);
+    dentro();
   });
 
   it('resizes boxes, lines and grids with integer results and limits', () => {
