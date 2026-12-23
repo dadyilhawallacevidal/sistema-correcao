@@ -14,12 +14,15 @@ bolha passam. Nenhum limite do contrato foi estreitado. O que não passou é do 
 2. **Cartão em branco com escala entre duas candidatas** (0,98 ou 1,02; o motor testa de 4 em 4 %) pode não
    alinhar. O cartão preenchido alinha nessas escalas.
 3. **Extremos de raio (14 e 44):** pouca estrutura para o alinhamento. Os testes usam scan reto, giro de
-   0,2 grau e folha a 40 pontos; em deslocamentos de 100 pontos apareceram falhas isoladas. Raios 18 a 23
-   passaram nas mesmas condições em que 14, 20, 36 e 44 falharam uma vez: não há um corte de raio que resolva.
+   0,2 grau e folha a 40 pontos; em deslocamentos de 100 pontos apareceram falhas isoladas. Numa varredura, o
+   raio 18 passou em tudo, mas 14, 20, 36 e 44 falharam uma vez ou outra: não há um corte de raio que resolva.
 
-Em todos os casos observados a leitura veio com confiança baixa (o cartão vai para revisão), não como resposta
-errada silenciosa. Sugestão para uma próxima versão do motor: ampliar a janela inicial e incluir 0,98 e 1,02
-nas escalas candidatas (ou começar a pirâmide pelo afim).
+Nas falhas inspecionadas o cartão saiu com confiança baixa ou com a questão duvidosa (vai para revisão).
+Sugestão para uma próxima versão do motor: ampliar a janela inicial e incluir 0,98 e 1,02 nas escalas
+candidatas (ou começar a pirâmide pelo afim).
+
+A digitalização simulada reduz a folha a 200 dpi pela média da área; no preto e branco o limiar é 170, para
+o traço fino não sumir.
 
 ## Esquema e validação
 
