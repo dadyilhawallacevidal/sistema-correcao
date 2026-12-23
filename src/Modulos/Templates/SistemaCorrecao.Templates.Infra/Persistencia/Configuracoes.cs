@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Templates.Domain;
+using SistemaCorrecao.Templates.Domain.Desenho;
 
 namespace SistemaCorrecao.Templates.Infra.Persistencia;
 
@@ -19,12 +20,18 @@ internal sealed class TemplateConfiguracao : IEntityTypeConfiguration<Template>
         b.Property(t => t.VersaoTxt).HasMaxLength(30);
         b.Property(t => t.ArquivoMaster).HasMaxLength(300);
         b.Property(t => t.MasterHash).HasMaxLength(64);
+        b.Property(t => t.OrigemMaster)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(OrigemDoMaster.Arquivo);
         b.HasIndex(t => new { t.TenantId, t.CodigoQr }).IsUnique();
     }
 }
 
 internal sealed class VersaoLayoutConfiguracao : IEntityTypeConfiguration<VersaoLayout>
 {
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
     public void Configure(EntityTypeBuilder<VersaoLayout> b)
     {
         b.EhDeTenant("template_layout");
@@ -40,6 +47,15 @@ internal sealed class VersaoLayoutConfiguracao : IEntityTypeConfiguration<Versao
         b.Property(l => l.ArquivoReferencia).HasMaxLength(300);
         b.Property(l => l.Hash).HasMaxLength(64);
         b.Property(l => l.MasterHash).HasMaxLength(64);
+        b.Property(l => l.Importado).HasDefaultValue(false);
+        b.Property(l => l.Avisos)
+            .HasColumnType("jsonb")
+            .HasDefaultValueSql("'[]'::jsonb")
+            .HasConversion(
+                v => JsonSerializer.Serialize(v, Json),
+                texto => JsonSerializer.Deserialize<List<AvisoDeLayout>>(texto, Json)!,
+                new ValueComparer<IReadOnlyList<AvisoDeLayout>>(
+                    (a, c) => a!.SequenceEqual(c!), v => v.Count, v => v.ToList()));
         b.HasIndex(l => new { l.TemplateId, l.Versao }).IsUnique();
         // No máximo uma publicada e uma extração em andamento por template, também sob concorrência.
         b.HasIndex(l => l.TemplateId, "ix_template_layout_publicada")
@@ -50,6 +66,29 @@ internal sealed class VersaoLayoutConfiguracao : IEntityTypeConfiguration<Versao
             .IsUnique()
             .HasFilter($"situacao = '{nameof(SituacaoLayout.Extraindo)}'")
             .HasDatabaseName("ix_template_layout_extraindo");
+    }
+}
+
+internal sealed class DesenhoLayoutConfiguracao : IEntityTypeConfiguration<DesenhoLayout>
+{
+    public void Configure(EntityTypeBuilder<DesenhoLayout> b)
+    {
+        b.EhDeTenant("template_desenho");
+        b.ComTokenDeConcorrencia();
+        b.ReferenciaNoTenant<DesenhoLayout, Template>(nameof(DesenhoLayout.TemplateId));
+        b.ReferenciaNoTenant<DesenhoLayout, Template>(nameof(DesenhoLayout.ImportadoDeTemplateId));
+        // O documento é o JSON do contrato desenho-v1. A comparação é pelo texto: o jsonb reordena as chaves,
+        // mas o EF compara os objetos já materializados.
+        b.Property(d => d.Documento)
+            .HasColumnType("jsonb")
+            .HasConversion(
+                v => EsquemaDoDesenho.Serializar(v),
+                texto => EsquemaDoDesenho.Desserializar(texto),
+                new ValueComparer<DocumentoDesenho>(
+                    (a, c) => EsquemaDoDesenho.Serializar(a!) == EsquemaDoDesenho.Serializar(c!),
+                    v => EsquemaDoDesenho.Serializar(v).GetHashCode(StringComparison.Ordinal),
+                    v => v));
+        b.HasIndex(d => d.TemplateId).IsUnique();
     }
 }
 

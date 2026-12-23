@@ -4,6 +4,7 @@ using SistemaCorrecao.Compartilhado.Paginacao;
 using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Infra.Dados.Consultas;
 using SistemaCorrecao.Templates.Domain;
+using SistemaCorrecao.Templates.Domain.Desenho;
 
 namespace SistemaCorrecao.Templates.Infra.Persistencia;
 
@@ -117,6 +118,20 @@ public sealed class VersaoLayoutRepositorio(AppDbContext db) : IVersaoLayoutRepo
         => Todos.AnyAsync(l => l.TemplateId == templateId && l.Situacao == SituacaoLayout.Extraindo, ct);
 
     public void Adicionar(VersaoLayout layout) => db.Add(layout);
+}
+
+public sealed class DesenhoLayoutRepositorio(AppDbContext db) : IDesenhoLayoutRepositorio
+{
+    private IQueryable<DesenhoLayout> Todos => db.Set<DesenhoLayout>();
+
+    public Task<DesenhoLayout?> ObterAsync(long templateId, CancellationToken ct)
+        => Todos.FirstOrDefaultAsync(d => d.TemplateId == templateId, ct);
+
+    public async Task<IReadOnlySet<long>> ComDesenhoAsync(IReadOnlyCollection<long> templateIds, CancellationToken ct)
+        => (await Todos.Where(d => templateIds.Contains(d.TemplateId)).Select(d => d.TemplateId).ToListAsync(ct))
+            .ToHashSet();
+
+    public void Adicionar(DesenhoLayout desenho) => db.Add(desenho);
 }
 
 public sealed class CalibracaoRepositorio(AppDbContext db) : ICalibracaoRepositorio
