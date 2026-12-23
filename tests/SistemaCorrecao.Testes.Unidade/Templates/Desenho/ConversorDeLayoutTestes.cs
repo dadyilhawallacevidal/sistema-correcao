@@ -41,6 +41,12 @@ public sealed class ConversorDeLayoutTestes
 
         Assert.True(problemas.Count == 0, string.Join(Environment.NewLine, problemas));
 
+        // Um template importado publica sem edição: há estrutura para o alinhamento. A moldura fica de fora porque o
+        // QR destes layouts começa em (100, 100), e ela cruzaria a região.
+        var linha = Assert.Single(documento.Elementos.OfType<ElementoLinha>());
+        Assert.Equal((118, 800, 2244), (linha.X, linha.Y, linha.Comprimento));
+        Assert.DoesNotContain(documento.Elementos, e => e is ElementoRetangulo);
+
         var gerada = GeometriaDoDesenho.Bolhas(documento, perfil);
         Assert.Equal(original.Questoes.Select(q => q.Numero), gerada.Questoes.Select(q => q.Numero));
         foreach (var (esperada, obtida) in original.Questoes.Zip(gerada.Questoes))
@@ -62,6 +68,24 @@ public sealed class ConversorDeLayoutTestes
         // O documento convertido é aceito pelo esquema (o PUT seguinte não pode recusá-lo).
         using var json = System.Text.Json.JsonDocument.Parse(EsquemaDoDesenho.Serializar(documento));
         Assert.Empty(EsquemaDoDesenho.Ler(json.RootElement).Erros);
+    }
+
+    /// <summary>Só com a estrutura acrescentada, o cartão torto é lido como foi preenchido.</summary>
+    [Theory]
+    [MemberData(nameof(LayoutsDeProva))]
+    public void Cartao_convertido_publica_e_e_lido_sem_divergencia(string chave)
+    {
+        var (original, versao) = Geometria(chave);
+        var documento = ConversorDeLayout.Converter(original, []);
+        var template = DesenhosDeTeste.Template(
+            original.Questoes.Count, original.Questoes.Max(q => q.Alternativas.Count), original.Flags.Count,
+            original.Codigo.Count, versao);
+
+        var cartao = CartaoSintetico.Renderizar(documento, template);
+
+        Assert.DoesNotContain(cartao.Avisos, a => a.Codigo == CodigosDeAviso.AlinhamentoFraco);
+        CartaoSintetico.LerEConferir(
+            cartao, documento, Preenchimento.Variado(cartao.Geometria), new Digitalizacao(0.98, 1.2, 40, -30));
     }
 
     [Fact]
@@ -170,6 +194,37 @@ public sealed class ConversorDeLayoutTestes
         Assert.Equal("Ausente", Assert.Single(quadro.Itens).Rotulo);
         var elemento = Assert.Single(documento.Elementos.OfType<ElementoCodigoDeficiencia>());
         Assert.Equal((500, 940, 70), (elemento.X, elemento.Y, elemento.PassoX));
+    }
+
+    [Fact]
+    public void Com_o_qr_dentro_da_margem_entram_a_moldura_e_a_linha_do_desenho_novo()
+    {
+        var geometria = new GeometriaGerada(23, [], [], [], new Area(150, 150, 540, 540));
+
+        var documento = ConversorDeLayout.Converter(geometria, []);
+
+        var moldura = Assert.Single(documento.Elementos.OfType<ElementoRetangulo>());
+        Assert.Equal(new ElementoRetangulo("moldura", 118, 118, 2244, 3272, 4), moldura);
+        var linha = Assert.Single(documento.Elementos.OfType<ElementoLinha>());
+        Assert.Equal(new ElementoLinha("linha", 118, 800, 2244, OrientacaoDaLinha.Horizontal, 4), linha);
+    }
+
+    /// <summary>Uma bolha junto da borda esquerda (na altura da linha ou não) ou um QR alto, que a linha cruza.</summary>
+    [Theory]
+    [InlineData(150, 830, 540, false, false)]
+    [InlineData(150, 1500, 540, false, true)]
+    [InlineData(1200, 830, 540, true, false)]
+    [InlineData(1200, 1500, 800, true, false)]
+    public void Estrutura_que_cruzaria_bolha_ou_qr_e_omitida(
+        int bolhaX, int bolhaY, int alturaDoQr, bool temMoldura, bool temLinha)
+    {
+        var questao = new QuestaoGerada(1, [new Circulo(bolhaX, bolhaY, 23), new Circulo(bolhaX + 90, bolhaY, 23)]);
+        var geometria = new GeometriaGerada(23, [questao], [], [], new Area(150, 150, 540, alturaDoQr));
+
+        var documento = ConversorDeLayout.Converter(geometria, []);
+
+        Assert.Equal(temMoldura, documento.Elementos.Any(e => e is ElementoRetangulo));
+        Assert.Equal(temLinha, documento.Elementos.Any(e => e is ElementoLinha));
     }
 
     private static (GeometriaGerada Geometria, string Versao) Geometria(string chave)
