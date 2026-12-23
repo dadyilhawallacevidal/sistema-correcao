@@ -21,6 +21,7 @@ import {
   VERSOES_TXT,
 } from '@features/templates/models/templates.model';
 import { DocumentoDesenho, PerfilDoDesenho } from '@features/templates/models/desenho.model';
+import { impedePublicar } from '@features/templates/utils/avisos';
 import { duplicado, invalido, MockErro, naoEncontrado, negado } from '../mock-erro';
 import { IDS } from '../mock-dados';
 import {
@@ -873,6 +874,13 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
           throw estadoInvalido('A origem do master deste template voltou a ser arquivo.');
         }
         if (template.emUso) throw estadoInvalido('Template em uso não troca o master.');
+        if (impedePublicar(layout.avisos ?? [])) {
+          throw new MockErro(
+            409,
+            'alinhamento-fraco',
+            'O cartão tem pouca estrutura para o alinhamento da leitura.',
+          );
+        }
         template.temMaster = true;
         template.master = { largura: layout.largura, altura: layout.altura, desenho: layout.desenho };
         template.posicoes = layout.posicoes!;
