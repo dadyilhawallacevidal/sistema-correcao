@@ -78,7 +78,7 @@ unidade e o teste da migração. Ao fim, a solução compila e os testes atuais 
 - [x] T039 [US3] `F/desenho/estado/editor-desenho.ts` e spec: documento imutável em signals, seleção, inserir, mover, redimensionar, duplicar, excluir, encaixe com passo em mm, zoom 25–200%, desfazer/refazer com ao menos 50 passos (US3.4, US3.5, US3.6).
 - [x] T040 [P] [US1] `F/desenho/utils/geometria.ts` e spec: mm ↔ pontos, posição das bolhas (número por linha do código vindo de `perfil.porLinha`), caixas de tinta e arredondamento iguais aos de contracts/desenho-v1.md.
 - [x] T041 [US1] [US3] `F/desenho/components/pagina-desenho/`: SVG 2480 × 3508 com todos os elementos, régua em mm, zoom, mover com CDK DragDrop e alças de redimensionamento; specs (US3.1, US3.6).
-- [ ] T042 [US1] [US3] `F/desenho/components/paleta-componentes/`: os componentes de FR-006, arrastar e soltar convertendo o ponto para a página; specs (US1.3, US3.1).
+- [x] T042 [US1] [US3] `F/desenho/components/paleta-componentes/`: os componentes de FR-006, arrastar e soltar convertendo o ponto para a página; specs (US1.3, US3.1).
 - [ ] T043 [US1] [US3] `F/desenho/components/painel-propriedades/` e `F/desenho/forms/` (classes que herdam de `FormGroup`): todas as propriedades de cada tipo, em mm quando medida e gravadas em pontos inteiros, mais o raio (14..44) e o traço do cartão; specs (US1.3, US3.1).
 - [ ] T044 [US2] [US3] `F/desenho/components/lista-problemas/`: problemas do servidor e destaque do componente, aviso de logo indisponível (US2.4, US3.3); specs.
 - [ ] T045 [US4] `F/desenho/components/partir-de-template/`: lista templates Prova com desenho ou layout publicado (inclusive o próprio), confirma substituição quando há componentes, mostra a recusa (US4.1, US4.4, US4.5); specs.
