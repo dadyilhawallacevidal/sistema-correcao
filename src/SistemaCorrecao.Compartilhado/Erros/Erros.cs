@@ -99,6 +99,15 @@ public static class Erro
             "O cartão tem pouca estrutura para o alinhamento da leitura.",
             "Inclua uma moldura, uma linha ou um texto no desenho e renderize de novo.");
 
+    /// <summary>A conferência pelo motor reprovou o cartão desenhado; <c>errors.avisos</c> diz por quê.</summary>
+    public static ErroAplicacaoException ConferenciaReprovada(IReadOnlyList<string> avisos)
+        => new(
+            409,
+            "conferencia-reprovada",
+            "A conferência do cartão reprovou a versão.",
+            "Ajuste o fundo, a marca d'água ou as imagens e renderize de novo.",
+            new Dictionary<string, string[]> { ["avisos"] = [.. avisos] });
+
     /// <summary>Desativar turma que ainda tem aluno ativo (adendo 1 do piloto).</summary>
     public static ErroAplicacaoException TurmaComAlunos()
         => new(409, "turma-com-alunos", "A turma tem alunos ativos.");

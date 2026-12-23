@@ -23,10 +23,11 @@ public sealed record ResumoLayout(
 public sealed record ArquivosDoLayout(string Layout, string Referencia, string Hash, string? HashDoMaster);
 
 /// <summary>
-/// Aviso de conferência de uma versão desenhada. Só <c>alinhamento-fraco</c> impede publicar. As coordenadas são pontos
-/// do master.
+/// Aviso de conferência de uma versão desenhada. Impedem publicar o <c>alinhamento-fraco</c> e os marcados como
+/// <paramref name="Bloqueante"/>. As coordenadas são pontos do master; linhas antigas não têm a marca (falso).
 /// </summary>
-public sealed record AvisoDeLayout(string Codigo, string Mensagem, string? ElementoId = null, int? X = null, int? Y = null);
+public sealed record AvisoDeLayout(
+    string Codigo, string Mensagem, string? ElementoId = null, int? X = null, int? Y = null, bool Bloqueante = false);
 
 /// <summary>Uma versão do layout de um template (<c>template_layout</c>). Publicada é imutável (RN-34).</summary>
 public sealed class VersaoLayout : EntidadeDeTenant
@@ -214,7 +215,7 @@ public sealed class VersaoLayout : EntidadeDeTenant
             throw Erro.EstadoInvalido("Só um rascunho consistente pode ser publicado.");
         }
 
-        ExigirAlinhamento();
+        ExigirSemBloqueios();
         if (MasterHash != template.MasterHash)
         {
             throw Erro.EstadoInvalido(
@@ -228,20 +229,28 @@ public sealed class VersaoLayout : EntidadeDeTenant
     }
 
     /// <summary>Códigos dos avisos que impedem publicar; a lista de versões os mostra sem abrir cada uma.</summary>
-    public IReadOnlyList<string> Bloqueios
-        => [.. Avisos.Select(a => a.Codigo).Where(c => c == CodigosDeAviso.AlinhamentoFraco).Distinct()];
+    public IReadOnlyList<string> Bloqueios => [.. AvisosQueBloqueiam().Select(a => a.Codigo).Distinct()];
 
     /// <summary>
-    /// Sem estrutura além das bolhas, a leitura pode deslocar as questões: a versão fica em rascunho, com o aviso, e não
-    /// é publicada.
+    /// A versão fica em rascunho, com os avisos, e não é publicada: sem estrutura além das bolhas
+    /// (<c>alinhamento-fraco</c>, com prioridade) a leitura pode deslocar as questões; a conferência bloqueante
+    /// (<c>conferencia-reprovada</c>) vale para o desenho com fundo, marca d'água ou imagem.
     /// </summary>
-    public void ExigirAlinhamento()
+    public void ExigirSemBloqueios()
     {
-        if (Bloqueios.Count > 0)
+        if (Bloqueios.Contains(CodigosDeAviso.AlinhamentoFraco))
         {
             throw Erro.AlinhamentoFraco();
         }
+
+        if (AvisosQueBloqueiam().Select(a => a.Mensagem).Distinct().ToList() is { Count: > 0 } mensagens)
+        {
+            throw Erro.ConferenciaReprovada(mensagens);
+        }
     }
+
+    private IEnumerable<AvisoDeLayout> AvisosQueBloqueiam()
+        => Avisos.Where(a => a.Bloqueante || a.Codigo == CodigosDeAviso.AlinhamentoFraco);
 
     /// <summary>
     /// Rascunho cuja geometria não é a do master atual do template. O desenhado nunca é: ele leva o próprio master, que

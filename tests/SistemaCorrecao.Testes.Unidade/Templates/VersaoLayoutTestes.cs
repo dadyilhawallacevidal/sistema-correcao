@@ -192,6 +192,43 @@ public sealed class VersaoLayoutTestes
     }
 
     [Fact]
+    public void Publicar_ComAvisoBloqueante_DeveRecusarComConferenciaReprovadaEAsMensagens()
+    {
+        var template = Desenhado();
+        var layout = Gerada(
+            template, flags: 4, codigo: 0,
+            [
+                new AvisoDeLayout("bolha-nao-detectada", "Bolha perdida.", "g1", 1, 2, Bloqueante: true),
+                new AvisoDeLayout("bolha-nao-detectada", "Bolha perdida.", "g1", 3, 4, Bloqueante: true),
+                new AvisoDeLayout("centro-deslocado", "Bolha deslocada.", Bloqueante: true),
+                new AvisoDeLayout("anel-nao-previsto", "Anel a mais."),
+            ]);
+
+        var erro = Assert.Throws<ErroAplicacaoException>(() => layout.Publicar(template, Agora, 1));
+
+        Assert.Equal((409, "conferencia-reprovada"), (erro.Status, erro.Codigo));
+        Assert.Equal(["Bolha perdida.", "Bolha deslocada."], erro.Errors!["avisos"]);
+        Assert.Equal(["bolha-nao-detectada", "centro-deslocado"], layout.Bloqueios);
+        Assert.Equal(SituacaoLayout.Rascunho, layout.Situacao);
+    }
+
+    [Fact]
+    public void ExigirSemBloqueios_ComAlinhamentoFraco_DeveTerPrioridade()
+    {
+        var layout = Gerada(
+            Desenhado(), flags: 4, codigo: 0,
+            [
+                new AvisoDeLayout("centro-deslocado", "Bolha deslocada.", Bloqueante: true),
+                new AvisoDeLayout("alinhamento-fraco", "Pouca estrutura."),
+            ]);
+
+        var erro = Assert.Throws<ErroAplicacaoException>(layout.ExigirSemBloqueios);
+
+        Assert.Equal("alinhamento-fraco", erro.Codigo);
+        Assert.Equal(["centro-deslocado", "alinhamento-fraco"], layout.Bloqueios);
+    }
+
+    [Fact]
     public void Versao_desenhada_confere_flags_e_codigo_com_o_valor_efetivo()
     {
         var template = Desenhado();
