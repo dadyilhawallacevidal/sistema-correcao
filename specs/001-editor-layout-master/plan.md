@@ -21,7 +21,8 @@ motor OMR (submódulo, **0.3.0**); novo no frontend: `@angular/cdk` ^22.3 (MIT)
 **Storage**: PostgreSQL (tabela nova `template_desenho`, colunas em `template` e `template_layout`) e
 `IArmazenamentoArquivos` (arquivos por versão)
 
-**Testing**: xunit.v3 + NSubstitute; integração com PostgreSQL em contêiner; vitest; Playwright (local)
+**Testing**: xunit.v3 + NSubstitute; integração com PostgreSQL em contêiner; vitest; Playwright (local). O
+projeto de unidade passa a referenciar o runtime nativo do OpenCV (hoje só a API o referencia)
 
 **Target Platform**: API e Angular na mesma imagem linux/amd64 (fontes DejaVu já instaladas)
 
@@ -42,8 +43,8 @@ executores em paralelo, nunca duas suítes de integração juntas)
 | II. Isolamento | OK: `EhDeTenant`, `ReferenciaNoTenant`, rotas novas em `RotasTemplates`, arquivos sob a chave do cliente |
 | III. Testes | OK: ver "Estratégia de testes" |
 | IV. Dados pessoais | OK: o desenho não tem dado de aluno; testes com cartões sintéticos; layouts embutidos são só geometria |
-| V. Banco | OK: uma migração `Templates_Desenho`; `xmin` no desenho; job `RenderizarDesenho` idempotente |
-| VI. Impressão e leitura | OK: master só troca na publicação, com template fora de uso (research R5) |
+| V. Banco | OK: uma migração `Templates_Desenho` com SQL de dados acrescentado (exceção da versão 1.1.0 da constituição); `xmin` no desenho; job `RenderizarDesenho` idempotente |
+| VI. Impressão e leitura | OK: master só troca na publicação, com template fora de uso; a versão desenhada imprime com o próprio master (research R5) |
 | VII. Dependências | OK com registro: `@angular/cdk` (R6); motor 0.3.0 é aditivo (R4) |
 
 Reavaliado depois do desenho dos dados e contratos: sem violação.
@@ -77,7 +78,7 @@ specs/001-editor-layout-master/
 
 ```text
 externos/omr-engine/                     # L0: API pública de referência e detecção (0.3.0)
-src/Comum/Fontes/FontesDejaVu.cs         # L1: movido do Avaliacoes, incluído por link
+src/Comum/Fontes/FontesDejaVu.cs         # L1: movido do Avaliacoes, incluído por link (desvio no guia)
 src/Modulos/Templates/
 ├── *.Domain/
 │   ├── Desenho/                         # L1: documento, elementos, DesenhoLayout, geometria, caixas, validador
@@ -89,6 +90,7 @@ src/Modulos/Templates/
 │   ├── Portas/Desenho.cs                # L1: IMotorDeDesenho, IDesenhistaDeMaster, ILogosDoCliente
 │   ├── Services/DesenhoService.cs       # L2
 │   ├── Jobs/RenderizarDesenhoJob.cs     # L2
+│   ├── Services/ConsultaTemplates.cs    # L2: master e posições por versão desenhada
 │   └── Services/, Helpers/, Factories/, Validators/, Extensions/        # L2 (alterados)
 └── *.Infra/
     ├── Desenho/                         # L1: desenhista (SkiaSharp) e motor do desenho
@@ -107,8 +109,9 @@ ClientApp/src/app/
 └── mock/piloto/{desenhos.mock.ts,templates.mock.ts,index.ts}            # L3
 ClientApp/e2e/desenho-de-cartao.e2e.ts   # L4
 
+tests/SistemaCorrecao.Testes.Unidade/SistemaCorrecao.Testes.Unidade.csproj # L1: runtime nativo do OpenCV
 tests/SistemaCorrecao.Testes.Unidade/Templates/Desenho/                  # L1, L2
-tests/SistemaCorrecao.Testes.Integracao/Templates/                       # L2
+tests/SistemaCorrecao.Testes.Integracao/Templates/                       # L1 (migração), L2
 ```
 
 **Structure Decision**: estende o módulo `Templates` e a feature `templates` do frontend; nenhum módulo
@@ -121,18 +124,21 @@ problemas → gravar `VersaoLayout` (`Extraindo`, origem `Desenho`), `desenho.js
 salvar → enfileirar `RenderizarDesenho` (falhou o enfileiramento: versão `Falhou`, como na extração).
 
 **Job**: ler a foto → desenhar `master.png` → `ref.png` (motor) → `layout.json` (geometria do desenho) →
-conferência (detecção e agrupamento) → `previa.png` → `ConcluirExtracao` com os avisos. Repetível: as
+conferência (detecção e agrupamento, este sem flags e código) → `previa.png` → `ConcluirExtracao` com os avisos. Repetível: as
 entradas são a foto e os arquivos são sobrescritos.
 
 **Publicar**: ver [data-model.md](./data-model.md#publicação-de-uma-versão-de-origem-desenho).
+
+**Imprimir**: `ModeloDeCartaoAsync` entrega o master e as posições da versão quando o layout publicado é
+desenhado (data-model.md, "Modelo de impressão"); `Avaliacoes` não muda.
 
 ## Lotes e paralelismo
 
 | Lote | Conteúdo | Depende de | Arquivos |
 |---|---|---|---|
 | L0 | Motor 0.3.0 e submódulo | — | repositório OMR-Engine e o ponteiro `externos/omr-engine` |
-| L1 | Domínio, geometria, regras, desenho do master, persistência, migração | L0 (só o motor do desenho) | `Domain`, `Application/Portas/Desenho.cs`, `Infra/Desenho`, `Infra/Persistencia`, `.csproj`, `src/Comum`, testes de unidade |
-| L2 | API, serviços, job, conversão, quantidades na extração | L1 | `Contracts`, `Application`, `Infra` (controllers, registro, motor), `Compartilhado/Jobs`, testes |
+| L1 | Domínio, geometria, regras, desenho do master, persistência, migração | L0 (só o motor do desenho) | `Domain`, `Application/Portas/Desenho.cs`, `Infra/Desenho`, `Infra/Persistencia`, `.csproj`, `src/Comum`, `GeradorDeDocumentosPdf` (`using`), testes de unidade e o teste da migração |
+| L2 | API, serviços, job, conversão, quantidades na extração, impressão por versão | L1 | `Contracts`, `Application`, `Infra` (controllers, registro, motor), `Compartilhado/Jobs`, testes, guia |
 | L3 | Editor Angular e mock | contratos (nada de código) | `ClientApp` (desenho, rotas, modelos, serviços, mock, `package.json`) |
 | L4 | Tela do template, prévia, ponta a ponta | L2 e L3 | `ClientApp` (páginas, componentes e formulários existentes, `e2e`) |
 
@@ -142,12 +148,16 @@ simultâneos não compartilham arquivos.
 ## Estratégia de testes
 
 - **Unidade**: geometria gerada a partir do desenho; uma prova por regra de problema (SC-005); perfil por
-  versão igual ao do motor; conversão dos 18 layouts embutidos de prova com erro ≤ 2 pontos (SC-004);
-  master desenhado conferido pela detecção (≤ 2 pontos, SC-002) e lido pelo `OmrReader` com marcas
-  sintéticas nos três desenhos de referência (SC-003), com e sem letra na bolha.
+  versão igual ao do motor; conversão dos 18 layouts embutidos de prova com erro ≤ 2 pontos e sem problema
+  bloqueante (SC-004); master desenhado conferido pela detecção (≤ 2 pontos, SC-002) e lido pelo `OmrReader`
+  com marcas sintéticas nos três desenhos de referência (SC-003), com e sem letra na bolha, com código de
+  deficiência, com deslocamento, num cartão mínimo e nos extremos de raio, traço e passo; validadores, logos,
+  serviço do desenho e job com portas falsas.
 - **Integração**: cada endpoint (sucesso, erros do contrato, permissão, outro cliente, usuário de unidade);
-  job; publicação promovendo master e posições; bloqueios por origem; ponta a ponta desenho → prova →
-  cartões → leitura (US1.6); testes atuais de upload sem mudança no que verificam (SC-007).
+  job; publicação promovendo master e posições; impressão com a versão desenhada depois de trocar o master;
+  bloqueios por origem; ponta a ponta desenho → prova → cartões → leitura (US1.6), pintando o PDF gerado pelo
+  próprio sistema; migração sobre linha preexistente; testes atuais de upload sem mudança no que verificam
+  (SC-007).
 - **vitest**: estado do editor (inserir, mover, redimensionar, encaixe, desfazer/refazer), conversão
   px/mm, propriedades, problemas destacados, saída com alteração pendente, somente leitura do Operador,
   serviço contra o mock.
@@ -157,7 +167,9 @@ simultâneos não compartilham arquivos.
 
 | Risco | Mitigação |
 |---|---|
-| Alinhamento fraco em cartão com pouca estrutura | aviso `alinhamento-fraco`; teste de leitura sintética com rotação e escala leves; SC-003 |
+| Alinhamento fraco em cartão com pouca estrutura | aviso `alinhamento-fraco`; leitura sintética com rotação, escala, deslocamento de ±150 pontos e cartão mínimo; SC-003 |
+| Limites de raio, traço ou passo não lerem na prática | T018 cobre os extremos; se falhar, o limite é estreitado no contrato e registrado |
+| Voltar para `Arquivo` e subir outro master não muda o cartão impresso de uma versão desenhada publicada | comportamento documentado (research R5); muda ao publicar um layout extraído do novo master |
 | Letra dentro da bolha gerar dúvida na leitura | teste específico; a opção sai da versão 1 se falhar (R11) |
 | Diferença visual entre o SVG do editor e o master | mesmas caixas de tinta do contrato nos dois lados; prévia do servidor no editor |
 | Motor 0.3.0 é outro repositório (tag e CI) | L0 primeiro; o submódulo aponta para commit publicado; CI usa `MinVerSkip` |

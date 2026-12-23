@@ -41,6 +41,9 @@ repositório.
 Um `DbContext` só (`AppDbContext`); cada módulo gera a própria migração, com o nome do módulo como
 prefixo, e não a edita à mão. Raiz alterada por operações concorrentes usa `ComTokenDeConcorrencia`
 (`xmin`, que vira 409). Trabalho demorado vira job idempotente: salvar primeiro, enfileirar depois.
+Exceção à edição: SQL de **dados** para linhas existentes pode ser acrescentado à migração gerada, sem mudar
+as operações de esquema, desde que descrito no `data-model.md`, registrado no guia, coberto por teste sobre
+linha preexistente e reaplicado se a migração for gerada de novo.
 
 ### VI. O cartão impresso e a leitura descrevem a mesma folha
 
@@ -81,4 +84,4 @@ spec, o plano ou as tarefas; mudar um princípio é uma alteração própria des
 (MAJOR: remove ou redefine um princípio; MINOR: acrescenta; PATCH: esclarece). Revisões conferem a
 conformidade; exceção é justificada na seção *Complexity Tracking* do plano.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-23
+**Version**: 1.1.0 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-23

@@ -41,7 +41,8 @@ Acrescenta ao contrato do piloto. Mesmas convenções: `/api/v1`, cliente ativo 
 vazia). Sem desenho, devolve a página em branco.
 
 `importar-de`: se o template de origem tem desenho, copia o documento; senão, converte o layout publicado
-dele (e usa as posições gravadas, completadas pelas padrão, para o `Qr` e os `CampoAluno`).
+dele: o `Qr` recebe a **região do QR desse layout** (no espaço 2480 × 3508), e as posições gravadas,
+completadas pelas padrão, valem só para os `CampoAluno`.
 `origemTemplateId` pode ser o próprio `{id}`. Substitui o documento atual.
 
 ### Erros
@@ -62,12 +63,12 @@ dele (e usa as posições gravadas, completadas pelas padrão, para o `Qr` e os 
 
 | Rota | Mudança |
 |---|---|
-| `POST /templates`, `PUT /templates/{id}` | campos opcionais `origemMaster` (`"Arquivo"` \| `"Desenho"`; omitido no `POST` = `Arquivo`, omitido no `PUT` = mantém), `qtdFlags` (0..8) e `qtdCodigoDeficiencia` (0..12, múltiplo do número por linha da versão), em que omitido ou null = padrão da versão (o `PUT` substitui o valor). `Desenho` só com tipo `Prova` e versão txt de `1.0` a `1.4` (400). Trocar a origem com o template em uso → 409 `estado-invalido`. Quantidades não nulas com versão `discursivo-1.0` ou `questionario-1.0` → 400 |
+| `POST /templates`, `PUT /templates/{id}` | campos opcionais `origemMaster` (`"Arquivo"` \| `"Desenho"`; omitido no `POST` = `Arquivo`, omitido no `PUT` = mantém), `qtdFlags` (0..8) e `qtdCodigoDeficiencia` (0..12, múltiplo do número por linha da versão). Antes da primeira publicação e sem uso, omitido ou null = padrão da versão (o `PUT` substitui o valor), exceto `qtdCodigoDeficiencia` com origem `Desenho`, que é gravado como 0; depois, omitido ou null mantém o gravado, e um valor efetivo diferente → 409 `estado-invalido`. `Desenho` só com tipo `Prova` e versão txt de `1.0` a `1.4` (400). Trocar a origem com o template em uso → 409 `estado-invalido`. Quantidades não nulas com versão `discursivo-1.0` ou `questionario-1.0` → 400 |
 | `GET /templates`, `GET /templates/{id}` | respostas ganham `origemMaster`, `temDesenho`, `qtdFlags`, `qtdCodigoDeficiencia` |
 | `PUT /templates/{id}/master`, `POST /templates/{id}/layouts`, `PUT /templates/{id}/posicoes` | 409 `estado-invalido` se `origemMaster = Desenho` |
 | `GET /templates/{id}/layouts/{v}` | `origem` pode ser `"Desenho"`; ganha `avisos[]`, `importado` e `posicoes` (as da versão desenhada; `null` nas demais) |
 | `GET /templates/{id}/layouts/{v}/previa` | versão desenhada: sobre o master da própria versão |
-| `POST /templates/{id}/layouts/{v}/publicar` | versão desenhada: também exige origem `Desenho` e template fora de uso; promove o master e as posições |
+| `POST /templates/{id}/layouts/{v}/publicar` | versão desenhada: também exige origem `Desenho` e template fora de uso; promove o master e as posições. A impressão com essa versão usa o master e as posições guardados nela |
 | `GET /jobs` | tipo `RenderizarDesenho`, `referenciaId` = id do template |
 
 ## Avisos
@@ -79,7 +80,7 @@ dele (e usa as posições gravadas, completadas pelas padrão, para o `Qr` e os 
 | `bolha-nao-detectada` | bolha do desenho sem anel detectado no master a até 6 pontos |
 | `centro-deslocado` | anel detectado com centro a mais de 2 pontos, ou raio a mais de 3 pontos, do previsto |
 | `anel-nao-previsto` | anel detectado fora das bolhas e fora das caixas de `Texto`, `CaixaDeTexto` e `Logo` |
-| `quantidades-da-deteccao` | o agrupamento dos anéis detectados dá quantidades diferentes das do desenho |
+| `quantidades-da-deteccao` | o agrupamento dos anéis detectados (sem os que casam com bolhas de flags e de código, nem os que caem dentro de `Texto`, `CaixaDeTexto` e `Logo`) dá quantidades de questões ou alternativas diferentes das do desenho |
 | `alinhamento-fraco` | desenho sem nenhum `Retangulo`, `CaixaDeTexto`, `Linha`, `Texto` ou `Logo` |
 | `perto-da-margem` | tinta a menos de 60 pontos (≈ 5 mm) da borda |
 | `texto-cortado` | texto que não coube na caixa |
