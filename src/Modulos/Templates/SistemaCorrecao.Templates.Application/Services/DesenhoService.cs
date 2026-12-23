@@ -40,7 +40,7 @@ public sealed class DesenhoService(
     public async Task<DesenhoResponse> ObterAsync(Guid templateId, CancellationToken ct)
     {
         var template = await acesso.ObterAsync(templateId, ct);
-        ExigirDesenhavel(template);
+        RegrasDoDesenhoHelper.ExigirDesenhavel(template);
         return await DetalharAsync(template, await DesenhoDeAsync(template, ct), ct);
     }
 
@@ -64,7 +64,7 @@ public sealed class DesenhoService(
     public async Task<ArquivoAberto> PreviaAsync(Guid templateId, CancellationToken ct)
     {
         var template = await acesso.ObterAsync(templateId, ct);
-        ExigirDesenhavel(template);
+        RegrasDoDesenhoHelper.ExigirDesenhavel(template);
         var documento = (await DesenhoDeAsync(template, ct)).Documento;
 
         // O teto do validador: acima dele, desenhar ocuparia a API à toa.
@@ -74,8 +74,10 @@ public sealed class DesenhoService(
                 [new(CodigosDeProblema.QuantidadeQuestoes, "Há bolhas demais para desenhar: confira as quantidades das grades.")]);
         }
 
-        // Logo indisponível sai como caixa vazia: a prévia é do rascunho, com ou sem problemas.
-        var imagem = desenhista.Desenhar(documento, template.PerfilEfetivo(), await LogosAsync(ct), LarguraDaPrevia);
+        // Logo ou imagem indisponível sai como caixa vazia: a prévia é do rascunho, com ou sem problemas.
+        var imagem = desenhista.Desenhar(
+            documento, template.PerfilEfetivo(), await LogosAsync(ct), LarguraDaPrevia,
+            await ImagensAsync(template, documento, ct));
         return new ArquivoAberto(new MemoryStream(imagem.Png, writable: false), "image/png", imagem.Png.Length);
     }
 
@@ -97,7 +99,8 @@ public sealed class DesenhoService(
         }
 
         var logos = await LogosAsync(ct);
-        ExigirSemProblemas(Problemas(template, desenho.Documento, logos));
+        var imagens = await ImagensAsync(template, desenho.Documento, ct);
+        ExigirSemProblemas(Problemas(template, desenho.Documento, logos, imagens));
 
         var versao = await layouts.UltimaVersaoAsync(template.Id, ct) + 1;
         var layout = VersaoLayoutFactory.Create(template.Id, versao, request.Motivo!, desenho);
@@ -119,7 +122,7 @@ public sealed class DesenhoService(
         var desenho = await DesenhoDeAsync(template, ct);
         desenho.ExigirRevisao(request.Revisao!.Value);
         var origem = origemTemplateId == templateId ? template : await acesso.ObterAsync(origemTemplateId, ct);
-        ExigirDesenhavel(origem);
+        RegrasDoDesenhoHelper.ExigirDesenhavel(origem);
 
         var (documento, importado) = await DaOrigemAsync(origem, ct);
         var novo = desenho.Revisao == 0;
@@ -128,14 +131,6 @@ public sealed class DesenhoService(
         await acesso.AuditarAsync(TiposAuditoria.Alteracao, $"template {template.CodigoQr}: desenho importado", ct);
 
         return await DetalharAsync(template, desenho, ct);
-    }
-
-    private static void ExigirDesenhavel(Template template)
-    {
-        if (template.Tipo != TipoTemplate.Prova || !RegrasTemplate.VersoesComPerfil.Contains(template.VersaoTxtEfetiva))
-        {
-            throw Erro.EstadoInvalido(RegrasTemplate.MensagemDoDesenho);
-        }
     }
 
     private static void ExigirSemProblemas(IReadOnlyList<ProblemaDeDesenho> problemas)
@@ -158,7 +153,7 @@ public sealed class DesenhoService(
         var template = await acesso.ObterAsync(templateId, ct);
         acesso.ExigirEscrita();
         template.ExigirOrigem(OrigemDoMaster.Desenho);
-        ExigirDesenhavel(template);
+        RegrasDoDesenhoHelper.ExigirDesenhavel(template);
         return template;
     }
 
@@ -234,10 +229,11 @@ public sealed class DesenhoService(
     private async Task<DesenhoResponse> DetalharAsync(Template template, DesenhoLayout desenho, CancellationToken ct)
     {
         var logos = await LogosAsync(ct);
+        var imagens = await ImagensAsync(template, desenho.Documento, ct);
         var origem = desenho.ImportadoDeTemplateId is { } id ? await templates.ObterPorIdAsync(id, ct) : null;
 
         return desenho.ToResponse(
-            template.PerfilEfetivo(), logos, origem, Problemas(template, desenho.Documento, logos));
+            template.PerfilEfetivo(), logos, origem, Problemas(template, desenho.Documento, logos, imagens));
     }
 
     private async Task<LogosDoDesenho> LogosAsync(CancellationToken ct)
@@ -245,14 +241,27 @@ public sealed class DesenhoService(
             await logosDoCliente.ObterAsync(DonoDoLogo.Cliente, ct),
             await logosDoCliente.ObterAsync(DonoDoLogo.Empresa, ct));
 
+    /// <summary>As imagens do repositório que o documento usa; a ausente fica de fora.</summary>
+    private async Task<ImagensDoDesenho> ImagensAsync(Template template, DocumentoDesenho documento, CancellationToken ct)
+    {
+        var usadas = documento.ImagensReferenciadas();
+        return usadas.Count == 0
+            ? ImagensDoDesenho.Nenhuma
+            : await ImagensDoDesenhoHelper.LerDoTemplateAsync(
+                armazenamento, await acesso.ClienteAsync(ct), template.PublicId, usadas, ct);
+    }
+
     /// <summary>As regras do domínio mais as que dependem do motor (agrupamento) e do cadastro de logos.</summary>
     private IReadOnlyList<ProblemaDeDesenho> Problemas(
-        Template template, DocumentoDesenho documento, LogosDoDesenho logos)
+        Template template, DocumentoDesenho documento, LogosDoDesenho logos, ImagensDoDesenho imagens)
     {
+        var temFundo = documento.Pagina.Fundo is { Tipo: not TipoDeFundo.Nenhum } || documento.Pagina.MarcaDagua is not null;
         List<ProblemaDeDesenho> problemas =
         [
             .. ValidadorDeDesenho.Validar(
-                documento, template, template.PerfilEfetivo(), desenhista.MedirTextos(documento, logos)),
+                documento, template, template.PerfilEfetivo(), desenhista.MedirTextos(documento, logos, imagens),
+                imagens.PorId.ToDictionary(p => p.Key, p => new DimensoesDeImagem(p.Value.Largura, p.Value.Altura)),
+                temFundo ? desenhista.MedirFundo(documento, imagens) : null),
         ];
         if (motor.VerificarAgrupamento(documento, template.QtdAlternativas) is { } agrupamento)
         {
@@ -281,6 +290,8 @@ public sealed class DesenhoService(
             await armazenamento.SalvarAsync(
                 ChavesDeTemplateHelper.Perfil(cliente, template.PublicId, layout.Versao),
                 DesenhoDaVersaoHelper.SerializarPerfil(template.PerfilEfetivo()), ct);
+            await ImagensDoDesenhoHelper.CopiarParaAVersaoAsync(
+                armazenamento, cliente, template.PublicId, layout.Versao, documento.ImagensReferenciadas(), ct);
             foreach (var dono in documento.Elementos.OfType<ElementoLogo>().Select(l => l.Dono).Distinct())
             {
                 var logo = logos.De(dono)!;

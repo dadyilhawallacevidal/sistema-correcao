@@ -14,6 +14,7 @@ using SistemaCorrecao.Templates.Contracts;
 using SistemaCorrecao.Templates.Domain;
 using SistemaCorrecao.Templates.Domain.Desenho;
 using Xunit;
+using Imagens = SistemaCorrecao.Testes.Unidade.Apoio.Imagens;
 
 namespace SistemaCorrecao.Testes.Unidade.Templates.Desenho;
 
@@ -31,7 +32,7 @@ public sealed class DesenhoServiceTestes
     public DesenhoServiceTestes()
     {
         _template = _falsos.Com(DesenhosDeTeste.Template(), 5);
-        _desenhista.MedirTextos(default!, default).ReturnsForAnyArgs(new Dictionary<string, IReadOnlyList<Area>>());
+        _desenhista.MedirTextos(default!, default, default).ReturnsForAnyArgs(new Dictionary<string, IReadOnlyList<Area>>());
     }
 
     private DesenhoService Servico => new(
@@ -129,13 +130,14 @@ public sealed class DesenhoServiceTestes
     {
         var documento = DesenhosDeTeste.Padrao();
         Existente(documento);
-        _desenhista.Desenhar(default!, default!, default!, default).ReturnsForAnyArgs(new MasterDesenhado([1, 2], 1240, 1754, []));
+        _desenhista.Desenhar(default!, default!, default!, default, default).ReturnsForAnyArgs(new MasterDesenhado([1, 2], 1240, 1754, []));
 
         await using var previa = await Servico.PreviaAsync(_template.PublicId, Ct);
 
         Assert.Equal(("image/png", 2L), (previa.TipoConteudo, previa.Tamanho));
         _desenhista.Received(1).Desenhar(
-            Arg.Any<DocumentoDesenho>(), Arg.Any<PerfilDeVersao>(), Arg.Any<LogosDoDesenho>(), 1240);
+            Arg.Any<DocumentoDesenho>(), Arg.Any<PerfilDeVersao>(), Arg.Any<LogosDoDesenho>(), 1240,
+            Arg.Any<ImagensDoDesenho>());
     }
 
     [Fact]
@@ -276,7 +278,7 @@ public sealed class DesenhoServiceTestes
 
         Assert.Equal("estado-invalido", erro.Codigo);
         Assert.Contains("documento", erro.Errors!.Keys);
-        _desenhista.DidNotReceiveWithAnyArgs().Desenhar(default!, default!, default!, default);
+        _desenhista.DidNotReceiveWithAnyArgs().Desenhar(default!, default!, default!, default, default);
     }
 
     [Fact]
@@ -328,6 +330,38 @@ public sealed class DesenhoServiceTestes
         await Recusado(() => Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0), Ct));
 
         _desenhos.DidNotReceiveWithAnyArgs().Adicionar(default!);
+    }
+
+    [Fact]
+    public async Task Imagem_ausente_bloqueia_a_renderizacao_e_a_presente_e_copiada_para_a_versao()
+    {
+        var imagem = Guid.NewGuid();
+        Existente(DesenhosDeTeste.Padrao(new ElementoImagem("img", 1800, 700, 100, 100, imagem)));
+        var semArquivo = await Assert.ThrowsAsync<ErroAplicacaoException>(
+            () => Servico.RenderizarAsync(_template.PublicId, new(1, "Motivo"), Ct));
+        var pasta = $"clientes/{Falsos.Cliente}/templates/{_template.PublicId}/";
+        _falsos.Arquivos.Gravados[$"{pasta}desenho/imagens/{imagem:N}.png"] = Imagens.Png(8, 8);
+        _falsos.Layouts.UltimaVersaoAsync(5, Ct).Returns(0);
+
+        await Servico.RenderizarAsync(_template.PublicId, new(1, "Motivo"), Ct);
+
+        Assert.Contains("elementos.img", semArquivo.Errors!.Keys);
+        Assert.Contains($"{pasta}layouts/v1/img-{imagem:N}.png", _falsos.Arquivos.Gravados.Keys);
+    }
+
+    [Fact]
+    public async Task Fundo_escuro_medido_pelo_desenhista_e_problema()
+    {
+        var documento = DesenhosDeTeste.Padrao() with
+        {
+            Pagina = DocumentoDesenho.PaginaA4 with { Fundo = new FundoDaPagina(TipoDeFundo.Cor, "#ffffff") },
+        };
+        Existente(documento);
+        _desenhista.MedirFundo(default!, default).ReturnsForAnyArgs(100);
+
+        var resposta = await Servico.ObterAsync(_template.PublicId, Ct);
+
+        Assert.Contains(resposta.Problemas, p => p.Codigo == "fundo-escuro");
     }
 
     private DesenhoLayout Existente(DocumentoDesenho documento)
