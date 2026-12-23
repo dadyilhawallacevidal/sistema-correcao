@@ -98,9 +98,16 @@ public sealed class ReconhecedorTesseractTestes : IDisposable
         for (var tentativa = 0; tentativa < 50; tentativa++)
         {
             var estado = $"/proc/{pid}/stat";
-            if (!File.Exists(estado) || (await File.ReadAllTextAsync(estado)).Contains(") Z ", StringComparison.Ordinal))
+            try
             {
-                return true;
+                if (!File.Exists(estado) || (await File.ReadAllTextAsync(estado)).Contains(") Z ", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            catch (IOException)
+            {
+                return true; // O processo saiu entre a consulta e a leitura.
             }
 
             await Task.Delay(100);

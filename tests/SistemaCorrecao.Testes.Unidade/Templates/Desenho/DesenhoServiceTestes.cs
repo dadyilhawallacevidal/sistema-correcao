@@ -416,7 +416,9 @@ public sealed class DesenhoServiceTestes
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(1), Ct));
 
-        Assert.Equal([Chave(_template, novo)], _falsos.Arquivos.Apagados);
+        // A cópia mantém o id da origem: o arquivo fica, como órfão aceito (R11).
+        Assert.Empty(_falsos.Arquivos.Apagados);
+        Assert.Contains(Chave(_template, novo), _falsos.Arquivos.Gravados.Keys);
         Assert.Contains(Chave(_template, antigo), _falsos.Arquivos.Gravados.Keys);
     }
 
