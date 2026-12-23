@@ -4,7 +4,14 @@
  */
 import { Injectable, computed, signal } from '@angular/core';
 import { Bolha, DocumentoDesenho, Elemento, PerfilDoDesenho } from '../../models/desenho.model';
-import { ItemDaPaleta, LIMITES, elementoNovo, idLivre, posicaoPadrao } from '../utils/elementos';
+import {
+  ItemDaPaleta,
+  LIMITES,
+  elementoNovo,
+  idLivre,
+  posicaoPadrao,
+  totalDeCaracteres,
+} from '../utils/elementos';
 import {
   ALTURA_PAGINA,
   LARGURA_PAGINA,
@@ -196,6 +203,14 @@ export class EditorDesenho {
     () => this.atual().elementos.find((e) => e.id === this.selecao()) ?? null,
   );
   readonly selecionadoId = computed(() => this.selecionado()?.id ?? null);
+  /** No limite, inserir e duplicar não fazem nada: a tela precisa dizer por quê. */
+  readonly noLimiteDeComponentes = computed(
+    () => this.atual().elementos.length >= LIMITES.maximoDeElementos,
+  );
+  /** Acima do limite o servidor recusa o rascunho. */
+  readonly textoExcedido = computed(
+    () => totalDeCaracteres(this.atual().elementos) > LIMITES.maximoDeCaracteres,
+  );
   readonly alterado = computed(() => this.atual() !== this.salvo());
   readonly podeDesfazer = computed(() => !this.somenteLeitura() && this.passado().length > 0);
   readonly podeRefazer = computed(() => !this.somenteLeitura() && this.futuro().length > 0);
@@ -244,7 +259,7 @@ export class EditorDesenho {
   /** `ponto` é a soltura na página; sem ele, o componente entra na posição padrão. */
   inserir(escolhido: ItemDaPaleta, ponto?: { x: number; y: number }): string | null {
     const documento = this.atual();
-    if (this.somenteLeitura() || documento.elementos.length >= LIMITES.maximoDeElementos) return null;
+    if (this.somenteLeitura() || this.noLimiteDeComponentes()) return null;
     const origem = ponto ?? posicaoPadrao(escolhido.chave);
     let x = this.ajustar(origem.x);
     let y = this.ajustar(origem.y);
@@ -336,13 +351,7 @@ export class EditorDesenho {
   duplicar(id: string): void {
     const documento = this.atual();
     const origem = documento.elementos.find((e) => e.id === id);
-    if (
-      this.somenteLeitura() ||
-      !origem ||
-      documento.elementos.length >= LIMITES.maximoDeElementos
-    ) {
-      return;
-    }
+    if (this.somenteLeitura() || !origem || this.noLimiteDeComponentes()) return;
     const folga = mmParaPontos(5);
     const copia = this.dentroDaPagina({
       ...structuredClone(origem),

@@ -14,6 +14,7 @@ import {
 } from '../../../../../../testing/apoio';
 import { IDS } from '../../../../../mock/mock-dados';
 import { IDS_PILOTO } from '../../../../../mock/piloto/base';
+import { Elemento } from '../../../models/desenho.model';
 import { TemplatesService } from '../../../services/templates.service';
 import { EditorDesenho } from '../../estado/editor-desenho';
 import { DesenhoService } from '../../services/desenho.service';
@@ -244,6 +245,33 @@ describe('EditorDesenhoComponent', () => {
     });
     expect(botao(tela, 'Renderizar e extrair').disabled).toBe(false);
     expect(textoDe(fixture)).toContain('Versão 1 gerada em rascunho.');
+  });
+
+  it('warns about the limits of components and text before the server refuses', async () => {
+    await abrir();
+    const linha = (n: number): Elemento => ({
+      ...{ id: `l${n}`, tipo: 'Linha', x: 100, y: 100 },
+      ...{ comprimento: 100, orientacao: 'horizontal', espessura: 4 },
+    });
+    const elementos = Array.from({ length: 200 }, (_, n) => linha(n));
+    editor.carregar({ ...editor.documento(), elementos });
+    await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('limite de 200 componentes');
+    expect(editor.inserir(retangulo)).toBeNull();
+    editor.excluir('l0');
+    await atualizar(fixture);
+    expect(textoDe(fixture)).not.toContain('limite de 200 componentes');
+
+    editor.carregar({ ...editor.documento(), elementos: [] });
+    for (let n = 0; n < 10; n++) {
+      const texto = editor.inserir(item('texto'))!;
+      editor.atualizar(texto, { texto: 'a'.repeat(2000) } as Partial<Elemento>);
+    }
+    await atualizar(fixture);
+    expect(textoDe(fixture)).not.toContain('O texto do cartão passa de');
+    editor.inserir(item('texto'));
+    await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('O texto do cartão passa de 20 000 caracteres');
   });
 
   it('opens read only for the operator', async () => {

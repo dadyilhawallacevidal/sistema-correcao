@@ -30,6 +30,16 @@ export const LIMITES = {
   itensDoQuadro: [1, 8],
 } as const;
 
+/** O que conta para o limite de texto do cartão: textos e rótulos de flags. */
+export const totalDeCaracteres = (elementos: readonly Elemento[]): number =>
+  elementos.reduce((soma, e) => {
+    if (e.tipo === 'Texto' || e.tipo === 'CaixaDeTexto') return soma + e.texto.length;
+    if (e.tipo === 'QuadroDeFlags') {
+      return soma + e.itens.reduce((s, i) => s + i.rotulo.length, 0);
+    }
+    return soma;
+  }, 0);
+
 export const NOME_DO_CAMPO: Record<CampoDoAluno, string> = {
   Nome: 'Nome do aluno',
   Matricula: 'Matrícula',

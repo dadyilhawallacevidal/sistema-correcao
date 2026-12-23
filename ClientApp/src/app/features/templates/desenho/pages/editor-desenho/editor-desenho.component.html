@@ -25,6 +25,18 @@
       </button>
     </app-aviso>
   }
+  @if (!editor.somenteLeitura() && editor.noLimiteDeComponentes()) {
+    <app-aviso class="inteira" tipo="warning">
+      O desenho chegou ao limite de 200 componentes: exclua algum para
+      inserir ou duplicar.
+    </app-aviso>
+  }
+  @if (!editor.somenteLeitura() && editor.textoExcedido()) {
+    <app-aviso class="inteira" tipo="warning">
+      O texto do cartão passa de 20 000 caracteres: o
+      rascunho não será salvo enquanto não for reduzido.
+    </app-aviso>
+  }
   @if (erros().length) {
     <app-aviso class="inteira" tipo="danger">
       @for (e of erros(); track $index) {
