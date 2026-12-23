@@ -1,7 +1,4 @@
 using System.Net;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Templates.Domain.Desenho;
 
 namespace SistemaCorrecao.Testes.Integracao.Templates;
@@ -53,7 +50,7 @@ public sealed class DesenhoTestes(ApiFixture api) : TesteDeDesenho(api)
             Assert.True(cache is { Private: true, NoStore: true }, cache.ToString());
         }
 
-        Assert.Contains("template 40: desenho salvo", await AuditoriaAsync(fabrica));
+        Assert.Contains("template 40: desenho salvo", await AuditoriaDoAdminAsync(fabrica));
     }
 
     [Fact]
@@ -207,6 +204,7 @@ public sealed class DesenhoTestes(ApiFixture api) : TesteDeDesenho(api)
             ("GET", "/desenho/previa", () => null),
             ("POST", "/desenho/renderizar", () => new { revisao = 0, motivo = "Primeira" }),
             ("POST", $"/desenho/importar-de/{meu}", () => new { revisao = 0 }),
+            ("POST", "/desenho/importar-de-arquivo", () => new { revisao = 0 }),
         ];
 
         foreach (var (metodo, rota, corpo) in rotas)
@@ -261,8 +259,11 @@ public sealed class DesenhoTestes(ApiFixture api) : TesteDeDesenho(api)
             origemMaster = "Desenho",
         }).Json(200);
 
+        // Sem recuperar o conteúdo do master (isso é de ImportarDeArquivoTestes).
         var convertido = await http
-            .Enviar("POST", $"/templates/{deArquivo}/desenho/importar-de/{deArquivo}", new { revisao = 0 })
+            .Enviar(
+                "POST", $"/templates/{deArquivo}/desenho/importar-de/{deArquivo}",
+                new { revisao = 0, recuperarConteudo = false })
             .Json(200);
 
         Assert.True(convertido.Em("importado").GetBoolean());
@@ -280,14 +281,6 @@ public sealed class DesenhoTestes(ApiFixture api) : TesteDeDesenho(api)
         Assert.DoesNotContain("agrupamento", Codigos(convertido));
         // O publicado continua valendo.
         Assert.Equal("Publicada", publicado.Texto("situacao"));
-        Assert.Contains("template 32: desenho importado", await AuditoriaAsync(fabrica));
-    }
-
-    private async Task<List<string?>> AuditoriaAsync(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> fabrica)
-    {
-        await using var escopo = fabrica.Services.CreateAsyncScope();
-        var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
-        var usuario = await db.Usuarios.Where(u => u.PublicId == Guid.Parse(M.A1.Admin.Id)).Select(u => u.Id).SingleAsync(Ct);
-        return await db.Auditoria.Where(a => a.UsuarioId == usuario).Select(a => a.Detalhe).ToListAsync(Ct);
+        Assert.Contains("template 32: desenho importado", await AuditoriaDoAdminAsync(fabrica));
     }
 }
