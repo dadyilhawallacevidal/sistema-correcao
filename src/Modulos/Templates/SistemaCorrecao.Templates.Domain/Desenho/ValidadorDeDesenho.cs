@@ -42,7 +42,7 @@ public static class ValidadorDeDesenho
     /// Muito acima do cartão maior possível (200 × 10 + flags + código): passando disso as quantidades já estão erradas
     /// e as conferências de geometria, quadráticas, são dispensadas.
     /// </summary>
-    private const int BolhasParaConferirGeometria = 6000;
+    public const int BolhasParaConferirGeometria = 6000;
 
     private const string CaracteresCirculares = "●○◯⚪⚫◉◎◍⊙⦿⭕❍";
 
