@@ -58,6 +58,9 @@ public static class ValidadorDeDesenho
 
     private const string CaracteresCirculares = "●○◯⚪⚫◉◎◍⊙⦿⭕❍";
 
+    /// <summary>Caracteres em forma de círculo, que a leitura confunde com bolha.</summary>
+    public static bool TemCaractereCircular(string texto) => texto.AsSpan().IndexOfAny(CaracteresCirculares) >= 0;
+
     private sealed record Bolha(string ElementoId, double X, double Y, bool Flag);
 
     /// <summary>Bolhas que as grades pedem, sem gerar a geometria (as quantidades vêm do usuário).</summary>
@@ -205,7 +208,7 @@ public static class ValidadorDeDesenho
                 ElementoQuadroDeFlags q => q.Itens.Select(i => i.Rotulo),
                 _ => [],
             };
-            if (textos.Any(t => t.AsSpan().IndexOfAny(CaracteresCirculares) >= 0))
+            if (textos.Any(TemCaractereCircular))
             {
                 problemas.Add(new ProblemaDeDesenho(
                     CodigosDeProblema.CaractereCircular,

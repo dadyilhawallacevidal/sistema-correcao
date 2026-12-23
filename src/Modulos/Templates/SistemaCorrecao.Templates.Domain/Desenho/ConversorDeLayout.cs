@@ -297,7 +297,11 @@ public static class ConversorDeLayout
         return quadro with { Itens = [.. quadro.Itens.Select(i => i with { Rotulo = string.Empty })] };
     }
 
-    private static bool Invade(Caixa tinta, int raio, IReadOnlyList<(double X, double Y)> bolhas, Area qr)
+    /// <summary>
+    /// Verdadeiro quando a tinta sai da página, cruza a região do QR ou entra na folga de uma bolha (com a tolerância da
+    /// conversão): o que a importação não pode criar.
+    /// </summary>
+    public static bool Invade(Caixa tinta, int raio, IReadOnlyList<(double X, double Y)> bolhas, Area qr)
     {
         // Um ponto a mais de folga: a bolha reconstruída pode andar até a tolerância.
         var folga = (ValidadorDeDesenho.FolgaAteATinta * raio) + Tolerancia;

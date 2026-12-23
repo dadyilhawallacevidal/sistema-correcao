@@ -49,7 +49,45 @@ public sealed record RecorteRecuperado(Guid ImagemId, ImagemDoDesenho Imagem);
 public sealed record ContagemRecuperada(int Textos, int Imagens, int Linhas, int Retangulos, int Ignorados);
 
 /// <summary>Aviso de uma importação (só na resposta), com os códigos do contrato <c>api-desenho-v2</c>.</summary>
-public sealed record AvisoDeImportacao(string Codigo, string Mensagem);
+public sealed record AvisoDeImportacao(string Codigo, string Mensagem)
+{
+    public static AvisoDeImportacao OcrIndisponivel { get; } = new(
+        "ocr-indisponivel", "O reconhecimento de texto não está disponível: os textos vieram como imagem.");
+
+    public static AvisoDeImportacao OcrIncompleto { get; } = new(
+        "ocr-incompleto", "Não deu tempo de reconhecer todo o texto: parte dele veio como imagem.");
+
+    public static AvisoDeImportacao RegioesExcedentes { get; } = new(
+        "regioes-excedentes", "O cartão tem regiões demais: as menores ficaram de fora.");
+
+    public static AvisoDeImportacao LimiteImagens { get; } = new(
+        "limite-imagens", "O limite de imagens do template foi atingido: ficaram as maiores.");
+
+    public static AvisoDeImportacao ConteudoDescartado { get; } = new(
+        "conteudo-descartado", "Parte do conteúdo recuperado passou dos limites do desenho e foi cortada ou descartada.");
+
+    public static AvisoDeImportacao RecuperacaoFalhou { get; } = new(
+        "recuperacao-falhou", "Não foi possível recuperar o conteúdo do cartão: veio só a geometria.");
+
+    public static AvisoDeImportacao MasterDiferente { get; } = new(
+        "master-diferente", "O master atual não é o desta versão: o conteúdo não foi recuperado.");
+
+    public static AvisoDeImportacao PerfilAlterado { get; } = new(
+        "perfil-alterado", "As flags ou o código de deficiência do cadastro mudaram desde esta versão: confira o desenho.");
+
+    public static AvisoDeImportacao ImagemAusente { get; } = new(
+        "imagem-ausente", "Uma imagem do desenho de origem não foi encontrada e ficou de fora.");
+}
+
+/// <summary>
+/// Prazos da importação (research R10): o total, o da recuperação (estourou: só a geometria) e o do reconhecimento de
+/// texto (estourou: o resto vira imagem).
+/// </summary>
+public sealed record PrazosDaImportacao(TimeSpan Total, TimeSpan Recuperacao, TimeSpan Ocr)
+{
+    public static PrazosDaImportacao Padrao { get; } =
+        new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(50), TimeSpan.FromSeconds(45));
+}
 
 public sealed record ConteudoRecuperado(
     IReadOnlyList<ElementoDoDesenho> Elementos,
