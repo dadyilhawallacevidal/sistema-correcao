@@ -1,0 +1,44 @@
+<section class="card" aria-label="Partir de um template existente">
+  <div class="card-head">
+    <h3>Partir de um template existente</h3>
+    <button type="button" class="btn btn-sm btn-ghost" (click)="fechar.emit()">Fechar</button>
+  </div>
+  <div class="card-body">
+    @if (erro()) {
+      <app-aviso tipo="danger">{{ erro() }}</app-aviso>
+    }
+    <p class="muted">
+      Com desenho, ele é copiado; sem desenho, o layout publicado é convertido (marcado como
+      "importado", sem textos nem logos).
+    </p>
+    <ul>
+      @for (t of origens(); track t.id) {
+        <li>
+          <span>
+            <strong>{{ t.codigoQr }} · {{ t.nome }}</strong>
+            <small>
+              {{ t.qtdQuestoes }} questões · {{ t.qtdAlternativas }} alternativas ·
+              {{ t.temDesenho ? 'com desenho' : 'layout publicado v' + t.versaoLayoutPublicada }}
+              @if (t.id === templateId()) {
+                · este template
+              }
+            </small>
+          </span>
+          <button
+            type="button"
+            class="btn btn-sm btn-secondary"
+            [disabled]="enviando()"
+            [attr.data-origem]="t.codigoQr"
+            (click)="usar(t)"
+          >
+            Usar
+          </button>
+        </li>
+      } @empty {
+        <li class="muted">
+          {{ origens() ? 'Nenhum template de prova com desenho ou layout publicado.' : 'Carregando…' }}
+        </li>
+      }
+    </ul>
+  </div>
+</section>

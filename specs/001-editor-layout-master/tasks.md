@@ -81,7 +81,7 @@ unidade e o teste da migração. Ao fim, a solução compila e os testes atuais 
 - [x] T042 [US1] [US3] `F/desenho/components/paleta-componentes/`: os componentes de FR-006, arrastar e soltar convertendo o ponto para a página; specs (US1.3, US3.1).
 - [x] T043 [US1] [US3] `F/desenho/components/painel-propriedades/` e `F/desenho/forms/` (classes que herdam de `FormGroup`): todas as propriedades de cada tipo, em mm quando medida e gravadas em pontos inteiros, mais o raio (14..44) e o traço do cartão; specs (US1.3, US3.1).
 - [x] T044 [US2] [US3] `F/desenho/components/lista-problemas/`: problemas do servidor e destaque do componente, aviso de logo indisponível (US2.4, US3.3); specs.
-- [ ] T045 [US4] `F/desenho/components/partir-de-template/`: lista templates Prova com desenho ou layout publicado (inclusive o próprio), confirma substituição quando há componentes, mostra a recusa (US4.1, US4.4, US4.5); specs.
+- [x] T045 [US4] `F/desenho/components/partir-de-template/`: lista templates Prova com desenho ou layout publicado (inclusive o próprio), confirma substituição quando há componentes, mostra a recusa (US4.1, US4.4, US4.5); specs.
 - [ ] T046 [US1] [US2] [US3] `F/desenho/pages/editor-desenho/` e `F/templates.routes.ts` (rota `:id/desenho`): carregar, salvar com conflito, confirmar saída com alteração, prévia do servidor, "Renderizar e extrair" com acompanhamento do job e atalho para a prévia da versão, marca "importado", somente leitura para Operador; specs (US1.1, US1.3, US1.4, US3.7).
 
 **Checkpoint**: `npm test` e `npm run build` verdes (orçamento de estilos respeitado).
