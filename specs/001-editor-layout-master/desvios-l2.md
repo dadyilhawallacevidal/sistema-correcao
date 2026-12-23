@@ -11,6 +11,21 @@ ou além deles, para o L3/L4 e para a revisão.
 - **`VersaoLayout.SuperadoPeloMaster` ignora versões de origem `Desenho`:** um rascunho desenhado tem o próprio
   master e continua publicável depois de outro master ser promovido (caso de borda "rascunho antigo").
 
+## Achados da revisão do L1, aplicados neste lote
+
+Mudam arquivos do L1 (`Domain/Desenho/*`, `Infra/Desenho/*`):
+
+- **Esquema do desenho:** as chaves passam a diferenciar maiúsculas (a chave em outra caixa é ignorada, como
+  qualquer chave desconhecida) e chave repetida é recusada. O que só o leitor de JSON vê (`tipo` repetido, `$id`,
+  `$ref`, surrogate isolado) vira 400 no campo `documento`. Caracteres de controle são recusados no texto, menos
+  `\n`, `\r` e `\t`.
+- **Ajuste do contrato na conferência de anéis:** além dos textos, são ignorados os anéis achados nas caixas do
+  número da questão, da letra do cabeçalho e do rótulo de flag, que o próprio sistema desenha (o "A" de "Ausente"
+  virava `anel-nao-previsto`).
+- **Limite do logo:** só vale como logo o PNG ou JPEG legível de até 4000 × 4000 pixels; acima disso o desenho
+  acusa `logo-indisponivel`. A orientação EXIF do JPEG é aplicada.
+- **`LerGeometria`:** layout sem largura do master, QR ou listas de bolhas lança `InvalidDataException`.
+
 ## Comportamento que o contrato não detalha
 
 - **Template sem desenho possível** (não é `Prova` ou versão sem perfil): **todos** os endpoints de desenho

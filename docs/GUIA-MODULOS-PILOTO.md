@@ -57,7 +57,14 @@ dotnet ef migrations add <Modulo>_Inicial --context AppDbContext \
 
 - O nome leva o prefixo do módulo. Enquanto não integrar, mantenha **uma** migração: mudou o modelo, apague `Migracoes/<Modulo>`, restaure o snapshot (`git checkout -- src/SistemaCorrecao.Infra.Dados/Migracoes/AppDbContextModelSnapshot.cs`) e gere de novo.
 - `--startup-project` na Api é obrigatório (é ela que tem os assemblies dos módulos).
-- **A migração `Templates_Desenho` tem SQL de dados escrito à mão** (preenche `qtd_flags` e `qtd_codigo_deficiencia` dos templates existentes conforme a versão do `.txt`). Se ela for gerada de novo, recoloque o SQL: o `dotnet ef` não o recria, e `MigracaoDoDesenhoTestes` falha sem ele.
+- **A migração `Templates_Desenho` tem SQL de dados escrito à mão** (preenche `qtd_flags` e `qtd_codigo_deficiencia` dos templates existentes conforme a versão do `.txt`). Se ela for gerada de novo, recoloque o SQL: o `dotnet ef` não o recria, e `MigracaoDoDesenhoTestes` falha sem ele. O SQL, no fim do `Up`:
+
+  ```sql
+  UPDATE template SET
+    qtd_flags = CASE COALESCE(versao_txt, '1.2') WHEN '1.1' THEN 2 ELSE 4 END,
+    qtd_codigo_deficiencia = CASE COALESCE(versao_txt, '1.2') WHEN '1.2' THEN 10 WHEN '1.3' THEN 12 ELSE 0 END
+  WHERE COALESCE(versao_txt, '1.2') IN ('1.0', '1.1', '1.2', '1.3', '1.4');
+  ```
 - O `ModelSnapshot` é um só. Trabalhe num `git worktree` próprio (`git worktree add ...` e, dentro dele, `git submodule update --init`). Na integração o snapshot conflita: fica o da `main` e a migração de cada módulo é **gerada de novo**, uma após a outra. Por isso não edite a migração à mão (se precisar, avise).
 
 ## 4. API
