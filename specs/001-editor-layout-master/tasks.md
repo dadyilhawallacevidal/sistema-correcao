@@ -71,7 +71,7 @@ unidade e o teste da migração. Ao fim, a solução compila e os testes atuais 
 
 **Meta**: editor completo no modo mock. **Independente**: `npm test` e `npm run start:mock`.
 
-- [ ] T035 `ClientApp/package.json` e `package-lock.json`: `@angular/cdk` ^22.3.
+- [x] T035 `ClientApp/package.json` e `package-lock.json`: `@angular/cdk` ^22.3.
 - [ ] T036 [P] [US1] `F/models/desenho.model.ts` (todos os tipos e campos de contracts/desenho-v1.md e api-desenho.md), campos novos em `F/models/templates.model.ts` e `RenderizarDesenho` em `C/shared/models/job.model.ts`.
 - [ ] T037 [US1] [US4] `F/desenho/services/desenho.service.ts` e spec: os cinco endpoints.
 - [ ] T038 [US1] [US2] [US4] `C/mock/piloto/desenhos.mock.ts` (novo), `index.ts`, `templates.mock.ts` e `jobs.mock.ts`: endpoints, erros, revisão, problemas principais, job de renderização, publicação da versão desenhada, recusas por origem e quantidades padrão do template desenhado.
