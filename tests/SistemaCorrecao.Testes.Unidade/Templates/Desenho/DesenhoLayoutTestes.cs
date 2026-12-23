@@ -14,7 +14,7 @@ public sealed class DesenhoLayoutTestes
     {
         var desenho = new DesenhoLayout(5);
 
-        Assert.Equal((5L, 0, 1, false), (desenho.TemplateId, desenho.Revisao, desenho.VersaoEsquema, desenho.Importado));
+        Assert.Equal((5L, 0, 2, false), (desenho.TemplateId, desenho.Revisao, desenho.VersaoEsquema, desenho.Importado));
         Assert.Empty(desenho.Documento.Elementos);
         Assert.Null(desenho.ImportadoDeTemplateId);
     }
@@ -29,6 +29,16 @@ public sealed class DesenhoLayoutTestes
 
         Assert.Equal(2, desenho.Revisao);
         Assert.Empty(desenho.Documento.Elementos);
+    }
+
+    [Fact]
+    public void Salvar_DocumentoNaVersao1_DeveGravarNaVersao2()
+    {
+        var desenho = new DesenhoLayout(5);
+
+        desenho.Salvar(DesenhosDeTeste.Padrao() with { VersaoEsquema = 1 }, 0);
+
+        Assert.Equal((2, 2), (desenho.VersaoEsquema, desenho.Documento.VersaoEsquema));
     }
 
     [Theory]

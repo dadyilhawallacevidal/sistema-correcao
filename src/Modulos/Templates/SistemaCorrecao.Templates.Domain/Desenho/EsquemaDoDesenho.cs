@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -10,7 +11,7 @@ namespace SistemaCorrecao.Templates.Domain.Desenho;
 public sealed record ResultadoDoEsquema(DocumentoDesenho? Documento, IReadOnlyDictionary<string, string> Erros);
 
 /// <summary>
-/// Esquema do documento do desenho (contrato <c>desenho-v1</c>): tipos (inteiros), faixas, ids e polimorfismo por
+/// Esquema do documento do desenho (contratos <c>desenho-v1</c> e <c>desenho-v2</c>): tipos (inteiros), faixas, ids e polimorfismo por
 /// <c>tipo</c>. Campos desconhecidos são ignorados. O que é regra de leitura fica no <see cref="ValidadorDeDesenho"/>.
 /// </summary>
 public static partial class EsquemaDoDesenho
@@ -64,11 +65,36 @@ public static partial class EsquemaDoDesenho
         }
     }
 
+    /// <summary>Promove a versão 1, normaliza o que o contrato manda e descarta o que não vale para o tipo do fundo.</summary>
     private static DocumentoDesenho Completar(DocumentoDesenho documento)
-        => documento.Bolha is null ? documento with { Bolha = new BolhaDoDesenho() } : documento;
+        => documento with
+        {
+            VersaoEsquema = DocumentoDesenho.VersaoAtual,
+            Bolha = documento.Bolha ?? new BolhaDoDesenho(),
+            Pagina = documento.Pagina with { Fundo = Normalizar(documento.Pagina.Fundo) },
+            Elementos = [.. documento.Elementos.Select(Normalizar)],
+        };
+
+    private static FundoDaPagina? Normalizar(FundoDaPagina? fundo) => fundo?.Tipo switch
+    {
+        TipoDeFundo.Cor => new FundoDaPagina(TipoDeFundo.Cor, fundo.Cor?.ToLowerInvariant()),
+        TipoDeFundo.Imagem => new FundoDaPagina(
+            TipoDeFundo.Imagem, ImagemId: fundo.ImagemId, Opacidade: fundo.Opacidade ?? FundoDaPagina.OpacidadePadrao),
+        _ => null,
+    };
+
+    private static ElementoDoDesenho Normalizar(ElementoDoDesenho elemento) => elemento switch
+    {
+        ElementoTexto t => t with { Cor = t.Cor.ToLowerInvariant() },
+        ElementoCaixaDeTexto c => c with { Cor = c.Cor.ToLowerInvariant() },
+        _ => elemento,
+    };
 
     [GeneratedRegex(@"\A[A-Za-z0-9_-]{1,40}\z", RegexOptions.None, matchTimeoutMilliseconds: LimiteRegex.Milissegundos)]
     private static partial Regex FormatoDoId();
+
+    [GeneratedRegex(@"\A#[0-9a-fA-F]{6}\z", RegexOptions.None, matchTimeoutMilliseconds: LimiteRegex.Milissegundos)]
+    private static partial Regex FormatoDaCor();
 
     private sealed class Leitor
     {
@@ -84,13 +110,15 @@ public static partial class EsquemaDoDesenho
                 return;
             }
 
-            Inteiro(documento, caminho, "versaoEsquema", DocumentoDesenho.VersaoAtual, DocumentoDesenho.VersaoAtual);
+            Inteiro(documento, caminho, "versaoEsquema", DocumentoDesenho.VersaoMinima, DocumentoDesenho.VersaoAtual);
             if (Propriedade(documento, caminho, "pagina", out var pagina) && Objeto(pagina, $"{caminho}.pagina"))
             {
                 var largura = DocumentoDesenho.PaginaA4.Largura;
                 var altura = DocumentoDesenho.PaginaA4.Altura;
                 Inteiro(pagina, $"{caminho}.pagina", "largura", largura, largura);
                 Inteiro(pagina, $"{caminho}.pagina", "altura", altura, altura);
+                Fundo(pagina, $"{caminho}.pagina.fundo");
+                Marca(pagina, $"{caminho}.pagina.marcaDagua");
             }
 
             if (documento.TryGetProperty("bolha", out var bolha))
@@ -115,6 +143,105 @@ public static partial class EsquemaDoDesenho
             if (proporcao is < BolhaDoDesenho.ProporcaoMinima or > BolhaDoDesenho.ProporcaoMaxima)
             {
                 Erros.TryAdd($"{caminho}.espessura", "A espessura deve ficar entre 6% e 25% do raio.");
+            }
+        }
+
+        private void Fundo(JsonElement pagina, string caminho)
+        {
+            if (!pagina.TryGetProperty("fundo", out var fundo) || fundo.ValueKind == JsonValueKind.Null
+                || !Objeto(fundo, caminho) || !Propriedade(fundo, caminho, "tipo", out var tipo))
+            {
+                return;
+            }
+
+            Opcao(fundo, caminho, "tipo", ["nenhum", "cor", "imagem"], obrigatorio: true);
+            var valor = tipo.ValueKind == JsonValueKind.String ? tipo.GetString() : null;
+            if (valor == "cor")
+            {
+                Cor(fundo, caminho, "cor", obrigatorio: true);
+            }
+            else
+            {
+                TipoDoQueNaoSeAplica(fundo, caminho, "cor", JsonValueKind.String);
+            }
+
+            if (valor == "imagem")
+            {
+                IdDeImagem(fundo, caminho);
+                Decimal(fundo, caminho, "opacidade", 0, FundoDaPagina.OpacidadeMaxima);
+            }
+            else
+            {
+                TipoDoQueNaoSeAplica(fundo, caminho, "imagemId", JsonValueKind.String);
+                TipoDoQueNaoSeAplica(fundo, caminho, "opacidade", JsonValueKind.Number);
+            }
+        }
+
+        /// <summary>Campo que o tipo do fundo ignora: o valor não importa, mas o tipo tem de ser legível.</summary>
+        private void TipoDoQueNaoSeAplica(JsonElement objeto, string caminho, string nome, JsonValueKind tipo)
+        {
+            if (objeto.TryGetProperty(nome, out var valor) && valor.ValueKind != JsonValueKind.Null && valor.ValueKind != tipo)
+            {
+                Erros[$"{caminho}.{nome}"] = "Valor inválido.";
+            }
+        }
+
+        private void Marca(JsonElement pagina, string caminho)
+        {
+            if (!pagina.TryGetProperty("marcaDagua", out var marca) || marca.ValueKind == JsonValueKind.Null
+                || !Objeto(marca, caminho))
+            {
+                return;
+            }
+
+            IdDeImagem(marca, caminho);
+            Decimal(marca, caminho, "opacidade", MarcaDagua.OpacidadeMinima, MarcaDagua.OpacidadeMaxima);
+            InteiroOpcional(marca, caminho, "escala", MarcaDagua.EscalaMinima, MarcaDagua.EscalaMaxima);
+            InteiroOpcional(marca, caminho, "rotacao", -MarcaDagua.RotacaoMaxima, MarcaDagua.RotacaoMaxima);
+            if (marca.TryGetProperty("centro", out var centro) && centro.ValueKind != JsonValueKind.Null
+                && Objeto(centro, $"{caminho}.centro"))
+            {
+                Inteiro(centro, $"{caminho}.centro", "x", 0, DocumentoDesenho.PaginaA4.Largura);
+                Inteiro(centro, $"{caminho}.centro", "y", 0, DocumentoDesenho.PaginaA4.Altura);
+            }
+        }
+
+        private void IdDeImagem(JsonElement objeto, string caminho)
+        {
+            if (Propriedade(objeto, caminho, "imagemId", out var valor)
+                && (valor.ValueKind != JsonValueKind.String || !Guid.TryParseExact(valor.GetString(), "D", out _)))
+            {
+                Erros[$"{caminho}.imagemId"] = "Informe o identificador de uma imagem do template.";
+            }
+        }
+
+        private void Cor(JsonElement objeto, string caminho, string nome, bool obrigatorio)
+        {
+            if (!obrigatorio && !objeto.TryGetProperty(nome, out _))
+            {
+                return;
+            }
+
+            if (Propriedade(objeto, caminho, nome, out var valor)
+                && (valor.ValueKind != JsonValueKind.String || !FormatoDaCor().IsMatch(valor.GetString()!)))
+            {
+                Erros[$"{caminho}.{nome}"] = "Use uma cor no formato #rrggbb.";
+            }
+        }
+
+        /// <summary>Número decimal opcional com até duas casas.</summary>
+        private void Decimal(JsonElement objeto, string caminho, string nome, double minimo, double maximo)
+        {
+            if (!objeto.TryGetProperty(nome, out var valor))
+            {
+                return;
+            }
+
+            if (valor.ValueKind != JsonValueKind.Number || !valor.TryGetDecimal(out var numero)
+                || decimal.Round(numero, 2) != numero || numero < (decimal)minimo || numero > (decimal)maximo)
+            {
+                Erros[$"{caminho}.{nome}"] = string.Create(
+                    CultureInfo.InvariantCulture, $"Use um valor de {minimo} a {maximo}, com até 2 casas.");
             }
         }
 
@@ -193,6 +320,12 @@ public static partial class EsquemaDoDesenho
                 case "Logo":
                     Tamanho(elemento, caminho, 1, MedidaMaxima);
                     Opcao(elemento, caminho, "dono", [nameof(DonoDoLogo.Cliente), nameof(DonoDoLogo.Empresa)], obrigatorio: true);
+                    break;
+                case "Imagem":
+                    Tamanho(elemento, caminho, 1, MedidaMaxima);
+                    IdDeImagem(elemento, caminho);
+                    Decimal(elemento, caminho, "opacidade", ElementoImagem.OpacidadeMinima, 1);
+                    Logico(elemento, caminho, "manterProporcao");
                     break;
                 case "CampoAluno":
                     Tamanho(elemento, caminho, 1, MedidaMaxima);
@@ -278,6 +411,10 @@ public static partial class EsquemaDoDesenho
 
             Inteiro(elemento, caminho, "tamanhoFonte", 6, 72);
             Logico(elemento, caminho, "negrito");
+            Logico(elemento, caminho, "italico");
+            Logico(elemento, caminho, "sublinhado");
+            Opcao(elemento, caminho, "familia", [.. FamiliasDeFonte.Todas], obrigatorio: false);
+            Cor(elemento, caminho, "cor", obrigatorio: false);
             Opcao(elemento, caminho, "alinhamento", ["esquerda", "centro", "direita"], obrigatorio: false);
         }
 
