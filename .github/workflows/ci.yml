@@ -26,10 +26,14 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      # Os testes desenham com as fontes da imagem e, no adaptador do OCR, rodam o tesseract de verdade.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-dejavu-core fonts-dejavu-extra fonts-liberation tesseract-ocr tesseract-ocr-por
       - run: dotnet restore SistemaCorrecao.slnx
       - run: dotnet build SistemaCorrecao.slnx --no-restore --configuration Release
       - name: Testes de unidade
         run: dotnet test --project tests/SistemaCorrecao.Testes.Unidade --no-build --configuration Release
+      - name: Master idêntico ao da 0.3.0 (no contêiner das fontes da imagem)
+        run: tests/SistemaCorrecao.Testes.Unidade/Templates/Desenho/hash-no-conteiner.sh
       - name: Testes de integração (PostgreSQL via Testcontainers)
         run: dotnet test --project tests/SistemaCorrecao.Testes.Integracao --no-build --configuration Release
 
