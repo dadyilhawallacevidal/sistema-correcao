@@ -70,14 +70,18 @@ internal static class CartaoSintetico
     private static readonly DesenhistaDeMaster Desenhista = new();
 
     /// <summary>Exige que o desenho passe em todas as regras e devolve o que a renderização produz.</summary>
-    public static CartaoRenderizado Renderizar(DocumentoDesenho documento, Template template)
+    public static CartaoRenderizado Renderizar(
+        DocumentoDesenho documento, Template template, ImagensDoDesenho? imagens = null)
     {
         var perfil = template.PerfilEfetivo();
-        var caixas = Desenhista.MedirTextos(documento);
-        Assert.Empty(ValidadorDeDesenho.Validar(documento, template, perfil, caixas));
+        imagens ??= ImagensDoDesenho.Nenhuma;
+        var caixas = Desenhista.MedirTextos(documento, imagens: imagens);
+        var dimensoes = imagens.PorId.ToDictionary(p => p.Key, p => new DimensoesDeImagem(p.Value.Largura, p.Value.Altura));
+        Assert.Empty(ValidadorDeDesenho.Validar(
+            documento, template, perfil, caixas, dimensoes, Desenhista.MedirFundo(documento, imagens)));
         Assert.Null(Motor.VerificarAgrupamento(documento, template.QtdAlternativas));
 
-        var master = Desenhista.Desenhar(documento, perfil, LogosDoDesenho.Nenhum);
+        var master = Desenhista.Desenhar(documento, perfil, LogosDoDesenho.Nenhum, imagens: imagens);
         var geometria = GeometriaDoDesenho.Bolhas(documento, perfil);
         var json = Motor.SerializarLayout("1", template.VersaoTxtEfetiva, geometria);
         var layout = TemplateLayoutJson.Desserializar(json) with { ReferenciaPng = Motor.GerarReferencia(master.Png) };
@@ -88,7 +92,8 @@ internal static class CartaoSintetico
 
     /// <summary>Marca, imprime o QR e os dados do aluno, digitaliza e lê; falha se algo lido difere do marcado.</summary>
     public static void LerEConferir(
-        CartaoRenderizado cartao, DocumentoDesenho documento, Preenchimento marcas, Digitalizacao digitalizacao)
+        CartaoRenderizado cartao, DocumentoDesenho documento, Preenchimento marcas, Digitalizacao digitalizacao,
+        bool semRevisao = false)
     {
         using var leitor = new OmrReader(new OpcoesLeitura());
 
@@ -102,6 +107,12 @@ internal static class CartaoSintetico
             .Select(r => $"{r.Numero}: '{r.Lido}' [{string.Join(' ', r.Marcas.Select(m => $"{m.Preenchimento:0.00}"))}]")
             .ToList();
         Assert.True(erradas.Count == 0, $"{erradas.Count} questões erradas ({string.Join("; ", erradas.Take(8))}). {contexto}");
+        Assert.DoesNotContain(
+            leitura.Respostas.SelectMany(r => r.Marcas)
+                .Concat(leitura.CodigoDeficiencia?.Marcas ?? [])
+                .Concat(leitura.MarcasFlags?.Values ?? []),
+            m => m.ForaDaBolha);
+        Assert.False(semRevisao && leitura.RequerRevisao, contexto);
         Assert.Equal(cartao.Geometria.Questoes.Count, leitura.Respostas.Count);
         Assert.Equal(
             cartao.Geometria.Flags.ToDictionary(f => f.Nome, f => marcas.Flags.Contains(f.Nome)),

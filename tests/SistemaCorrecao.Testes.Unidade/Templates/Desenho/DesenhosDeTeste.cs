@@ -85,7 +85,7 @@ internal static class DesenhosDeTeste
                         "avisos", 800, 850, 1400, 150, 3, "Instruções: não rasure, não dobre e use caneta azul ou preta.",
                         9, Negrito: true, Alinhamento: AlinhamentoDoTexto.Centro),
                     new ElementoRetangulo("faixa", 800, 1010, 1400, 40, 2, PreenchimentoDoRetangulo.Cinza),
-                    new ElementoLogo("lg", 2000, 2900, 200, 200, DonoDoLogo.Cliente),
+                    new ElementoLogo("lg", 900, 1060, 200, 200, DonoDoLogo.Cliente),
                     new ElementoGradeDeQuestoes(
                         "g1", 380, 1400, 3, 20, 1, 5, 90, 90, 700, LetraNaBolha: true, CabecalhoDeLetras: true),
                     Flags(x: 300, y: 900),

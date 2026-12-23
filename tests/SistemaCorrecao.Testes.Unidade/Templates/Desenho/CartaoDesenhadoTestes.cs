@@ -1,7 +1,10 @@
 using System.Diagnostics;
+using OpenCvSharp;
 using SistemaCorrecao.Compartilhado.Dominio;
+using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Domain;
 using SistemaCorrecao.Templates.Domain.Desenho;
+using SistemaCorrecao.Templates.Infra.Desenho;
 using Xunit;
 
 namespace SistemaCorrecao.Testes.Unidade.Templates.Desenho;
@@ -203,6 +206,61 @@ public sealed class CartaoDesenhadoTestes
         var marcas = Preenchimento.Variado(cartao.Geometria);
 
         Assert.All(EscalasIntermediarias, d => CartaoSintetico.LerEConferir(cartao, documento, marcas, d));
+    }
+
+    /// <summary>A folha deslocada 4 pontos e girada 1 grau, em tons de cinza e em preto e branco (US3.3, SC-004).</summary>
+    private static readonly Digitalizacao[] SobreFundoEscuro =
+    [
+        .. new Digitalizacao[] { new(1.0, 1, 4, 4), new(1.0, -1, -4, -4), new(1.0, 1, -4, 4), new(1.0, -1, 4, -4) }
+            .SelectMany(d => new[] { d, d with { Binaria = false } }),
+    ];
+
+    [Theory]
+    [InlineData("referencia-basico")]
+    [InlineData("referencia-grade-dupla")]
+    [InlineData("referencia-flags-codigo")]
+    public void Le_sobre_o_fundo_composto_mais_escuro_aceito(string nome)
+    {
+        var (referencia, template) = DesenhosDeTeste.Referencia(nome);
+        var (documento, imagens) = ComFundoEscuro(referencia);
+
+        var cartao = CartaoSintetico.Renderizar(documento, template, imagens);
+
+        // O fundo é mesmo o mais escuro que o validador deixa passar (mínimo 153).
+        Assert.InRange(
+            new DesenhistaDeMaster().MedirFundo(documento, imagens),
+            ValidadorDeDesenho.CinzaMinimoDoFundo, ValidadorDeDesenho.CinzaMinimoDoFundo + 4);
+
+        // O rodapé curto do terceiro desenho é cortado de propósito no fixture; nada que a conferência acuse é aceito.
+        Assert.All(cartao.Avisos, a => Assert.Equal("texto-cortado", a.Codigo));
+        Assert.All(cartao.Geometria.Circulos(), p => Assert.Contains(
+            cartao.Detectados, d => Math.Sqrt(Math.Pow(d.X - p.X, 2) + Math.Pow(d.Y - p.Y, 2)) <= 2));
+        Assert.All(
+            SobreFundoEscuro,
+            d =>
+            {
+                CartaoSintetico.LerEConferir(cartao, documento, Preenchimento.Variado(cartao.Geometria), d, semRevisao: true);
+                CartaoSintetico.LerEConferir(cartao, documento, Preenchimento.Nenhum, d, semRevisao: true);
+            });
+    }
+
+    /// <summary>Imagem de fundo preta a 0,2 sob marca d'água preta a 0,24 do tamanho da largura da folha.</summary>
+    private static (DocumentoDesenho, ImagensDoDesenho) ComFundoEscuro(DocumentoDesenho documento)
+    {
+        var id = Guid.Parse("0f000000-0000-0000-0000-000000000001");
+        using var preta = new Mat(877, 620, MatType.CV_8UC1, Scalar.All(0));
+        Cv2.ImEncode(".png", preta, out var png);
+
+        return (
+            documento with
+            {
+                Pagina = documento.Pagina with
+                {
+                    Fundo = new FundoDaPagina(TipoDeFundo.Imagem, ImagemId: id, Opacidade: 0.2),
+                    MarcaDagua = new MarcaDagua(id, 0.24, Escala: 100),
+                },
+            },
+            new ImagensDoDesenho(new Dictionary<Guid, ImagemDoDesenho> { [id] = new(png, 620, 877) }));
     }
 
     [Fact]

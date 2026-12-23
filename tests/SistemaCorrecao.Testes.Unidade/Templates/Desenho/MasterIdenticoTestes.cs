@@ -17,7 +17,7 @@ public sealed class MasterIdenticoTestes
     private static readonly Dictionary<string, string> Hashes = new(StringComparer.Ordinal)
     {
         ["referencia-basico"] = "f62213aeea1d0aeb314fdedbdce1f0dbb35ce3e5c18ab598d04962e93768b5ee",
-        ["referencia-grade-dupla"] = "c6217c526772e1af11aab07751e1b3e2c6ddb6099a2a2435d906430b65fd0628",
+        ["referencia-grade-dupla"] = "d1eda66f51ecb3d92152c0296f3b7997026511946c10de9120eaeac0e4456e88",
         ["referencia-flags-codigo"] = "80090621b5b88dd09bcdf5d2903b6b26ef4f13996f66b01810234267225aca99",
     };
 
