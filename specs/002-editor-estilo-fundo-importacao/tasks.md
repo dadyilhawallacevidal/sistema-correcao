@@ -61,7 +61,7 @@ Abreviações: `T/` = `src/Modulos/Templates/SistemaCorrecao.Templates.`, `TU/` 
 
 **Independente**: `npm test`, `npm run build` (sem rede externa) e `npm run start:mock`.
 
-- [ ] T028 [US1] [US4] `F/models/desenho.model.ts`, `F/models/templates.model.ts`, `D/services/desenho.service.ts` + `.spec.ts` (imagens: listar, enviar, apagar, blob; importar-de-arquivo) e `ClientApp/proxy.conf.json` (`/fontes`).
+- [x] T028 [US1] [US4] `F/models/desenho.model.ts`, `F/models/templates.model.ts`, `D/services/desenho.service.ts` + `.spec.ts` (imagens: listar, enviar, apagar, blob; importar-de-arquivo) e `ClientApp/proxy.conf.json` (`/fontes`).
 - [ ] T029 [US1] [US4] `C/mock/piloto/desenhos.mock.ts`, `templates.mock.ts`, `problemas-desenho.mock.ts`, `desenho-png.mock.ts`, `index.ts` e `desenhos.mock.spec.ts`: rotas novas, promoção v1→v2, problemas novos, aviso `bloqueante` e `conferencia-reprovada`, `limite-imagens`.
 - [ ] T030 [US2] `ClientApp/src/styles.scss` (`@font-face` com `url('/fontes/…')`), `D/utils/primitivas.ts` e `geometria.ts` + specs (família, estilos, cor, sublinhado, fator de largura); criar `ClientApp/src/assets/familias-de-fonte.json` (novo), importado pelo editor (`resolveJsonModule` em `ClientApp/tsconfig.json`), com vitest que confere a lista do editor com ele; se o build tentar resolver `/fontes`, registrar por `FontFace` em TypeScript (US2.1, FR-003).
 - [ ] T031 [US2] [US4] `D/forms/propriedades.form.ts` + `.spec.ts` e `D/components/painel-propriedades/*`: estilo do texto; opacidade e proporção da imagem. [FR-002, FR-009]

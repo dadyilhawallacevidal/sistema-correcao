@@ -37,7 +37,7 @@ export interface ContextoDoCartao {
 }
 
 export const documentoVazio = (): DocumentoDesenho => ({
-  versaoEsquema: 1,
+  versaoEsquema: 2,
   pagina: { largura: LARGURA_PAGINA, altura: ALTURA_PAGINA },
   bolha: { raio: 23, espessura: 3 },
   elementos: [],

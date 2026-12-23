@@ -5,7 +5,7 @@ import { DocumentoDesenho } from '../../models/desenho.model';
 import { DesenhoService } from './desenho.service';
 
 const documento: DocumentoDesenho = {
-  versaoEsquema: 1,
+  versaoEsquema: 2,
   pagina: { largura: 2480, altura: 3508 },
   bolha: { raio: 23, espessura: 3 },
   elementos: [],
@@ -52,5 +52,30 @@ describe('DesenhoService', () => {
     const pedido = http.expectOne('/api/v1/templates/t1/desenho/importar-de/t2').request;
     expect(pedido.method).toBe('POST');
     expect(pedido.body).toEqual({ revisao: 0 });
+  });
+
+  it('lists, sends, reads and deletes the images of a template', () => {
+    service.imagens('t1').subscribe();
+    expect(http.expectOne('/api/v1/templates/t1/desenho/imagens').request.method).toBe('GET');
+
+    service.enviarImagem('t1', new File(['x'], 'logo.png', { type: 'image/png' })).subscribe();
+    const envio = http.expectOne('/api/v1/templates/t1/desenho/imagens').request;
+    expect(envio.method).toBe('POST');
+    expect((envio.body as FormData).get('arquivo')).toBeInstanceOf(File);
+
+    service.imagem('t1', 'i1').subscribe();
+    const leitura = http.expectOne('/api/v1/templates/t1/desenho/imagens/i1').request;
+    expect(leitura.method).toBe('GET');
+    expect(leitura.responseType).toBe('blob');
+
+    service.apagarImagem('t1', 'i1').subscribe();
+    expect(http.expectOne('/api/v1/templates/t1/desenho/imagens/i1').request.method).toBe('DELETE');
+  });
+
+  it('brings a card sent as a file into the editor', () => {
+    service.importarDeArquivo('t1', { revisao: 0, recuperarConteudo: false }).subscribe();
+    const pedido = http.expectOne('/api/v1/templates/t1/desenho/importar-de-arquivo').request;
+    expect(pedido.method).toBe('POST');
+    expect(pedido.body).toEqual({ revisao: 0, recuperarConteudo: false });
   });
 });

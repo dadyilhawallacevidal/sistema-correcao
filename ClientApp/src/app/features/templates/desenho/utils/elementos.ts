@@ -2,6 +2,8 @@
 import {
   CampoDoAluno,
   DonoDoLogo,
+  EstiloDoTexto,
+  ImagemDoDesenho,
   Elemento,
   ElementoGradeDeQuestoes,
   PerfilDoDesenho,
@@ -63,7 +65,19 @@ export const NOME_DO_TIPO: Record<TipoElemento, string> = {
   GradeDeQuestoes: 'Grade de questões',
   QuadroDeFlags: 'Quadro de flags',
   CodigoDeficiencia: 'Código de deficiência',
+  Imagem: 'Imagem',
 };
+
+export const ESTILO_PADRAO: Readonly<EstiloDoTexto> = {
+  familia: 'DejaVu Sans',
+  negrito: false,
+  italico: false,
+  sublinhado: false,
+  cor: '#000000',
+};
+
+/** Maior lado, em pontos, de uma imagem recém-inserida. */
+const LADO_DA_IMAGEM_NOVA = 600;
 
 /** Rótulo sugerido para os nomes de flag das versões do .txt; o texto impresso é livre. */
 const ROTULO_DA_FLAG: Record<string, string> = {
@@ -100,6 +114,8 @@ export interface ItemDaPaleta {
   tipo: TipoElemento;
   campo?: CampoDoAluno;
   dono?: DonoDoLogo;
+  /** Só `Imagem`: a escolhida no painel de imagens. */
+  imagem?: Pick<ImagemDoDesenho, 'imagemId' | 'largura' | 'altura'>;
 }
 
 const item = (chave: string, tipo: TipoElemento, extra: Partial<ItemDaPaleta> = {}) => ({
@@ -255,7 +271,7 @@ export function elementoNovo(
         espessura: 3,
         texto: 'Preencha toda a bolha com caneta preta.',
         tamanhoFonte: 10,
-        negrito: false,
+        ...ESTILO_PADRAO,
         alinhamento: 'esquerda',
       };
     case 'Linha':
@@ -268,10 +284,24 @@ export function elementoNovo(
         altura: 140,
         texto: 'Cartão-resposta',
         tamanhoFonte: 16,
+        ...ESTILO_PADRAO,
         negrito: true,
         alinhamento: 'centro',
       };
     case 'Logo':
       return { ...base, tipo: 'Logo', largura: 500, altura: 200, dono: escolhido.dono ?? 'Cliente' };
+    case 'Imagem': {
+      const { imagemId, largura, altura } = escolhido.imagem!;
+      const fator = Math.min(1, LADO_DA_IMAGEM_NOVA / Math.max(largura, altura));
+      return {
+        ...base,
+        tipo: 'Imagem',
+        imagemId,
+        largura: Math.max(LIMITES.minimoDaCaixa, Math.round(largura * fator)),
+        altura: Math.max(LIMITES.minimoDaCaixa, Math.round(altura * fator)),
+        opacidade: 1,
+        manterProporcao: true,
+      };
+    }
   }
 }
