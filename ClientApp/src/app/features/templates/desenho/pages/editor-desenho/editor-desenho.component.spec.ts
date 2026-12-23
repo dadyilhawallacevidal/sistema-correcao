@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { firstValueFrom, throwError } from 'rxjs';
+import { firstValueFrom, map, throwError } from 'rxjs';
 import { DialogoService } from '@shared/services/dialogo.service';
+import { JobService } from '@shared/services/job.service';
 import {
   GESTOR,
   atualizar,
@@ -40,8 +41,9 @@ describe('EditorDesenhoComponent', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  async function abrir(email = GESTOR, cliente?: string) {
+  async function abrir(email = GESTOR, cliente?: string, antes: () => Promise<unknown> = async () => {}) {
     await entrar(email, cliente);
+    await antes();
     fixture = await renderizar(EditorDesenhoComponent, { id });
     await atualizar(fixture);
     editor = fixture.debugElement.injector.get(EditorDesenho);
@@ -61,6 +63,9 @@ describe('EditorDesenhoComponent', () => {
   }
 
   const gravado = () => firstValueFrom(TestBed.inject(DesenhoService).obter(id));
+
+  /** Os componentes que um desenho sem problemas precisa ter neste template. */
+  const OBRIGATORIOS = ['qr', 'nome', 'matricula', 'turma', 'unidade', 'grade', 'flags'];
 
   const tecla = (key: string, extra: KeyboardEventInit = {}) =>
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...extra }));
@@ -183,9 +188,7 @@ describe('EditorDesenhoComponent', () => {
 
   /** Monta um desenho sem problemas e manda salvar e renderizar pela tela, até o job acabar. */
   async function renderizarPelaTela(motivo: string, aoPedir: () => void = () => undefined) {
-    for (const chave of ['qr', 'nome', 'matricula', 'turma', 'unidade', 'grade', 'flags']) {
-      editor.inserir(item(chave));
-    }
+    for (const chave of OBRIGATORIOS) editor.inserir(item(chave));
     await atualizar(fixture);
     await comTimersFalsos(async () => {
       botao(tela, 'Renderizar e extrair').click();
@@ -272,6 +275,101 @@ describe('EditorDesenhoComponent', () => {
     editor.inserir(item('texto'));
     await atualizar(fixture);
     expect(textoDe(fixture)).toContain('O texto do cartão passa de 20 000 caracteres');
+  });
+
+  it('names the component of each error of an invalid draft', async () => {
+    await abrir();
+    editor.inserir(retangulo, { x: 1200, y: 3200 });
+    editor.inserir(item('grade'));
+    editor.atualizar('grade', { passoColuna: 0 } as Partial<Elemento>);
+    await atualizar(fixture);
+    await clicar('Salvar rascunho');
+    const alerta = tela.querySelector('[role=alert]')!;
+    expect([...alerta.querySelectorAll('div')].map((d) => d.textContent!.trim())).toEqual([
+      'Um ou mais campos são inválidos.',
+      'Grade 1–40: Use um inteiro a partir de 1.',
+    ]);
+    expect(editor.alterado()).toBe(true);
+  });
+
+  it('names the component of each problem that stops the render', async () => {
+    await abrir();
+    editor.inserir(item('qr'));
+    editor.inserir(item('grade'));
+    editor.atualizar('grade', { alternativas: 5 } as Partial<Elemento>);
+    await atualizar(fixture);
+    botao(tela, 'Renderizar e extrair').click();
+    dialogos.atual()!.responder(true, 'Com problemas');
+    await assentar();
+    await assentar();
+    const linhas = [...tela.querySelectorAll('[role=alert] div')].map((d) => d.textContent!.trim());
+    expect(linhas[0]).toBe('O desenho tem problemas.');
+    expect(linhas).toContain('Grade 1–40: O cadastro tem 4 alternativas.');
+    // O que vale para o desenho inteiro vem sem o nome de um componente.
+    expect(linhas).toContain('O desenho precisa de um campo Nome.');
+    expect(botao(tela, 'Renderizar e extrair').disabled).toBe(false);
+  });
+
+  it('follows again a job started before the page was loaded', async () => {
+    const desenhos = () => TestBed.inject(DesenhoService);
+    await entrar(GESTOR);
+    const preparo = TestBed.runInInjectionContext(() => new EditorDesenho());
+    preparo.cartao.set({ qtdQuestoes: 40, qtdAlternativas: 4 });
+    preparo.perfil.set((await gravado()).perfil);
+    for (const chave of OBRIGATORIOS) preparo.inserir(item(chave));
+    const documento = preparo.documento();
+    await firstValueFrom(desenhos().salvar(id, { revisao: 0, documento }));
+    await firstValueFrom(desenhos().renderizar(id, { revisao: 1, motivo: 'Antes de recarregar' }));
+    const lista = vi.spyOn(TestBed.inject(TemplatesService), 'layouts');
+
+    await comTimersFalsos(async () => {
+      fixture = TestBed.createComponent(EditorDesenhoComponent);
+      fixture.componentRef.setInput('id', id);
+      tela = fixture.nativeElement as HTMLElement;
+      await passar(0);
+      expect(botao(tela, 'Gerando…').disabled).toBe(true);
+      await passar(10_000);
+    });
+    expect(lista).toHaveBeenCalledWith(id);
+    expect(textoDe(fixture)).toContain('Versão 1 gerada em rascunho.');
+    expect(botao(tela, 'Renderizar e extrair').disabled).toBe(false);
+  });
+
+  it('shows a failed job, without a version and ready for a new attempt', async () => {
+    await abrir();
+    await renderizarPelaTela('Motivo para falhar');
+    expect(textoDe(fixture)).toContain('Não foi possível gravar o master.');
+    expect(textoDe(fixture)).not.toContain('gerada em rascunho');
+    expect(botao(tela, 'Renderizar e extrair').disabled).toBe(false);
+  });
+
+  it('saves but does not render a template in use', async () => {
+    const templates = TestBed.inject(TemplatesService);
+    const detalhar = templates.detalhar.bind(templates);
+    vi.spyOn(templates, 'detalhar').mockImplementation((t) =>
+      detalhar(t).pipe(map((detalhe) => ({ ...detalhe, emUso: true }))),
+    );
+    await abrir();
+    expect(textoDe(fixture)).toContain('Template em uso');
+    expect(editor.somenteLeitura()).toBe(false);
+    editor.inserir(retangulo);
+    await atualizar(fixture);
+    expect(botao(tela, 'Salvar rascunho').disabled).toBe(false);
+    expect(botao(tela, 'Renderizar e extrair').disabled).toBe(true);
+  });
+
+  it('marks a drawing copied from a published layout as imported', async () => {
+    await abrir();
+    expect(tela.querySelector('[data-teste=importado]')).toBeNull();
+    await clicar('Partir de um template');
+    await atualizar(fixture);
+    tela.querySelector<HTMLButtonElement>('button[data-origem="34"]')!.click();
+    await assentar();
+    const selo = tela.querySelector('[data-teste=importado]')!;
+    expect(selo.textContent!.replace(/\s+/g, ' ').trim()).toContain('Importado de 34 ·');
+    expect(tela.querySelector('app-partir-de-template')).toBeNull();
+    expect(editor.alterado()).toBe(false);
+    expect(editor.documento().elementos.length).toBeGreaterThan(0);
   });
 
   it('opens read only for the operator', async () => {
