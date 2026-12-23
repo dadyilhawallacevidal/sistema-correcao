@@ -52,7 +52,7 @@ O administrador do cliente cria o cartão-resposta dentro do sistema, sem progra
 
 **Acceptance Scenarios**:
 
-1. **Given** um template do tipo Prova, com 40 questões e 4 alternativas, sem master e não usado em prova, **When** o AdminCliente escolhe "Origem do master: Desenhar no sistema" e abre o editor, **Then** vê uma página A4 em branco, a paleta de componentes, o painel de propriedades e a régua em mm, e o envio de arquivo de master deixa de ser oferecido para esse template.
+1. **Given** um template do tipo Prova, com 40 questões e 4 alternativas, sem master e não usado em prova, **When** o AdminCliente escolhe "Origem do master: Desenhar no sistema" e abre o editor, **Then** vê uma página A4 com o desenho inicial (QR Code, os quatro campos do aluno, uma moldura e uma linha, que podem ser apagados: Revisão 2), a paleta de componentes, o painel de propriedades e a régua em mm, e o envio de arquivo de master deixa de ser oferecido para esse template.
 2. **Given** a tela de template novo, **When** o AdminCliente escolhe "Desenhar no sistema" e salva o cadastro, **Then** é levado direto ao editor do template criado.
 3. **Given** o editor aberto de um template sem letras de código (padrão de template desenhado), **When** ele arrasta da paleta um QR Code, os quatro campos do aluno, uma grade de 2 colunas com 20 questões por coluna e 4 alternativas e um quadro de flags, e salva o rascunho, **Then** o desenho é gravado e, ao reabrir o editor, os componentes aparecem nas mesmas posições e com as mesmas propriedades.
 4. **Given** um desenho salvo sem problemas bloqueantes (sem código de deficiência quando o cadastro tem 0 letras), **When** ele aciona "Renderizar e extrair", **Then** um trabalho em segundo plano cria uma versão de layout em rascunho, com o master desenhado e a prévia com cada bolha sobreposta, sem alterar o master nem o layout publicado do template.
@@ -162,7 +162,7 @@ O usuário informa no cadastro quantas flags e quantas letras de código de defi
 - **FR-009**: O usuário MUST poder salvar o rascunho mesmo com problemas de regra; a gravação MUST detectar edição concorrente, e sair com alteração não salva MUST pedir confirmação.
 - **FR-010**: Antes de renderizar, o sistema MUST recusar o desenho que viole qualquer regra bloqueante: componentes obrigatórios (um QR, um de cada campo do aluno, ao menos uma grade; o código de deficiência só quando a quantidade de letras é maior que zero); questões 1..N contínuas, sem repetição, com N e alternativas iguais aos do cadastro; flags e letras de código iguais às quantidades efetivas; componentes dentro da página; centros de bolhas a pelo menos 2,3 raios, com raio e traço nos limites da leitura; folga de 1,6 raio entre o centro de uma bolha e qualquer tinta que não seja bolha; nada impresso na região do QR; cada flag sozinha na linha (nenhuma bolha a até 0,6 raio na vertical); linhas de código completas; colunas separáveis pela leitura; nenhum caractere em forma de círculo; logos disponíveis.
 - **FR-011**: "Renderizar e extrair" MUST gerar em segundo plano, a partir de uma foto do desenho salvo: o master em imagem, a geometria de leitura (derivada dos componentes, não detectada), as posições do QR e dos campos do aluno, a referência de alinhamento (do próprio master) e a prévia, numa versão de layout em rascunho, sem tocar no master em uso.
-- **FR-012**: O sistema MUST conferir o master gerado com a detecção do motor e registrar as divergências como avisos na versão, sem bloquear a publicação. O master sem estrutura para o alinhamento ou com conteúdo junto à margem MUST gerar aviso.
+- **FR-012**: O sistema MUST conferir o master gerado com a detecção do motor e registrar as divergências como avisos na versão. O master sem estrutura para o alinhamento ou com conteúdo junto à margem MUST gerar aviso. O aviso de alinhamento fraco MUST impedir a publicação (Revisão 2); os demais não a impedem.
 - **FR-013**: Publicar uma versão desenhada MUST, de uma só vez, tornar o master dela o master do template, substituir as posições, publicar o layout e arquivar o anterior; a impressão com essa versão MUST usar o master e as posições guardados nela; MUST ser recusado se o template estiver em uso, se a origem não for "Desenhar no sistema" ou se houver divergência com o cadastro.
 - **FR-014**: O usuário MUST poder copiar para o template o desenho de outro template do mesmo cliente.
 - **FR-015**: O usuário MUST poder gerar o desenho a partir do layout publicado de um template do mesmo cliente que não tem desenho (o QR na região do layout; as posições gravadas valem só para os campos do aluno), e o resultado MUST ficar marcado como importado no editor e na prévia.
@@ -223,3 +223,13 @@ Correções da revisão independente, propagadas aos demais artefatos.
 | B3 | A aba de layout acompanha também os jobs `RenderizarDesenho` (T049). |
 | B4 | Raio máximo 44; logo gravado com a extensão do tipo (`.png` ou `.jpg`). |
 | B5 | Questões ordenadas por número; `Letra` da flag `'1'+i` como no motor (T012, T017). |
+
+## Revisão 2 (2026-12-23)
+
+Decisões do orquestrador depois da leitura sintética do L2: um cartão só com os componentes obrigatórios alinha com
+confiança 0,32 e lê questões deslocadas.
+
+| Decisão | O que mudou |
+|---|---|
+| Alinhamento fraco bloqueia | O aviso `alinhamento-fraco` impede publicar a versão desenhada: ela fica em rascunho com o problema listado e `POST .../publicar` responde 409 `alinhamento-fraco` (FR-012, FR-013). Vale também para o desenho importado de um layout publicado (US4), que não traz moldura, linha nem texto: é preciso incluir um deles antes de publicar. |
+| Desenho novo com moldura | O editor começa o desenho que ainda não existe com QR Code, os quatro campos do aluno, uma moldura a 10 mm da borda e uma linha horizontal abaixo do cabeçalho (US1.1). O usuário pode mover ou apagar tudo. Nada é gravado até salvar. |

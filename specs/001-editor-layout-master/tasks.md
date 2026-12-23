@@ -88,12 +88,12 @@ unidade e o teste da migração. Ao fim, a solução compila e os testes atuais 
 
 ## L4 — Tela do template, prévia e ponta a ponta (depende de L2 e L3)
 
-- [ ] T047 [US1] [US5] `F/forms/template.form.ts` e `templates.forms.spec.ts`: origem do master, quantidades de flags e código, com as faixas do contrato; ao escolher `Desenho` num template novo, letras de código começam em 0 e as flags no padrão da versão.
-- [ ] T048 [US1] [US4] [US5] `F/pages/template-form/`: campos novos (origem desabilitada em uso; quantidades bloqueadas como questões); criar com origem `Desenho` leva a `:id/desenho` (US1.2, US4.3, US5.4).
-- [ ] T049 [US1] `F/pages/template-detalhe/` e `F/components/layout-aba/`: com origem `Desenho`, "Abrir editor" no lugar de envio de master, extração e posições manuais; com `Arquivo`, a tela de hoje. A aba de layout acompanha, além de `ExtrairLayout`, os jobs `RenderizarDesenho` (inclusive ao recarregar a página durante a geração) (US1.1, US1.4, US1.7, US1.8).
-- [ ] T050 [US1] [US2] [US4] `F/components/previa-layout/` e `versoes-layout/`: origem "Desenho", avisos, marca "importado" e marcações com as `posicoes` da versão (US1.4, US2.5, US4.2); atualizar `F/pages/templates.pages.spec.ts` para T047–T050.
-- [ ] T051 [US1] `ClientApp/e2e/desenho-de-cartao.e2e.ts`: criar template, arrastar os componentes obrigatórios, salvar, renderizar, publicar contra a API real (US1.1–US1.5).
-- [ ] T052 Executar `quickstart.md` e anotar o resultado (SC-001 e SC-007 inclusive).
+- [x] T047 [US1] [US5] `F/forms/template.form.ts` e `templates.forms.spec.ts`: origem do master, quantidades de flags e código, com as faixas do contrato; ao escolher `Desenho` num template novo, letras de código começam em 0 e as flags no padrão da versão.
+- [x] T048 [US1] [US4] [US5] `F/pages/template-form/`: campos novos (origem desabilitada em uso; quantidades bloqueadas como questões); criar com origem `Desenho` leva a `:id/desenho` (US1.2, US4.3, US5.4).
+- [x] T049 [US1] `F/pages/template-detalhe/` e `F/components/layout-aba/`: com origem `Desenho`, "Abrir editor" no lugar de envio de master, extração e posições manuais; com `Arquivo`, a tela de hoje. A aba de layout acompanha, além de `ExtrairLayout`, os jobs `RenderizarDesenho` (inclusive ao recarregar a página durante a geração) (US1.1, US1.4, US1.7, US1.8).
+- [x] T050 [US1] [US2] [US4] `F/components/previa-layout/` e `versoes-layout/`: origem "Desenho", avisos, marca "importado" e marcações com as `posicoes` da versão (US1.4, US2.5, US4.2); atualizar `F/pages/templates.pages.spec.ts` para T047–T050.
+- [x] T051 [US1] `ClientApp/e2e/desenho-de-cartao.e2e.ts`: criar template, arrastar os componentes obrigatórios, salvar, renderizar, publicar contra a API real (US1.1–US1.5).
+- [x] T052 Executar `quickstart.md` e anotar o resultado (SC-001 e SC-007 inclusive).
 
 ## Dependências e ordem
 

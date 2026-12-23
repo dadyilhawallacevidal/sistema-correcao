@@ -58,6 +58,7 @@ completadas pelas padrão, valem só para os `CampoAluno`.
 | `renderizar` com outra geração ou extração em andamento | 409 `estado-invalido` |
 | `renderizar` com problemas no desenho | 409 `estado-invalido`, `errors` = `{ "elementos.{id}" \| "documento": [mensagens] }` |
 | `importar-de` de origem sem desenho e sem layout publicado | 409 `estado-invalido` |
+| `publicar` versão desenhada com o aviso `alinhamento-fraco` (Revisão 2) | 409 `alinhamento-fraco` |
 
 ## Endpoints alterados
 
@@ -68,12 +69,15 @@ completadas pelas padrão, valem só para os `CampoAluno`.
 | `PUT /templates/{id}/master`, `POST /templates/{id}/layouts`, `PUT /templates/{id}/posicoes` | 409 `estado-invalido` se `origemMaster = Desenho` |
 | `GET /templates/{id}/layouts/{v}` | `origem` pode ser `"Desenho"`; ganha `avisos[]`, `importado` e `posicoes` (as da versão desenhada; `null` nas demais) |
 | `GET /templates/{id}/layouts/{v}/previa` | versão desenhada: sobre o master da própria versão |
-| `POST /templates/{id}/layouts/{v}/publicar` | versão desenhada: também exige origem `Desenho` e template fora de uso; promove o master e as posições. A impressão com essa versão usa o master e as posições guardados nela |
+| `POST /templates/{id}/layouts/{v}/publicar` | versão desenhada: também exige origem `Desenho`, template fora de uso e ausência do aviso `alinhamento-fraco`; promove o master e as posições. A impressão com essa versão usa o master e as posições guardados nela |
 | `GET /jobs` | tipo `RenderizarDesenho`, `referenciaId` = id do template |
 
 ## Avisos
 
 `avisos[]` de `LayoutResponse`: `{ "codigo", "mensagem", "elementoId"?, "x"?, "y"? }`.
+
+Os avisos não impedem publicar, com uma exceção (Revisão 2): `alinhamento-fraco` bloqueia a publicação. A versão
+fica em `Rascunho`, com o aviso na lista, até ser gerada outra a partir de um desenho com estrutura.
 
 | `codigo` | Condição |
 |---|---|
