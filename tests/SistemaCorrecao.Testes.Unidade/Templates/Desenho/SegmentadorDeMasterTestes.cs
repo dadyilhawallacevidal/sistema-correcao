@@ -73,6 +73,28 @@ public sealed class SegmentadorDeMasterTestes
         Assert.Contains(segmentos.Regioes, r => Cruza(r, new Area(439, 884, 200, 32)));
     }
 
+    /// <summary>Visto em masters reais: restos de moldura se uniam numa caixa do tamanho da página.</summary>
+    [Fact]
+    public void Segmentar_CaixasQueSeCruzamEmCadeia_NaoViramUmaRegiaoDoTamanhoDaPagina()
+    {
+        using var imagem = Cv2.ImDecode(MasterEnviadoSintetico.Criar(conteudo: false).Png, ImreadModes.Color);
+        // Seis traços inclinados em escada: a abertura morfológica não os vê como linha, e as caixas se sobrepõem.
+        for (var i = 0; i < 6; i++)
+        {
+            var (x, y) = (1800 + (i % 2 * 100), 500 + (i * 250));
+            Cv2.Line(imagem, new Point(x, y), new Point(x + 300, y + 300), Scalar.All(0), 6);
+        }
+
+        Cv2.ImEncode(".png", imagem, out var png);
+
+        using var segmentos = SegmentadorDeMaster.Segmentar(
+            png, MasterEnviadoSintetico.Criar(conteudo: false).Convertido,
+            MasterEnviadoSintetico.Criar(conteudo: false).Geometria, Ct);
+
+        Assert.NotEmpty(segmentos.Regioes);
+        Assert.All(segmentos.Regioes, r => Assert.InRange(r.Altura, 1, 600));
+    }
+
     [Fact]
     public void Recortar_DeveSairDoMasterColorido()
     {

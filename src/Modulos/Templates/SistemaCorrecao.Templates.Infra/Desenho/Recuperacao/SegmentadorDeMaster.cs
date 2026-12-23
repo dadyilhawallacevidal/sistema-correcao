@@ -92,6 +92,12 @@ public static class SegmentadorDeMaster
     private const int LadoDoRuido = 12;
 
     /// <summary>
+    /// Até onde a união de caixas pode crescer em altura. Sem o teto, restos de moldura espalhados se unem em cadeia
+    /// numa caixa do tamanho da página, que encosta nas bolhas e é descartada com todo o texto que engoliu.
+    /// </summary>
+    private const int AlturaMaximaDaUniao = 400;
+
+    /// <summary>
     /// Limites do limiar de Otsu: numa página quase toda branca ele pode cair no serrilhado (perdendo tinta clara) ou
     /// no papel.
     /// </summary>
@@ -386,7 +392,7 @@ public static class SegmentadorDeMaster
 
     private static bool Unem(Rect a, Rect b)
     {
-        if (a.Left >= b.Right || b.Left >= a.Right)
+        if (a.Left >= b.Right || b.Left >= a.Right || (a | b).Height > AlturaMaximaDaUniao)
         {
             return false;
         }
