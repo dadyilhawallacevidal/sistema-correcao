@@ -75,11 +75,11 @@ Abreviações: `T/` = `src/Modulos/Templates/SistemaCorrecao.Templates.`, `TU/` 
 
 ## L4 — Integração final, documentação e versão (depende de L2 e L3)
 
-- [ ] T039 [US1] `TI/EdicaoDeArquivoDePontaAPontaTestes.cs` (novo), reusando `TI/Desenho/Apoio/CartaoGeradoSintetico.cs`: master sintético → extrair → publicar → editar no sistema → renderizar → publicar → cartões → ler; a medida de SC-006 com `referencia-grade-dupla`; e `TU/Desenho/FamiliasDeFonteTestes.cs` (novo), que lê `ClientApp/src/assets/familias-de-fonte.json` pelo caminho do repositório e compara com `FamiliasDeFonte` e com a lista de `FontesDejaVu` (US1.5).
-- [ ] T040 [P] [US1] `ClientApp/e2e/editar-cartao-enviado.e2e.ts` (novo): roteiro do quickstart com dados sintéticos.
-- [ ] T041 [P] `docs/GUIA-MODULOS-PILOTO.md`: fontes e rota `/fontes`, OCR, tabela de imagens, portas, limites, conferência bloqueante, limpeza branca; o desvio de `/fontes` fora de `/api/v1`; e que o fundo deve ser claro (imagens pretas com as opacidades padrão, fundo 0,3 e marca 0,15, são recusadas).
-- [ ] T042 [P] `CHANGELOG.md`, `Directory.Build.props`, `ClientApp/package.json` e `package-lock.json`: 0.4.0 (FR-025).
-- [ ] T043 Executar `quickstart.md` (imagem, SC-007, SC-005, roteiro manual) e registrar em `specs/002-editor-estilo-fundo-importacao/quickstart-resultado.md`.
+- [x] T039 [US1] `TI/EdicaoDeArquivoDePontaAPontaTestes.cs` (novo), reusando `TI/Desenho/Apoio/CartaoGeradoSintetico.cs`: master sintético → extrair → publicar → editar no sistema → renderizar → publicar → cartões → ler; a medida de SC-006 com `referencia-grade-dupla`; e `TU/Desenho/FamiliasDeFonteTestes.cs` (novo), que lê `ClientApp/src/assets/familias-de-fonte.json` pelo caminho do repositório e compara com `FamiliasDeFonte` e com a lista de `FontesDejaVu` (US1.5).
+- [x] T040 [P] [US1] `ClientApp/e2e/editar-cartao-enviado.e2e.ts` (novo): roteiro do quickstart com dados sintéticos.
+- [x] T041 [P] `docs/GUIA-MODULOS-PILOTO.md`: fontes e rota `/fontes`, OCR, tabela de imagens, portas, limites, conferência bloqueante, limpeza branca; o desvio de `/fontes` fora de `/api/v1`; e que o fundo deve ser claro (imagens pretas com as opacidades padrão, fundo 0,3 e marca 0,15, são recusadas).
+- [x] T042 [P] `CHANGELOG.md`, `Directory.Build.props`, `ClientApp/package.json` e `package-lock.json`: 0.4.0 (FR-025).
+- [x] T043 Executar `quickstart.md` (imagem, SC-007, SC-005, roteiro manual) e registrar em `specs/002-editor-estilo-fundo-importacao/quickstart-resultado.md`.
 
 ## Dependências e paralelismo
 
