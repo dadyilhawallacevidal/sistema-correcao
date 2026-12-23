@@ -102,8 +102,27 @@ describe('drawing mock', () => {
     });
   });
 
+  it('does not publish a version with a weak alignment', async () => {
+    await salvar(documentoValido(), 0);
+    const aceito = await firstValueFrom(
+      desenhos.renderizar(id, { revisao: 1, motivo: 'Sem estrutura' }),
+    );
+    expect(await terminar(aceito.jobId)).toBe('Concluido');
+    const layout = await firstValueFrom(templates.layout(id, aceito.versao));
+    expect(layout.avisos.map((a) => a.codigo)).toContain('alinhamento-fraco');
+    await expect(
+      firstValueFrom(templates.publicarLayout(id, aceito.versao)),
+    ).rejects.toMatchObject({ status: 409, error: { codigo: 'alinhamento-fraco' } });
+    expect(await firstValueFrom(templates.detalhar(id))).toMatchObject({ temMaster: false });
+  });
+
   it('accepts the mandatory components without problems and renders, then publishes', async () => {
-    const salvo = await salvar(documentoValido(), 0);
+    const documento = documentoValido();
+    const linha = {
+      ...{ id: 'linha', tipo: 'Linha' as const, x: 200, y: 800 },
+      ...{ comprimento: 2000, orientacao: 'horizontal' as const, espessura: 4 },
+    };
+    const salvo = await salvar({ ...documento, elementos: [...documento.elementos, linha] }, 0);
     expect(salvo.problemas).toEqual([]);
     expect((await obter()).documento).toEqual(salvo.documento);
     const png = await firstValueFrom(desenhos.previa(id));
@@ -119,7 +138,7 @@ describe('drawing mock', () => {
 
     const layout = await firstValueFrom(templates.layout(id, aceito.versao));
     expect(layout).toMatchObject({ origem: 'Desenho', situacao: 'Rascunho', qtdQuestoes: 40 });
-    expect(layout.avisos.map((a) => a.codigo)).toContain('alinhamento-fraco');
+    expect(layout.avisos).toEqual([]);
     expect(layout.posicoes?.map((p) => p.campo).sort()).toEqual(
       ['Matricula', 'Nome', 'Qr', 'Turma', 'Unidade'],
     );

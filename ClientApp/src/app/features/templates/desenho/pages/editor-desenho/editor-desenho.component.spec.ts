@@ -18,6 +18,7 @@ import { IDS_PILOTO } from '../../../../../mock/piloto/base';
 import { Elemento } from '../../../models/desenho.model';
 import { TemplatesService } from '../../../services/templates.service';
 import { EditorDesenho } from '../../estado/editor-desenho';
+import { documentoDeDesenhoNovo } from '../../estado/desenho-novo';
 import { DesenhoService } from '../../services/desenho.service';
 import { PALETA } from '../../utils/elementos';
 import { EditorDesenhoComponent } from './editor-desenho.component';
@@ -25,6 +26,7 @@ import { EditorDesenhoComponent } from './editor-desenho.component';
 const id = IDS_PILOTO.templateDesenhado;
 const item = (chave: string) => PALETA.flatMap((g) => g.itens).find((i) => i.chave === chave)!;
 const retangulo = item('retangulo');
+const OPERADOR = 'pedro.albuquerque@inove.exemplo';
 
 describe('EditorDesenhoComponent', () => {
   let fixture: ComponentFixture<EditorDesenhoComponent>;
@@ -70,6 +72,8 @@ describe('EditorDesenhoComponent', () => {
 
   /** Os componentes que um desenho sem problemas precisa ter neste template. */
   const OBRIGATORIOS = ['qr', 'nome', 'matricula', 'turma', 'unidade', 'grade', 'flags'];
+  /** O que falta ao desenho novo, que já vem com a identificação e a estrutura. */
+  const RESPOSTAS = ['grade', 'flags'];
 
   const tecla = (key: string, extra: KeyboardEventInit = {}) =>
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...extra }));
@@ -86,6 +90,38 @@ describe('EditorDesenhoComponent', () => {
     ]) {
       expect(elemento(fixture, seletor)).toBeTruthy();
     }
+  });
+
+  it('starts a new drawing with the identification and the structure, still unsaved', async () => {
+    await abrir();
+    expect(editor.documento().elementos.map((e) => e.id)).toEqual(
+      documentoDeDesenhoNovo().elementos.map((e) => e.id),
+    );
+    expect(textoDe(fixture)).toContain('Sem rascunho salvo');
+    // Sair sem tocar não perde nada.
+    expect(fixture.componentInstance.podeSair()).toBe(true);
+    expect((await gravado()).revisao).toBe(0);
+    tecla('s', { ctrlKey: true });
+    await assentar();
+    expect((await gravado()).documento).toEqual(documentoDeDesenhoNovo());
+    // Depois de salvo, o que foi apagado não volta.
+    editor.excluir('moldura');
+    tecla('s', { ctrlKey: true });
+    await assentar();
+    // Há um toast em andamento: `whenStable` esperaria por ele.
+    fixture = TestBed.createComponent(EditorDesenhoComponent);
+    fixture.componentRef.setInput('id', id);
+    await assentar();
+    await assentar();
+    const reaberto = fixture.debugElement.injector.get(EditorDesenho).documento();
+    expect(reaberto.elementos.map((e) => e.id)).not.toContain('moldura');
+    expect(reaberto.elementos).toHaveLength(documentoDeDesenhoNovo().elementos.length - 1);
+  });
+
+  it('keeps the page blank for who cannot write', async () => {
+    await abrir(OPERADOR, IDS.manaus);
+    expect(editor.somenteLeitura()).toBe(true);
+    expect(editor.documento().elementos).toEqual([]);
   });
 
   it('saves the draft and finds the components again when reopened', async () => {
@@ -192,7 +228,7 @@ describe('EditorDesenhoComponent', () => {
 
   /** Monta um desenho sem problemas e manda salvar e renderizar pela tela, até o job acabar. */
   async function renderizarPelaTela(motivo: string, aoPedir: () => void = () => undefined) {
-    for (const chave of OBRIGATORIOS) editor.inserir(item(chave));
+    for (const chave of RESPOSTAS) editor.inserir(item(chave));
     await atualizar(fixture);
     await comTimersFalsos(async () => {
       botao(tela, 'Renderizar e extrair').click();
@@ -298,7 +334,7 @@ describe('EditorDesenhoComponent', () => {
 
   it('names the component of each problem that stops the render', async () => {
     await abrir();
-    editor.inserir(item('qr'));
+    editor.excluir('nome');
     editor.inserir(item('grade'));
     editor.atualizar('grade', { alternativas: 5 } as Partial<Elemento>);
     await atualizar(fixture);
@@ -382,7 +418,7 @@ describe('EditorDesenhoComponent', () => {
   });
 
   it('opens read only for the operator', async () => {
-    await abrir('pedro.albuquerque@inove.exemplo', IDS.manaus);
+    await abrir(OPERADOR, IDS.manaus);
     expect(textoDe(fixture)).toContain('Somente leitura');
     expect(editor.somenteLeitura()).toBe(true);
     const rotulos = [...tela.querySelectorAll('app-barra-editor button')].map((b) =>
