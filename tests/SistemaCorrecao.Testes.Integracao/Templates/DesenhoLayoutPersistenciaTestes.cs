@@ -14,11 +14,12 @@ public sealed class DesenhoLayoutPersistenciaTestes(ApiFixture api) : TesteDeApi
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private async Task<AsyncServiceScope> NoClienteAsync()
+    private async Task<AsyncServiceScope> NoClienteAsync(string? cliente = null)
     {
         var escopo = Api.Fabrica.Services.CreateAsyncScope();
         var banco = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
-        var id = await banco.Clientes.Where(c => c.PublicId == Guid.Parse(M.A1.Id)).Select(c => c.Id).SingleAsync(Ct);
+        var publico = Guid.Parse(cliente ?? M.A1.Id);
+        var id = await banco.Clientes.Where(c => c.PublicId == publico).Select(c => c.Id).SingleAsync(Ct);
         escopo.ServiceProvider.GetRequiredService<ContextoAtual>()
             .Definir(new UsuarioAtual(0, Guid.Empty, Perfil.AdminGeral, null, string.Empty), id);
         return escopo;
@@ -80,6 +81,46 @@ public sealed class DesenhoLayoutPersistenciaTestes(ApiFixture api) : TesteDeApi
         Assert.Equal([aviso], concluida.Avisos);
         var template2 = await outro.Set<Template>().SingleAsync(t => t.Id == templateId, Ct);
         Assert.Equal((OrigemDoMaster.Desenho, (int?)null, (int?)0), (template2.OrigemMaster, template2.QtdFlags, template2.QtdCodigoDeficiencia));
+    }
+
+    [Fact]
+    public async Task Outro_cliente_nao_le_o_desenho_e_o_banco_recusa_apontar_para_ele()
+    {
+        long templateDeA;
+        await using (var escopo = await NoClienteAsync())
+        {
+            var banco = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+            var template = new Template(TipoTemplate.Prova, 987_003, "Só do primeiro cliente", 20, 4, "1.2");
+            banco.Add(template);
+            await banco.SaveChangesAsync(Ct);
+            templateDeA = template.Id;
+            var desenho = new DesenhoLayout(templateDeA);
+            desenho.Salvar(DocumentoDesenho.Vazio(), 0);
+            banco.Add(desenho);
+            await banco.SaveChangesAsync(Ct);
+        }
+
+        await using var doB = await NoClienteAsync(M.B.Id);
+        var bancoB = doB.ServiceProvider.GetRequiredService<AppDbContext>();
+        var repositorio = new DesenhoLayoutRepositorio(bancoB);
+        Assert.Null(await repositorio.ObterAsync(templateDeA, Ct));
+        Assert.Empty(await repositorio.ComDesenhoAsync([templateDeA], Ct));
+
+        // Desenho do cliente B sobre o template do A.
+        var alheio = new DesenhoLayout(templateDeA);
+        alheio.Salvar(DocumentoDesenho.Vazio(), 0);
+        bancoB.Add(alheio);
+        await Assert.ThrowsAsync<DbUpdateException>(() => bancoB.SaveChangesAsync(Ct));
+        bancoB.ChangeTracker.Clear();
+
+        // Desenho do B que se diz importado do template do A.
+        var proprio = new Template(TipoTemplate.Prova, 987_004, "Do segundo cliente", 20, 4, "1.2");
+        bancoB.Add(proprio);
+        await bancoB.SaveChangesAsync(Ct);
+        var importado = new DesenhoLayout(proprio.Id);
+        importado.Substituir(DocumentoDesenho.Vazio(), importado: true, importadoDeTemplateId: templateDeA, revisaoEsperada: 0);
+        bancoB.Add(importado);
+        await Assert.ThrowsAsync<DbUpdateException>(() => bancoB.SaveChangesAsync(Ct));
     }
 
     [Fact]

@@ -82,7 +82,18 @@ public sealed class CartaoDesenhadoTestes
 
         Assert.All(cartao.Geometria.Circulos(), p => Assert.Contains(
             cartao.Detectados, d => Math.Sqrt(Math.Pow(d.X - p.X, 2) + Math.Pow(d.Y - p.Y, 2)) <= 2));
-        Assert.DoesNotContain(cartao.Avisos, a => a.Codigo != CodigosDeAviso.AnelNaoPrevisto);
+        // Nem rótulo nem número impresso pelo sistema conta como anel.
+        Assert.Empty(cartao.Avisos);
+    }
+
+    [Fact]
+    public void O_mesmo_documento_gera_o_mesmo_png()
+    {
+        var documento = Desenho(20, letraNaBolha: true);
+
+        Assert.Equal(
+            CartaoSintetico.Renderizar(documento, Template(20)).Master,
+            CartaoSintetico.Renderizar(documento, Template(20)).Master);
     }
 
     [Theory]
@@ -171,6 +182,7 @@ public sealed class CartaoDesenhadoTestes
         var cartao = CartaoSintetico.Renderizar(documento, Template(20));
         var marcas = Preenchimento.Variado(cartao.Geometria);
 
+        Assert.Empty(cartao.Avisos);
         Assert.All(cartao.Geometria.Circulos(), p => Assert.Contains(
             cartao.Detectados, d => Math.Sqrt(Math.Pow(d.X - p.X, 2) + Math.Pow(d.Y - p.Y, 2)) <= 2));
         Assert.All(
