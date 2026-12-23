@@ -191,6 +191,22 @@ describe('templates pages', () => {
     expect(botao(tela, 'Publicar').disabled).toBe(false);
   });
 
+  it('offers "Editar no sistema" only for a published file card out of use', async () => {
+    await entrar(GESTOR);
+    const templates = TestBed.inject(TemplatesService);
+    await firstValueFrom(templates.cargaInicial({}));
+    const todos = await firstValueFrom(templates.listarTodos({ tipo: 'Prova' }));
+    const abrir = async (templateId: string) => {
+      const fixture = await renderizar(TemplateDetalheComponent, { id: templateId });
+      await atualizar(fixture);
+      return fixture;
+    };
+    const livre = await abrir(todos.find((t) => t.codigoQr === 33)!.id);
+    expect(botao(livre.nativeElement, 'Editar no sistema')).toBeTruthy();
+    const emUso = await abrir(id);
+    expect(textoDe(emUso)).not.toContain('Editar no sistema');
+  });
+
   it('keeps the upload screen for a template that receives the master by file', async () => {
     await entrar(GESTOR);
     const fixture = await renderizar(TemplateDetalheComponent, { id });

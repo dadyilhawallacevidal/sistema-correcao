@@ -1,0 +1,46 @@
+<section class="card" aria-label="Editar no sistema">
+  <div class="card-head"><h3>Editar no sistema</h3></div>
+  <div class="card-body">
+    @if (erro()) {
+      <app-aviso tipo="danger">{{ erro() }}</app-aviso>
+    }
+    @if (!confirmando()) {
+      <p class="muted">Passe este cartão para o editor, com as bolhas na mesma posição.</p>
+      <button type="button" class="btn btn-primary" (click)="confirmando.set(true)">
+        Editar no sistema
+      </button>
+    } @else {
+      <app-aviso tipo="warning">
+        A origem muda para Desenho; se o template entrar em uso antes de publicar o desenho, a
+        versão de arquivo publicada continua valendo e o desenho pode ser salvo e copiado, mas não
+        gera versão.
+      </app-aviso>
+      @if (template().temDesenho) {
+        <app-aviso tipo="warning">O desenho guardado deste template será substituído.</app-aviso>
+      }
+      <label>
+        <input
+          type="checkbox"
+          data-teste="recuperar"
+          [checked]="recuperar()"
+          [disabled]="enviando()"
+          (change)="recuperar.set($any($event.target).checked)"
+        />
+        Recuperar textos e imagens do cartão
+      </label>
+      <div class="row">
+        <button type="button" class="btn btn-primary" [disabled]="enviando()" (click)="confirmar()">
+          {{ enviando() ? 'Importando…' : 'Confirmar' }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost"
+          [disabled]="enviando()"
+          (click)="confirmando.set(false)"
+        >
+          Cancelar
+        </button>
+      </div>
+    }
+  </div>
+</section>
