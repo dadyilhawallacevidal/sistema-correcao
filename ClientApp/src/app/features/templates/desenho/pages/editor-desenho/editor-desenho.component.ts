@@ -12,7 +12,11 @@ import { DialogoService } from '@shared/services/dialogo.service';
 import { JobService } from '@shared/services/job.service';
 import { ToastService } from '@shared/services/toast.service';
 import { AvisoDeLayout, DesenhoResponse } from '../../../models/desenho.model';
-import { LayoutDetalhe, TemplateDetalhe } from '../../../models/templates.model';
+import {
+  ExtrairLayoutAceito,
+  LayoutDetalhe,
+  TemplateDetalhe,
+} from '../../../models/templates.model';
 import { TemplatesService } from '../../../services/templates.service';
 import { usarPodeEditar } from '../../../utils/permissao';
 import { BarraEditorComponent } from '../../components/barra-editor';
@@ -73,6 +77,8 @@ export class EditorDesenhoComponent {
   protected readonly editor = inject(EditorDesenho);
   private readonly pagina = viewChild(PaginaDesenhoComponent);
   private readonly podeEscrever = usarPodeEditar();
+  /** Geração pedida nesta tela; `null` quando o job foi retomado depois de recarregar. */
+  private aceito: ExtrairLayoutAceito | null = null;
 
   protected readonly template = signal<TemplateDetalhe | null>(null);
   protected readonly dados = signal<DesenhoResponse | null>(null);
@@ -125,6 +131,7 @@ export class EditorDesenhoComponent {
     this.previa.set(null);
     this.partindo.set(false);
     this.jobId.set(null);
+    this.aceito = null;
     this.gerando.set(false);
     this.versaoGerada.set(null);
     forkJoin({
@@ -210,6 +217,7 @@ export class EditorDesenhoComponent {
           semToast(),
         ),
       );
+      this.aceito = aceito;
       this.jobId.set(aceito.jobId);
     } catch (erro) {
       this.gerando.set(false);
@@ -222,13 +230,19 @@ export class EditorDesenhoComponent {
     this.gerando.set(!jobTerminado(job));
   }
 
-  protected concluido(): void {
+  protected concluido(job: Job): void {
     this.gerando.set(false);
     const id = this.id();
+    const mostrar = (versao: number) =>
+      this.templates.layout(id, versao).subscribe((l) => this.versaoGerada.set(l));
+    if (this.aceito?.jobId === job.id) {
+      mostrar(this.aceito.versao);
+      return;
+    }
+    // Job retomado: a resposta do pedido se perdeu. A lista vem em versão decrescente.
     this.templates.layouts(id).subscribe((versoes) => {
-      // A lista vem em versão decrescente.
       const nova = versoes.find((v) => v.origem === 'Desenho');
-      if (nova) this.templates.layout(id, nova.versao).subscribe((l) => this.versaoGerada.set(l));
+      if (nova) mostrar(nova.versao);
     });
   }
 

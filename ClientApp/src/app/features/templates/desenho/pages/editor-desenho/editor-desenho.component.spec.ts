@@ -220,6 +220,17 @@ describe('EditorDesenhoComponent', () => {
     expect(elemento(fixture, 'app-pagina-desenho svg')).toBeTruthy();
   });
 
+  it('shows the version the server accepted, even if a newer one is listed', async () => {
+    await abrir();
+    const templates = TestBed.inject(TemplatesService);
+    const lista = vi.spyOn(templates, 'layouts');
+    const detalhe = vi.spyOn(templates, 'layout');
+    await renderizarPelaTela('Primeiro cartão');
+    expect(detalhe).toHaveBeenCalledWith(id, 1);
+    expect(lista).not.toHaveBeenCalled();
+    expect(textoDe(fixture)).toContain('Versão 1 gerada em rascunho.');
+  });
+
   it('blocks a new render again while a failed job is reprocessed', async () => {
     await abrir();
     await renderizarPelaTela('Motivo para falhar');
