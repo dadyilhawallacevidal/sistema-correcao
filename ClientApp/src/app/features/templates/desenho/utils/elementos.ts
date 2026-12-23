@@ -138,25 +138,25 @@ export interface ContextoDeInsercao {
 }
 
 /** Posição de quem é inserido pelo clique, sem ponto de soltura. */
-const POSICAO_PADRAO: Record<string, [number, number]> = {
-  qr: [100, 100],
-  nome: [700, 180],
-  matricula: [700, 270],
-  turma: [700, 350],
-  unidade: [700, 430],
-  grade: [306, 1600],
-  flags: [192, 900],
-  codigo: [1500, 900],
-  retangulo: [100, 700],
-  caixa: [1300, 540],
-  linha: [100, 1450],
-  texto: [700, 60],
-  'logo-cliente': [700, 560],
-  'logo-empresa': [1700, 560],
+const POSICAO_PADRAO: Record<string, { x: number; y: number }> = {
+  qr: { x: 100, y: 100 },
+  nome: { x: 700, y: 180 },
+  matricula: { x: 700, y: 270 },
+  turma: { x: 700, y: 350 },
+  unidade: { x: 700, y: 430 },
+  grade: { x: 306, y: 1600 },
+  flags: { x: 192, y: 900 },
+  codigo: { x: 1500, y: 900 },
+  retangulo: { x: 100, y: 700 },
+  caixa: { x: 1300, y: 540 },
+  linha: { x: 100, y: 1450 },
+  texto: { x: 700, y: 60 },
+  'logo-cliente': { x: 700, y: 560 },
+  'logo-empresa': { x: 1700, y: 560 },
 };
 
-export const posicaoPadrao = (chave: string): [number, number] =>
-  POSICAO_PADRAO[chave] ?? [100, 100];
+export const posicaoPadrao = (chave: string): { x: number; y: number } =>
+  POSICAO_PADRAO[chave] ?? { x: 100, y: 100 };
 
 export function idLivre(base: string, existentes: readonly Elemento[]): string {
   const usados = new Set(existentes.map((e) => e.id));
@@ -255,7 +255,7 @@ export function elementoNovo(
         ...base,
         tipo: 'Texto',
         largura: 1400,
-        altura: 110,
+        altura: 140,
         texto: 'Cartão-resposta',
         tamanhoFonte: 16,
         negrito: true,

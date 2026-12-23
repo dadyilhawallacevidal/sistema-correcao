@@ -184,11 +184,13 @@ export class EditorDesenho {
   inserir(escolhido: ItemDaPaleta, ponto?: { x: number; y: number }): string | null {
     const documento = this.atual();
     if (this.somenteLeitura() || documento.elementos.length >= LIMITES.maximoDeElementos) return null;
-    let [x, y] = ponto ? [this.ajustar(ponto.x), this.ajustar(ponto.y)] : posicaoPadrao(escolhido.chave);
+    const origem = ponto ?? posicaoPadrao(escolhido.chave);
+    let x = this.ajustar(origem.x);
+    let y = this.ajustar(origem.y);
     // Clique repetido não empilha um componente exatamente sobre o outro.
     while (!ponto && documento.elementos.some((e) => e.x === x && e.y === y)) {
-      x += 60;
-      y += 60;
+      x = this.ajustar(x + 60);
+      y = this.ajustar(y + 60);
     }
     const novo = elementoNovo(
       escolhido,

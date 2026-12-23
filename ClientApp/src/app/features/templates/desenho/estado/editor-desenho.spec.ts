@@ -29,7 +29,8 @@ describe('EditorDesenho', () => {
     editor.inserir(item('nome'));
     editor.inserir(item('nome'));
     const [qr, grade, flags, nome, outroNome] = editor.documento().elementos;
-    expect(qr).toMatchObject({ id: 'qr', tipo: 'Qr', x: 100, y: 100, largura: 540 });
+    // Posição padrão (100 pt) já encaixada em 8 mm.
+    expect(qr).toMatchObject({ id: 'qr', tipo: 'Qr', x: 94, y: 94, largura: 540 });
     // 40 questões em 2 colunas de 20, como no cenário US1.3.
     expect(grade).toMatchObject({
       colunas: 2,
@@ -96,6 +97,7 @@ describe('EditorDesenho', () => {
     const editor = editorPronto();
     editor.encaixe.set(false);
     editor.inserir(item('qr'));
+    expect(primeiro(editor)).toMatchObject({ x: 100, y: 100 });
     editor.redimensionar('qr', 'se', -1000, 100);
     expect(primeiro(editor)).toMatchObject({ largura: 300, altura: 640, x: 100, y: 100 });
     editor.redimensionar('qr', 'nw', -50, -40);
