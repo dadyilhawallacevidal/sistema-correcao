@@ -240,7 +240,7 @@ describe('templates pages', () => {
     await atualizar(fixture);
     const tela = fixture.nativeElement as HTMLElement;
     expect(textoDe(fixture)).toContain('Esta versão não pode ser publicada');
-    expect(textoDe(fixture)).toContain('pouca estrutura para o alinhamento');
+    expect(textoDe(fixture)).toContain('o alinhamento da leitura é fraco');
     expect(botao(tela, 'Publicar').disabled).toBe(true);
     await expect(firstValueFrom(service.publicarLayout(criado.id, 1))).rejects.toMatchObject({
       status: 409,

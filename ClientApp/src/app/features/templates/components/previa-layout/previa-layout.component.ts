@@ -62,6 +62,11 @@ export class PreviaLayoutComponent {
     return d?.situacao === 'Rascunho' ? d.avisos.filter(bloqueia) : [];
   });
 
+  /** Os demais: o que já aparece como bloqueio não se repete. */
+  protected readonly ressalvas = computed(
+    () => this.detalhe()?.avisos.filter((a) => !this.bloqueios().includes(a)) ?? [],
+  );
+
   protected readonly marcacoes = computed<Marcacao[]>(() => {
     const d = this.detalhe();
     if (!d) return [];

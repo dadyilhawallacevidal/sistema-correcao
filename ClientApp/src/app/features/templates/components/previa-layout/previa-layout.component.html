@@ -23,7 +23,7 @@
           }
         </app-aviso>
       }
-      @for (a of d.avisos; track $index) {
+      @for (a of ressalvas(); track $index) {
         <app-aviso tipo="warning">{{ a.mensagem }}</app-aviso>
       }
       @if (d.situacao === 'Extraindo') {

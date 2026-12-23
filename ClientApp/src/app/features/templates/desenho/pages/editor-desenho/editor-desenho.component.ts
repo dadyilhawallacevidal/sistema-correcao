@@ -1,5 +1,14 @@
 import { HttpContext } from '@angular/common/http';
-import { Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { SEM_TOAST } from '@core/interceptors/contexto';
@@ -254,11 +263,7 @@ export class EditorDesenhoComponent {
     this.gerando.set(true);
     try {
       const aceito = await firstValueFrom(
-        this.desenhos.renderizar(
-          this.id(),
-          { revisao: this.dados()!.revisao, motivo },
-          semToast(),
-        ),
+        this.desenhos.renderizar(this.id(), { revisao: this.dados()!.revisao, motivo }, semToast()),
       );
       this.aceito = aceito;
       this.jobId.set(aceito.jobId);
@@ -324,7 +329,7 @@ export class EditorDesenhoComponent {
     this.editor.perfil.set(resposta.perfil);
     this.editor.substituir(resposta.documento);
     this.importacao.set(resumoDaImportacao(resposta));
-    this.imagens.recarregar();
+    this.imagens.carregar(this.id());
     this.toast.sucesso('Desenho copiado. Confira os problemas antes de renderizar.');
   }
 

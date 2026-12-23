@@ -30,5 +30,6 @@ describe('AvisosEditorComponent', () => {
     } as unknown as LayoutDetalhe;
     const fixture = await renderizar(AvisosEditorComponent, { templateId: 'a', versaoGerada });
     expect(textoDe(fixture)).toContain('A versão 3 não pode ser publicada: Bolha não lida.');
+    expect(textoDe(fixture)).not.toContain('Publicar na tela do template');
   });
 });

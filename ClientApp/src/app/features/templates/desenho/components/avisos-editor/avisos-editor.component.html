@@ -56,9 +56,11 @@
     <button type="button" class="btn btn-sm btn-secondary" (click)="verVersao.emit(v)">
       Ver prévia da versão {{ v.versao }}
     </button>
-    <a class="btn btn-sm btn-ghost" [routerLink]="['/templates', templateId()]">
-      Publicar na tela do template
-    </a>
+    @if (!bloqueios().length) {
+      <a class="btn btn-sm btn-ghost" [routerLink]="['/templates', templateId()]">
+        Publicar na tela do template
+      </a>
+    }
   </app-aviso>
   @for (a of bloqueios(); track $index) {
     <app-aviso tipo="danger">

@@ -15,6 +15,7 @@ import { DesenhoService } from '../services/desenho.service';
 export class ImagensDoEditor {
   private readonly desenhos = inject(DesenhoService);
   private templateId = '';
+  private leitura = 0;
   private readonly pedidas = new Set<string>();
   private readonly lido = signal<ImagemDoDesenho[] | null>(null);
   private readonly enderecos = signal<Record<string, string>>({});
@@ -29,26 +30,39 @@ export class ImagensDoEditor {
     inject(DestroyRef).onDestroy(() => this.liberar());
   }
 
-  /** Lê a lista e as imagens dela; outro template começa do zero. */
+  /**
+   * Lê a lista e as imagens dela. Até a resposta a lista é `null`: uma importação traz imagens
+   * novas, que a lista antiga daria por ausentes. Outro template solta as URLs.
+   */
   carregar(templateId: string): void {
     if (templateId !== this.templateId) {
       this.liberar();
       this.templateId = templateId;
-      this.lido.set(null);
     }
+    this.lido.set(null);
+    this.ler();
+  }
+
+  /** Releitura em segundo plano (depois de salvar): a lista atual vale até a resposta. */
+  recarregar(): void {
+    this.ler();
+  }
+
+  private ler(): void {
+    const templateId = this.templateId;
+    // Só a última leitura vale: uma resposta antiga não traria o que veio depois dela.
+    const leitura = ++this.leitura;
     this.falha.set('');
     this.desenhos.imagens(templateId).subscribe({
       next: (imagens) => {
-        if (templateId !== this.templateId) return;
+        if (leitura !== this.leitura) return;
         this.lido.set(imagens);
         imagens.forEach((i) => this.buscar(i.imagemId));
       },
-      error: (e) => this.falha.set(lerProblema(e).title),
+      error: (e) => {
+        if (leitura === this.leitura) this.falha.set(lerProblema(e).title);
+      },
     });
-  }
-
-  recarregar(): void {
-    this.carregar(this.templateId);
   }
 
   /** Verdadeiro quando a lista já foi lida e a imagem não está nela. */
@@ -64,7 +78,9 @@ export class ImagensDoEditor {
   enviar(arquivo: File): Observable<ImagemDoDesenho> {
     return this.desenhos.enviarImagem(this.templateId, arquivo, semToast()).pipe(
       tap((imagem) => {
-        this.lido.update((lista) => [...(lista ?? []), imagem]);
+        // Sem a lista lida, uma só com a enviada daria as outras por ausentes.
+        if (this.lido()) this.lido.update((lista) => [...lista!, imagem]);
+        else this.ler();
         this.buscar(imagem.imagemId);
       }),
     );

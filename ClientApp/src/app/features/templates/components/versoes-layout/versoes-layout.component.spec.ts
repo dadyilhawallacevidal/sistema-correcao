@@ -44,5 +44,6 @@ describe('blocking warnings on a draft', () => {
     const fixture = await renderizar(PreviaLayoutComponent, { detalhe });
     expect(textoDe(fixture)).toContain('Esta versão não pode ser publicada: Bolha não lida.');
     expect(textoDe(fixture)).not.toContain('não pode ser publicada: Só um aviso.');
+    expect(textoDe(fixture).split('Bolha não lida.')).toHaveLength(2);
   });
 });
