@@ -9,7 +9,11 @@ import {
   PerfilDoDesenho,
   ProblemaDesenho,
 } from '@features/templates/models/desenho.model';
-import { LIMITES, nomeDoElemento } from '@features/templates/desenho/utils/elementos';
+import {
+  LIMITES,
+  nomeDoElemento,
+  totalDeCaracteres,
+} from '@features/templates/desenho/utils/elementos';
 import {
   ALTURA_PAGINA,
   Caixa,
@@ -55,14 +59,14 @@ export function errosDeEsquema(documento: DocumentoDesenho): Record<string, stri
     espessura / raio >= LIMITES.razaoDoTraco[0] && espessura / raio <= LIMITES.razaoDoTraco[1],
     'O traço deve ficar entre 6% e 25% do raio.',
   );
-  exigir(
-    'documento.elementos',
-    documento.elementos.length <= LIMITES.maximoDeElementos,
-    'Use no máximo 200 componentes.',
-  );
+  const dosElementos = [
+    documento.elementos.length > LIMITES.maximoDeElementos && 'Use no máximo 200 componentes.',
+    totalDeCaracteres(documento.elementos) > LIMITES.maximoDeCaracteres &&
+      'O texto do cartão passa de 20 000 caracteres.',
+  ].filter((m): m is string => !!m);
+  if (dosElementos.length) erros['documento.elementos'] = dosElementos;
 
   const ids = new Set<string>();
-  let caracteres = 0;
   documento.elementos.forEach((e, i) => {
     const c = (campo: string) => `documento.elementos[${i}].${campo}`;
     exigir(c('id'), /^[A-Za-z0-9_-]{1,40}$/.test(e.id) && !ids.has(e.id), 'Id inválido ou repetido.');
@@ -73,7 +77,6 @@ export function errosDeEsquema(documento: DocumentoDesenho): Record<string, stri
     const texto = (campo: string, v: string, minimo: number, maximo: number) => {
       exigir(c(campo), typeof v === 'string' && v.length >= minimo && v.length <= maximo,
         `Use de ${minimo} a ${maximo} caracteres.`);
-      caracteres += v?.length ?? 0;
     };
     switch (e.tipo) {
       case 'Qr':
@@ -143,8 +146,6 @@ export function errosDeEsquema(documento: DocumentoDesenho): Record<string, stri
         exigir(c('tipo'), false, 'Tipo desconhecido.');
     }
   });
-  exigir('documento.elementos', caracteres <= LIMITES.maximoDeCaracteres && !erros['documento.elementos'],
-    'O texto do cartão passa de 20 000 caracteres.');
   return erros;
 }
 

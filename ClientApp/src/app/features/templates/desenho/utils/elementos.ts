@@ -33,9 +33,9 @@ export const LIMITES = {
 /** O que conta para o limite de texto do cartão: textos e rótulos de flags. */
 export const totalDeCaracteres = (elementos: readonly Elemento[]): number =>
   elementos.reduce((soma, e) => {
-    if (e.tipo === 'Texto' || e.tipo === 'CaixaDeTexto') return soma + e.texto.length;
+    if (e.tipo === 'Texto' || e.tipo === 'CaixaDeTexto') return soma + (e.texto?.length ?? 0);
     if (e.tipo === 'QuadroDeFlags') {
-      return soma + e.itens.reduce((s, i) => s + i.rotulo.length, 0);
+      return soma + e.itens.reduce((s, i) => s + (i.rotulo?.length ?? 0), 0);
     }
     return soma;
   }, 0);

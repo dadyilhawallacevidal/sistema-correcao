@@ -9,6 +9,7 @@ import { JobService } from '@shared/services/job.service';
 import { GESTOR, LEITOR, MARINA, configurarComMock, entrar } from '../../../testing/apoio';
 import { IDS } from '../mock-dados';
 import { IDS_PILOTO } from './base';
+import { errosDeEsquema } from './problemas-desenho.mock';
 
 const id = IDS_PILOTO.templateDesenhado;
 const item = (chave: string) => PALETA.flatMap((g) => g.itens).find((i) => i.chave === chave)!;
@@ -47,6 +48,29 @@ describe('drawing mock', () => {
     }
     return job.estado;
   }
+
+  it('reports too many components and too much text with their own messages', () => {
+    const linha = (n: number) => ({
+      ...{ id: `l${n}`, tipo: 'Linha' as const, x: 100, y: 100 },
+      ...{ comprimento: 100, orientacao: 'horizontal' as const, espessura: 4 },
+    });
+    const texto = (n: number) => ({
+      ...{ id: `t${n}`, tipo: 'Texto' as const, x: 100, y: 100, largura: 500, altura: 100 },
+      ...{ texto: 'a'.repeat(2000), tamanhoFonte: 10 },
+      ...{ negrito: false, alinhamento: 'esquerda' as const },
+    });
+    const erros = (elementos: DocumentoDesenho['elementos']) =>
+      errosDeEsquema({ ...documentoValido(), elementos })['documento.elementos'];
+    const linhas = Array.from({ length: 201 }, (_, n) => linha(n));
+    const textos = Array.from({ length: 11 }, (_, n) => texto(n));
+    expect(erros(linhas)).toEqual(['Use no máximo 200 componentes.']);
+    expect(erros(textos)).toEqual(['O texto do cartão passa de 20 000 caracteres.']);
+    expect(erros([...linhas, ...textos])).toEqual([
+      'Use no máximo 200 componentes.',
+      'O texto do cartão passa de 20 000 caracteres.',
+    ]);
+    expect(erros([linha(0)])).toBeUndefined();
+  });
 
   it('starts empty with the profile of a drawn template', async () => {
     const d = await obter();
