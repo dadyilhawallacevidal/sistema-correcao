@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SistemaCorrecao.Compartilhado.Arquivos;
 
 namespace SistemaCorrecao.Templates.Contracts;
 
@@ -53,4 +54,23 @@ public sealed record DesenhoResponse(
 
     /// <summary>Só nas duas rotas de importação.</summary>
     public IReadOnlyList<AvisoDeImportacaoResponse> Avisos { get; init; } = [];
+}
+
+/// <summary>O repositório de imagens de um template (contrato <c>api-desenho-v2</c>).</summary>
+public interface IImagensDoDesenhoService
+{
+    Task<IReadOnlyList<ImagemDoDesenhoResponse>> ListarAsync(Guid templateId, CancellationToken ct);
+
+    /// <param name="conteudo">PNG ou JPEG de até <see cref="LimitesDeImagem.BytesMaximos"/>.</param>
+    Task<ImagemDoDesenhoResponse> EnviarAsync(Guid templateId, Stream conteudo, CancellationToken ct);
+
+    Task<ArquivoAberto> AbrirAsync(Guid templateId, Guid imagemId, CancellationToken ct);
+
+    /// <summary>Só a não referenciada pelo desenho salvo.</summary>
+    Task ApagarAsync(Guid templateId, Guid imagemId, CancellationToken ct);
+}
+
+public static class LimitesDeImagem
+{
+    public const int BytesMaximos = 5 * 1024 * 1024;
 }
