@@ -93,6 +93,19 @@ describe('PainelPropriedadesComponent', () => {
     expect(editor.documento().elementos).toHaveLength(1);
   });
 
+  it('gives each flag item its own ids, so each label points to its own field', async () => {
+    editor.inserir(item('flags'));
+    const fixture = await montar();
+    const raiz = fixture.nativeElement as HTMLElement;
+    const ids = [...raiz.querySelectorAll('[id]')].map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const rotulos = [...raiz.querySelectorAll<HTMLLabelElement>('label[for$=campo-rotulo]')];
+    expect(rotulos.map((l) => l.htmlFor)).toEqual(['item-0-campo-rotulo', 'item-1-campo-rotulo']);
+    for (const [i, rotulo] of rotulos.entries()) {
+      expect(rotulo.control!.closest('[data-item]')!.getAttribute('data-item')).toBe(String(i));
+    }
+  });
+
   it('is disabled and without actions in read-only mode', async () => {
     editor.inserir(item('qr'));
     editor.somenteLeitura.set(true);

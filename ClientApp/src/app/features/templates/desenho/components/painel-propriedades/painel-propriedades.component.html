@@ -24,6 +24,7 @@
           [formulario]="item"
           [campos]="item.campos"
           [colunas]="1"
+          [prefixo]="'item-' + $index + '-'"
           [attr.data-item]="$index"
         />
         @if (q.podeRemover && !editor.somenteLeitura()) {
