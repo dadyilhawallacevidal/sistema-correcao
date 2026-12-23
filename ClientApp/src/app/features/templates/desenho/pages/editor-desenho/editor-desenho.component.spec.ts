@@ -41,7 +41,11 @@ describe('EditorDesenhoComponent', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  async function abrir(email = GESTOR, cliente?: string, antes: () => Promise<unknown> = async () => {}) {
+  async function abrir(
+    email = GESTOR,
+    cliente?: string,
+    antes: () => Promise<unknown> = async () => {},
+  ) {
     await entrar(email, cliente);
     await antes();
     fixture = await renderizar(EditorDesenhoComponent, { id });

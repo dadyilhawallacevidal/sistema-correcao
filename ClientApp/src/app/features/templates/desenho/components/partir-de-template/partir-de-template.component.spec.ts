@@ -67,7 +67,9 @@ describe('PartirDeTemplateComponent', () => {
 
   it('shows a failure to list the templates and tries again', async () => {
     vi.spyOn(TestBed.inject(TemplatesService), 'listarTodos').mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status: 500, error: { title: 'Falha ao listar.' } })),
+      throwError(
+        () => new HttpErrorResponse({ status: 500, error: { title: 'Falha ao listar.' } }),
+      ),
     );
     const { fixture } = await montar();
     expect(textoDe(fixture)).toContain('Falha ao listar.');

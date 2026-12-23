@@ -181,7 +181,10 @@ describe('EditorDesenho', () => {
 
       editor.inserir(item('grade'), { x: 1200, y: 1600 });
       editor.inserir(item('flags'), { x: 200, y: 2600 });
-      for (const [i, id] of [[2, 'grade'], [3, 'flags']] as const) {
+      for (const [i, id] of [
+        [2, 'grade'],
+        [3, 'flags'],
+      ] as const) {
         editor.redimensionarNoGesto(id, 'se', 9000, 9000);
         editor.concluirGesto();
         const { x, y, largura, altura } = caixa(i);
