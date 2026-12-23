@@ -200,20 +200,25 @@ describe('templates pages', () => {
     expect(tela.querySelector('app-desenho-do-cartao')).toBeNull();
   });
 
-  it('shows the warnings of a drawn version and does not publish a weak alignment', async () => {
-    await entrar(GESTOR);
-    const { criado, desenhos, service } = await desenhado();
-    await firstValueFrom(desenhos.renderizar(criado.id, { revisao: 1, motivo: 'Sem estrutura' }));
+  /** Renderiza o desenho salvo e espera o job do mock terminar. */
+  async function gerar(templateId: string, revisao: number, motivo: string) {
+    const desenhos = TestBed.inject(DesenhoService);
+    const { jobId } = await firstValueFrom(desenhos.renderizar(templateId, { revisao, motivo }));
     const jobs = TestBed.inject(JobService);
     vi.useFakeTimers();
     try {
-      const { itens } = await firstValueFrom(jobs.listar({ referenciaId: criado.id }));
-      const fim = lastValueFrom(jobs.acompanhar(itens[0].id));
+      const fim = lastValueFrom(jobs.acompanhar(jobId));
       await vi.advanceTimersByTimeAsync(10_000);
       await fim;
     } finally {
       vi.useRealTimers();
     }
+  }
+
+  it('shows the warnings of a drawn version and does not publish a weak alignment', async () => {
+    await entrar(GESTOR);
+    const { criado, service } = await desenhado();
+    await gerar(criado.id, 1, 'Sem estrutura');
 
     const fixture = await renderizar(TemplateDetalheComponent, { id: criado.id });
     await atualizar(fixture);
@@ -224,6 +229,29 @@ describe('templates pages', () => {
     await expect(firstValueFrom(service.publicarLayout(criado.id, 1))).rejects.toMatchObject({
       status: 409,
     });
+  });
+
+  it('does not publish a weak draft that is not the open version', async () => {
+    await entrar(GESTOR);
+    const { criado, desenhos } = await desenhado();
+    await gerar(criado.id, 1, 'Sem estrutura');
+    const { documento } = await firstValueFrom(desenhos.obter(criado.id));
+    await firstValueFrom(
+      desenhos.salvar(criado.id, {
+        revisao: 1,
+        documento: { ...documento, elementos: [...documento.elementos, linha] },
+      }),
+    );
+    await gerar(criado.id, 2, 'Com linha');
+
+    const fixture = await renderizar(TemplateDetalheComponent, { id: criado.id });
+    await atualizar(fixture);
+    expect(elemento(fixture, 'tr.selecionada td').textContent).toBe('v2');
+    const botoes = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')].map(
+      (tr) => botao(tr as HTMLElement, 'Publicar'),
+    );
+    expect(botoes.map((b) => b.disabled)).toEqual([false, true]);
+    expect(botoes[1].title).toBe('O alinhamento da leitura é fraco.');
   });
 
   it('marks an imported version and draws the marks of its own positions', async () => {
@@ -258,10 +286,13 @@ describe('templates pages', () => {
     preencher('nome', 'Cartão do 5º ano');
     preencher('codigoQr', '63');
     preencher('qtdQuestoes', '40');
+    expect(textoDe(fixture)).toContain('Vazio = padrão da versão (10).');
     const origem = elemento<HTMLSelectElement>(fixture, '#campo-origemMaster');
     origem.selectedIndex = 1;
     origem.dispatchEvent(new Event('change'));
     await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('em linhas de 5. Vazio = 0.');
+    expect(textoDe(fixture)).not.toContain('padrão da versão (10)');
     expect(elemento<HTMLInputElement>(fixture, '#campo-qtdCodigoDeficiencia').value).toBe('0');
     botao(fixture.nativeElement, 'Salvar').click();
     await assentador(fixture)();

@@ -4,8 +4,8 @@ namespace SistemaCorrecao.Templates.Domain.Desenho;
 
 /// <summary>
 /// Converte a geometria de um layout existente num desenho editável, de melhor esforço (research R9): infere as grades,
-/// os quadros de flags e o código, com cada bolha a no máximo <see cref="Tolerancia"/> pontos da original. Não cria
-/// textos nem logos.
+/// os quadros de flags e o código, com cada bolha a no máximo <see cref="Tolerancia"/> pontos da original. Acrescenta a
+/// moldura e a linha do desenho novo do editor, para o alinhamento da leitura; não cria textos nem logos.
 /// </summary>
 public static class ConversorDeLayout
 {
@@ -18,6 +18,11 @@ public static class ConversorDeLayout
     private const int ItensPorQuadro = 8;
     private const int PassoDoRotulo = 20;
     private const int LarguraMinimaDoRotulo = 60;
+
+    // As mesmas medidas do desenho novo do editor (desenho-novo.ts): moldura a 10 mm da borda e linha sob o cabeçalho.
+    private const int Margem = 118;
+    private const int EspessuraDaEstrutura = 4;
+    private const int LinhaDoCabecalho = 800;
 
     private static readonly Dictionary<string, string> Rotulos = new(StringComparer.Ordinal)
     {
@@ -50,8 +55,36 @@ public static class ConversorDeLayout
             elementos.Add(Codigo(geometria.Codigo, raio));
         }
 
+        elementos.AddRange(Estrutura(raio, bolhas, regiao));
+
         return new DocumentoDesenho(
             DocumentoDesenho.VersaoAtual, DocumentoDesenho.PaginaA4, new BolhaDoDesenho(raio, Espessura), elementos);
+    }
+
+    /// <summary>
+    /// A moldura e a linha, cada uma só se não invadir bolha nem a região do QR. Sem nenhuma, a versão gerada recebe o
+    /// aviso <c>alinhamento-fraco</c> e o usuário acrescenta a estrutura no editor.
+    /// </summary>
+    private static IEnumerable<ElementoDoDesenho> Estrutura(
+        int raio, IReadOnlyList<(double X, double Y)> bolhas, Area qr)
+    {
+        var pagina = DocumentoDesenho.PaginaA4;
+        var largura = pagina.Largura - (2 * Margem);
+        var moldura = new ElementoRetangulo(
+            "moldura", Margem, Margem, largura, pagina.Altura - (2 * Margem), EspessuraDaEstrutura);
+        var contorno = CaixasDeTinta.Contorno(
+            new Area(moldura.X, moldura.Y, moldura.Largura, moldura.Altura), moldura.Espessura);
+        if (!contorno.Any(faixa => Invade(faixa, raio, bolhas, qr)))
+        {
+            yield return moldura;
+        }
+
+        var linha = new ElementoLinha(
+            "linha", Margem, LinhaDoCabecalho, largura, OrientacaoDaLinha.Horizontal, EspessuraDaEstrutura);
+        if (!Invade(Caixa.Da(new Area(linha.X, linha.Y, linha.Largura, linha.Altura)), raio, bolhas, qr))
+        {
+            yield return linha;
+        }
     }
 
     private static IEnumerable<ElementoDoDesenho> CamposDoAluno(IReadOnlyList<Posicao> posicoes)

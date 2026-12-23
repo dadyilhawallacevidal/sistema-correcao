@@ -1,4 +1,5 @@
 import { AbstractControl, FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
+import { distinctUntilChanged } from 'rxjs';
 import {
   OrigemMaster,
   TemplateDetalhe,
@@ -30,8 +31,8 @@ const opcionalEntre = (minimo: number, maximo: number): ValidatorFn[] =>
   inteiroEntre(minimo, maximo).filter((v) => v !== Validators.required);
 
 export class TemplateForm extends FormGroup<TemplateControls> {
-  /** Template já gravado: a origem escolhida não altera as quantidades. */
-  private existente = false;
+  /** Template já gravado, como veio do servidor; nulo no cadastro novo. */
+  private gravado: TemplateDetalhe | null = null;
   /** Publicado ou em uso: só o nome (e a origem, fora de uso) muda. */
   private travado = false;
 
@@ -56,14 +57,17 @@ export class TemplateForm extends FormGroup<TemplateControls> {
       ...opcionalEntre(0, CODIGO_MAXIMO),
       (controle) => this.linhasCompletas(controle),
     ]);
-    c.origemMaster.valueChanges.subscribe((origem) => this.aoMudarOrigem(origem));
+    // `distinctUntilChanged`: revalidar a origem (tipo, versão) não é trocá-la.
+    c.origemMaster.valueChanges
+      .pipe(distinctUntilChanged())
+      .subscribe((origem) => this.aoMudarOrigem(origem));
     c.tipo.valueChanges.subscribe(() => c.origemMaster.updateValueAndValidity());
     c.versaoTxt.valueChanges.subscribe(() => this.aoMudarVersao());
   }
 
   /** Após a primeira publicação ou com o template em uso, o cadastro do cartão é bloqueado. */
   carregar(t: TemplateDetalhe): void {
-    this.existente = true;
+    this.gravado = t;
     this.travado = t.emUso || !!t.layoutPublicado;
     this.patchValue({
       tipo: t.tipo,
@@ -100,11 +104,29 @@ export class TemplateForm extends FormGroup<TemplateControls> {
     };
   }
 
-  /** Num template novo desenhado, o cartão começa sem código de deficiência. */
   private aoMudarOrigem(origem: OrigemMaster): void {
+    if (!this.gravado) this.iniciarCodigo(origem);
+    else if (this.gravado.origemMaster === 'Desenho' && !this.travado) this.trocarGravadas(origem);
+  }
+
+  /** Num template novo desenhado, o cartão começa sem código de deficiência. */
+  private iniciarCodigo(origem: OrigemMaster): void {
     const codigo = this.controls.qtdCodigoDeficiencia;
-    if (this.existente || codigo.dirty) return;
+    if (codigo.dirty) return;
     codigo.setValue(origem === 'Desenho' && perfilDaVersao(this.versao) ? 0 : null);
+  }
+
+  /**
+   * Template desenhado e nunca publicado que passa a arquivo: o que não foi digitado volta ao
+   * padrão da versão; voltando a desenhar sem salvar, ao que estava gravado.
+   */
+  private trocarGravadas(origem: OrigemMaster): void {
+    const { qtdFlags, qtdCodigoDeficiencia } = this.controls;
+    const gravadas = origem === 'Desenho' ? this.gravado : null;
+    if (qtdFlags.pristine) qtdFlags.setValue(gravadas?.qtdFlags ?? null);
+    if (qtdCodigoDeficiencia.pristine) {
+      qtdCodigoDeficiencia.setValue(gravadas?.qtdCodigoDeficiencia ?? null);
+    }
   }
 
   /** Quantidades não digitadas voltam ao padrão da versão escolhida. */
@@ -117,7 +139,7 @@ export class TemplateForm extends FormGroup<TemplateControls> {
         if (comPerfil) controle.enable();
         else controle.disable();
       }
-      this.aoMudarOrigem(origemMaster.value);
+      if (!this.gravado) this.iniciarCodigo(origemMaster.value);
     }
     origemMaster.updateValueAndValidity();
     qtdCodigoDeficiencia.updateValueAndValidity();

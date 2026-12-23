@@ -28,8 +28,6 @@ export class VersoesLayoutComponent {
   /** O master do template é desenhado no sistema: não há extração a partir de arquivo. */
   readonly desenhado = input(false);
   readonly emUso = input(false);
-  /** Versão que os avisos impedem de publicar. */
-  readonly bloqueada = input<number | null>(null);
 
   readonly ver = output<number>();
   readonly publicar = output<number>();
@@ -41,7 +39,7 @@ export class VersoesLayoutComponent {
   /** Por que o rascunho não pode ser publicado; vazio quando pode. */
   protected impedimento(v: LayoutResumo): string {
     if (!v.consistente) return 'O layout diverge do cadastro.';
-    if (v.versao === this.bloqueada()) return 'O alinhamento da leitura é fraco.';
+    if (v.bloqueios.includes('alinhamento-fraco')) return 'O alinhamento da leitura é fraco.';
     if (v.origem !== 'Desenho') return '';
     if (!this.desenhado()) return 'A origem do master deste template voltou a ser arquivo.';
     return this.emUso() ? 'Template em uso não troca o master.' : '';

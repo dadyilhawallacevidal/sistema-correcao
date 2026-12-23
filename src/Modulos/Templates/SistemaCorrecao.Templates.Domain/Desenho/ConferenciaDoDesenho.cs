@@ -102,8 +102,7 @@ public static class ConferenciaDoDesenho
             }
         }
 
-        if (!documento.Elementos.Any(e => e is ElementoRetangulo or ElementoCaixaDeTexto or ElementoLinha
-                or ElementoTexto or ElementoLogo))
+        if (!documento.Elementos.Any(GeraTinta))
         {
             avisos.Add(new AvisoDeLayout(
                 CodigosDeAviso.AlinhamentoFraco,
@@ -113,6 +112,17 @@ public static class ConferenciaDoDesenho
         PertoDaMargem(documento, geometria, caixasDeTexto, ids, avisos);
         return avisos;
     }
+
+    /// <summary>Estrutura que o alinhamento pode usar: um componente que não imprime nada não conta.</summary>
+    private static bool GeraTinta(ElementoDoDesenho elemento) => elemento switch
+    {
+        ElementoRetangulo r => r.Espessura > 0 || r.Preenchimento == PreenchimentoDoRetangulo.Cinza,
+        ElementoCaixaDeTexto c => c.Espessura > 0 || !string.IsNullOrWhiteSpace(c.Texto),
+        ElementoTexto t => !string.IsNullOrWhiteSpace(t.Texto),
+        ElementoLinha l => l.Espessura > 0,
+        ElementoLogo => true,
+        _ => false,
+    };
 
     private static void PertoDaMargem(
         DocumentoDesenho documento,

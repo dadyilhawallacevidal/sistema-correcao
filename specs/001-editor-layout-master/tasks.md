@@ -16,10 +16,10 @@ Abreviações: `T/` = `src/Modulos/Templates/SistemaCorrecao.Templates.`, `TU/` 
 
 **Meta**: obter a referência de alinhamento e os anéis de um master sem extrair (research R4).
 
-- [ ] T001 [US1] Em `src/OmrEngine/Layouts/ExtratorLayout.cs` do repositório do motor, criar `public byte[] GerarReferencia(Stream master)` e `public IReadOnlyList<CirculoDetectado> DetectarBolhas(Stream master)`, reusando `ExtratorLayoutCirculos.Normalizar`, `GerarReferenciaPng` e `DetectarCirculosDetalhados`, com XML doc. Não mudar o comportamento de `Extrair`.
-- [ ] T002 [US2] Testes em `tests/OmrEngine.Tests/ExtratorLayoutTests.cs` e `ApiPublicaTests.cs`: `GerarReferencia` devolve os mesmos bytes que `Extrair(...).Layout.ReferenciaPng` para o mesmo master; `DetectarBolhas` devolve os anéis de um master sintético inclusive quando o agrupamento de `Extrair` falharia (base de US1.4 e US2.5).
-- [ ] T003 Versão 0.3.0 (`<Version>` dos dois csproj, `MinVerMinimumMajorMinor` 0.3 em `Directory.Build.props`, `README.md`), build e testes do motor, publicar a branch e a tag `v0.3.0` no OMR-Engine.
-- [ ] T004 [US1] No `sistema`, apontar `externos/omr-engine` para o commit publicado e conferir `dotnet build SistemaCorrecao.slnx`.
+- [x] T001 [US1] Em `src/OmrEngine/Layouts/ExtratorLayout.cs` do repositório do motor, criar `public byte[] GerarReferencia(Stream master)` e `public IReadOnlyList<CirculoDetectado> DetectarBolhas(Stream master)`, reusando `ExtratorLayoutCirculos.Normalizar`, `GerarReferenciaPng` e `DetectarCirculosDetalhados`, com XML doc. Não mudar o comportamento de `Extrair`.
+- [x] T002 [US2] Testes em `tests/OmrEngine.Tests/ExtratorLayoutTests.cs` e `ApiPublicaTests.cs`: `GerarReferencia` devolve os mesmos bytes que `Extrair(...).Layout.ReferenciaPng` para o mesmo master; `DetectarBolhas` devolve os anéis de um master sintético inclusive quando o agrupamento de `Extrair` falharia (base de US1.4 e US2.5).
+- [x] T003 Versão 0.3.0 (`<Version>` dos dois csproj, `MinVerMinimumMajorMinor` 0.3 em `Directory.Build.props`, `README.md`), build e testes do motor, publicar a branch e a tag `v0.3.0` no OMR-Engine.
+- [x] T004 [US1] No `sistema`, apontar `externos/omr-engine` para o commit publicado e conferir `dotnet build SistemaCorrecao.slnx`.
 
 ## L1 — Domínio, desenho do master e persistência
 

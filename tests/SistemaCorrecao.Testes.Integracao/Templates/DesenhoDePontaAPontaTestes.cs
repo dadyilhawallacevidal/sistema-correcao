@@ -113,6 +113,32 @@ public sealed class DesenhoDePontaAPontaTestes(ApiFixture api) : TesteDeDesenho(
                 .OrderBy(f => f.Item1, StringComparer.Ordinal));
     }
 
+    /// <summary>US4: o desenho convertido de um layout da carga inicial publica sem edição.</summary>
+    [Fact]
+    public async Task Template_da_carga_inicial_importado_publica_sem_edicao()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(await M.AdminEmpresaEmAsync(M.X, M.A1.Id));
+        await http.Enviar("POST", "/templates/carga-inicial", new { conjunto = "semed-manaus" }).Json(200);
+        var origem = (await http.Enviar("GET", "/templates?tamanho=100").Json(200)).Em("itens").EnumerateArray()
+            .Single(t => t.Em("codigoQr").GetInt32() == 32).Texto("id");
+        var id = (await http.Enviar("POST", "/templates", new
+        {
+            tipo = "Prova", codigoQr = 90, nome = "Importado", qtdQuestoes = Embutido.Questoes.Count,
+            qtdAlternativas = 4, origemMaster = "Desenho", qtdFlags = Embutido.Flags.Count,
+            qtdCodigoDeficiencia = Embutido.CodigoDeficiencia.Count,
+        }).Json(201)).Texto("id");
+
+        var importado = await http
+            .Enviar("POST", $"/templates/{id}/desenho/importar-de/{origem}", new { revisao = 0 }).Json(200);
+        Assert.Empty(importado.Em("problemas").EnumerateArray());
+        await RenderizarAsync(http, id, 1);
+
+        var versao = await http.Enviar("GET", $"/templates/{id}/layouts/1").Json(200);
+        Assert.DoesNotContain("alinhamento-fraco", Codigos(versao, "avisos"));
+        await http.Enviar("POST", $"/templates/{id}/layouts/1/publicar").Json(200);
+    }
+
     private static async Task ConcluirAsync(HttpClient http, string jobId)
     {
         var job = await AteTerminarAsync(http, jobId);

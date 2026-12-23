@@ -227,13 +227,17 @@ public sealed class VersaoLayout : EntidadeDeTenant
         Consistente = true;
     }
 
+    /// <summary>Códigos dos avisos que impedem publicar; a lista de versões os mostra sem abrir cada uma.</summary>
+    public IReadOnlyList<string> Bloqueios
+        => [.. Avisos.Select(a => a.Codigo).Where(c => c == CodigosDeAviso.AlinhamentoFraco).Distinct()];
+
     /// <summary>
     /// Sem estrutura além das bolhas, a leitura pode deslocar as questões: a versão fica em rascunho, com o aviso, e não
     /// é publicada.
     /// </summary>
     public void ExigirAlinhamento()
     {
-        if (Avisos.Any(a => a.Codigo == CodigosDeAviso.AlinhamentoFraco))
+        if (Bloqueios.Count > 0)
         {
             throw Erro.AlinhamentoFraco();
         }

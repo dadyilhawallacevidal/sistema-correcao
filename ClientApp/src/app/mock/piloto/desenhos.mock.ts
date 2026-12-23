@@ -213,11 +213,26 @@ function posicoesDoDocumento(documento: DocumentoDesenho): Posicao[] {
   });
 }
 
+/** Estrutura para o alinhamento: um componente que não imprime nada não conta. */
+function geraTinta(e: Elemento): boolean {
+  switch (e.tipo) {
+    case 'Retangulo':
+      return e.espessura > 0 || e.preenchimento === 'cinza';
+    case 'CaixaDeTexto':
+      return e.espessura > 0 || !!e.texto.trim();
+    case 'Texto':
+      return !!e.texto.trim();
+    case 'Linha':
+      return e.espessura > 0;
+    default:
+      return e.tipo === 'Logo';
+  }
+}
+
 /** Parte dos avisos da conferência; a detecção de anéis é do motor. */
 function avisosDe(documento: DocumentoDesenho): AvisoDeLayout[] {
   const avisos: AvisoDeLayout[] = [];
-  const estrutura = ['Retangulo', 'CaixaDeTexto', 'Linha', 'Texto', 'Logo'];
-  if (!documento.elementos.some((e) => estrutura.includes(e.tipo))) {
+  if (!documento.elementos.some(geraTinta)) {
     avisos.push({
       codigo: 'alinhamento-fraco',
       mensagem: 'O cartão tem pouca estrutura para o alinhamento da leitura.',

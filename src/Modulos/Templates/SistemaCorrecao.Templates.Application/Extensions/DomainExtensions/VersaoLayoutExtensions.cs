@@ -7,7 +7,9 @@ namespace SistemaCorrecao.Templates.Application.Extensions.DomainExtensions;
 public static class VersaoLayoutExtensions
 {
     public static LayoutResumoResponse ToResumoResponse(this VersaoLayout l)
-        => new(l.PublicId, l.Versao, l.Situacao.ToString(), l.Origem.ToString(), l.Consistente, l.Motivo, l.CriadoEm);
+        => new(
+            l.PublicId, l.Versao, l.Situacao.ToString(), l.Origem.ToString(), l.Consistente, l.Motivo, l.CriadoEm,
+            l.Bloqueios);
 
     /// <param name="posicoes">As da versão desenhada; nulo nas demais.</param>
     public static LayoutResponse ToResponse(this VersaoLayout l, Template template, IReadOnlyList<Posicao>? posicoes)

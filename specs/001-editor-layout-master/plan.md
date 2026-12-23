@@ -120,7 +120,7 @@ ou projeto novo.
 ## Fluxos principais
 
 **Renderizar** (`POST /desenho/renderizar`): conferir origem, tipo, uso, revisão, geração em andamento e
-problemas → gravar `VersaoLayout` (`Extraindo`, origem `Desenho`), `desenho.json` e a foto dos logos →
+problemas → gravar `VersaoLayout` (`Extraindo`, origem `Desenho`), `desenho.json`, `perfil.json` e a foto dos logos →
 salvar → enfileirar `RenderizarDesenho` (falhou o enfileiramento: versão `Falhou`, como na extração).
 
 **Job**: ler a foto → desenhar `master.png` → `ref.png` (motor) → `layout.json` (geometria do desenho) →
@@ -167,7 +167,7 @@ simultâneos não compartilham arquivos.
 
 | Risco | Mitigação |
 |---|---|
-| Alinhamento fraco em cartão com pouca estrutura | aviso `alinhamento-fraco`; leitura sintética com rotação, escala, deslocamento de ±150 pontos e cartão mínimo; SC-003 |
+| Alinhamento fraco em cartão com pouca estrutura | aviso `alinhamento-fraco`, que bloqueia a publicação (Revisão 2); leitura sintética com rotação, escala, deslocamento de ±100 pontos e cartão mínimo; SC-003 |
 | Limites de raio, traço ou passo não lerem na prática | T018 cobre os extremos; se falhar, o limite é estreitado no contrato e registrado |
 | Voltar para `Arquivo` e subir outro master não muda o cartão impresso de uma versão desenhada publicada | comportamento documentado (research R5); muda ao publicar um layout extraído do novo master |
 | Letra dentro da bolha gerar dúvida na leitura | teste específico; a opção sai da versão 1 se falhar (R11) |

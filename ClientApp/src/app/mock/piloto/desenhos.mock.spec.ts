@@ -110,10 +110,28 @@ describe('drawing mock', () => {
     expect(await terminar(aceito.jobId)).toBe('Concluido');
     const layout = await firstValueFrom(templates.layout(id, aceito.versao));
     expect(layout.avisos.map((a) => a.codigo)).toContain('alinhamento-fraco');
+    const [resumo] = await firstValueFrom(templates.layouts(id));
+    expect(resumo.bloqueios).toEqual(['alinhamento-fraco']);
     await expect(
       firstValueFrom(templates.publicarLayout(id, aceito.versao)),
     ).rejects.toMatchObject({ status: 409, error: { codigo: 'alinhamento-fraco' } });
     expect(await firstValueFrom(templates.detalhar(id))).toMatchObject({ temMaster: false });
+  });
+
+  it('does not count an element that prints nothing as structure for the alignment', async () => {
+    const documento = documentoValido();
+    const vazia = {
+      ...{ id: 'caixa', tipo: 'CaixaDeTexto' as const, x: 1800, y: 700, largura: 400, altura: 80 },
+      ...{ espessura: 0, texto: '  ', tamanhoFonte: 10 },
+      ...{ negrito: false, alinhamento: 'esquerda' as const },
+    };
+    await salvar({ ...documento, elementos: [...documento.elementos, vazia] }, 0);
+    const aceito = await firstValueFrom(
+      desenhos.renderizar(id, { revisao: 1, motivo: 'Caixa vazia' }),
+    );
+    await terminar(aceito.jobId);
+    const layout = await firstValueFrom(templates.layout(id, aceito.versao));
+    expect(layout.avisos.map((a) => a.codigo)).toContain('alinhamento-fraco');
   });
 
   it('accepts the mandatory components without problems and renders, then publishes', async () => {

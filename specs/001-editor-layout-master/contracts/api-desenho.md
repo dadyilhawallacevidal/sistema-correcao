@@ -51,7 +51,10 @@ rodar, a versão sai como foi validada, fica inconsistente com o cadastro e não
 
 `importar-de`: se o template de origem tem desenho, copia o documento; senão, converte o layout publicado
 dele: o `Qr` recebe a **região do QR desse layout** (no espaço 2480 × 3508), e as posições gravadas,
-completadas pelas padrão, valem só para os `CampoAluno`.
+completadas pelas padrão, valem só para os `CampoAluno`. O documento convertido recebe também a estrutura de
+alinhamento do desenho novo: a moldura (`Retangulo` a 118 pontos, 10 mm, da borda, traço 4) e a linha horizontal
+em `y = 800`, da largura da moldura. Cada uma é omitida se cruzar uma bolha (folga de 1,6 raio) ou a região do QR;
+sem nenhuma, a versão gerada recebe `alinhamento-fraco`.
 `origemTemplateId` pode ser o próprio `{id}`. Substitui o documento atual.
 
 ### Erros
@@ -81,8 +84,9 @@ completadas pelas padrão, valem só para os `CampoAluno`.
 | `GET /templates`, `GET /templates/{id}` | respostas ganham `origemMaster`, `temDesenho`, `qtdFlags`, `qtdCodigoDeficiencia` |
 | `PUT /templates/{id}/master`, `POST /templates/{id}/layouts`, `PUT /templates/{id}/posicoes` | 409 `estado-invalido` se `origemMaster = Desenho` |
 | `GET /templates/{id}`, `PUT /templates/{id}/posicoes` | com `origemMaster = Arquivo`, o rascunho desenhado não é a referência do QR nem das bolhas |
+| `GET /templates/{id}/layouts` | cada item ganha `bloqueios[]`: códigos dos avisos que impedem publicar (`alinhamento-fraco`); vazio nas demais |
 | `GET /templates/{id}/layouts/{v}` | `origem` pode ser `"Desenho"`; ganha `avisos[]`, `importado` e `posicoes` (as da versão desenhada; `null` nas demais) |
-| `GET /templates/{id}/layouts/{v}/previa` | versão desenhada: sobre o master da própria versão |
+| `GET /templates/{id}/layouts/{v}/previa` | versão desenhada: sobre o master da própria versão. Demais: sobre o master do template de mesma proporção, salvo se ele foi promovido de outra versão desenhada; senão, sobre a referência |
 | `POST /templates/{id}/layouts/{v}/publicar` | versão desenhada: também exige origem `Desenho`, template fora de uso e ausência do aviso `alinhamento-fraco`; promove o master e as posições. A impressão com essa versão usa o master e as posições guardados nela |
 | `GET /jobs` | tipo `RenderizarDesenho`, `referenciaId` = id do template |
 
@@ -99,7 +103,7 @@ fica em `Rascunho`, com o aviso na lista, até ser gerada outra a partir de um d
 | `centro-deslocado` | anel detectado com centro a mais de 2 pontos, ou raio a mais de 3 pontos, do previsto |
 | `anel-nao-previsto` | anel detectado fora das bolhas e fora das caixas de `Texto`, `CaixaDeTexto` e `Logo` |
 | `quantidades-da-deteccao` | o agrupamento dos anéis detectados (sem os que casam com bolhas de flags e de código, nem os que caem dentro de `Texto`, `CaixaDeTexto` e `Logo`) dá quantidades de questões ou alternativas diferentes das do desenho |
-| `alinhamento-fraco` | desenho sem nenhum `Retangulo`, `CaixaDeTexto`, `Linha`, `Texto` ou `Logo` |
+| `alinhamento-fraco` | desenho sem nenhum `Retangulo`, `CaixaDeTexto`, `Linha`, `Texto` ou `Logo` que imprima algo (caixa sem borda e sem texto, texto em branco e traço 0 não contam) |
 | `perto-da-margem` | tinta a menos de 60 pontos (≈ 5 mm) da borda |
 | `texto-cortado` | texto que não coube na caixa |
 
