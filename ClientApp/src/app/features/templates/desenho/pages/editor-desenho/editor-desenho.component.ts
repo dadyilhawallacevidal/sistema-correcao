@@ -314,7 +314,9 @@ export class EditorDesenhoComponent {
       this.editor.excluir(id);
     } else if (SETAS[tecla] && id && !this.editor.somenteLeitura()) {
       const passo = this.editor.passoDoTeclado() * (evento.shiftKey ? 10 : 1);
-      this.editor.mover(id, SETAS[tecla][0] * passo, SETAS[tecla][1] * passo);
+      // Tecla segurada: o deslocamento todo vale um passo do histórico.
+      const [x, y] = SETAS[tecla];
+      this.editor.mover(id, x * passo, y * passo, evento.repeat);
     } else if (tecla === 'Escape') {
       this.editor.selecionar(null);
       return;

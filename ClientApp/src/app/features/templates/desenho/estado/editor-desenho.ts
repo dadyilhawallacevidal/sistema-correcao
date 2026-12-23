@@ -180,6 +180,8 @@ export class EditorDesenho {
   private readonly futuro = signal<DocumentoDesenho[]>([]);
   /** Documento de antes do gesto em andamento (arraste de uma alça). */
   private antesDoGesto: DocumentoDesenho | null = null;
+  /** Documento deixado pelo último movimento, para juntar as repetições de uma tecla. */
+  private ultimoMovimento: DocumentoDesenho | null = null;
 
   readonly documento = this.atual.asReadonly();
   readonly perfil = signal<PerfilDoDesenho>(PERFIL_VAZIO);
@@ -263,16 +265,24 @@ export class EditorDesenho {
     return elemento.id;
   }
 
-  /** Move pelo deslocamento em pontos; a posição final obedece ao encaixe e à página. */
-  mover(id: string, dx: number, dy: number): void {
+  /**
+   * Move pelo deslocamento em pontos; a posição final obedece ao encaixe e à página. Com
+   * `repeticao`, o movimento entra no passo do histórico do movimento anterior.
+   */
+  mover(id: string, dx: number, dy: number, repeticao = false): void {
     if (!dx && !dy) return;
-    this.trocar(id, (e) =>
-      this.dentroDaPagina({
-        ...e,
-        x: dx ? this.ajustar(e.x + dx) : e.x,
-        y: dy ? this.ajustar(e.y + dy) : e.y,
-      }),
+    const antes = this.atual();
+    this.trocar(
+      id,
+      (e) =>
+        this.dentroDaPagina({
+          ...e,
+          x: dx ? this.ajustar(e.x + dx) : e.x,
+          y: dy ? this.ajustar(e.y + dy) : e.y,
+        }),
+      repeticao && antes === this.ultimoMovimento,
     );
+    if (this.atual() !== antes) this.ultimoMovimento = this.atual();
   }
 
   redimensionar(id: string, alca: Alca, dx: number, dy: number): void {
@@ -367,21 +377,21 @@ export class EditorDesenho {
     this.atual.set(proximo);
   }
 
-  private trocar(id: string, mudar: (e: Elemento) => Elemento): void {
+  private trocar(id: string, mudar: (e: Elemento) => Elemento, noMesmoPasso = false): void {
     const documento = this.atual();
     const antes = documento.elementos.find((e) => e.id === id);
     if (!antes) return;
     const depois = mudar(antes);
     if (JSON.stringify(antes) === JSON.stringify(depois)) return;
-    this.aplicar({
-      ...documento,
-      elementos: documento.elementos.map((e) => (e.id === id ? depois : e)),
-    });
+    this.aplicar(
+      { ...documento, elementos: documento.elementos.map((e) => (e.id === id ? depois : e)) },
+      noMesmoPasso,
+    );
   }
 
-  private aplicar(novo: DocumentoDesenho): void {
+  private aplicar(novo: DocumentoDesenho, noMesmoPasso = false): void {
     if (this.somenteLeitura()) return;
-    this.registrar(this.atual());
+    if (!noMesmoPasso) this.registrar(this.atual());
     this.atual.set(novo);
   }
 

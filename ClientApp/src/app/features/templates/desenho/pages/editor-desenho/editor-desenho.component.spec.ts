@@ -142,6 +142,26 @@ describe('EditorDesenhoComponent', () => {
     expect(editor.alterado()).toBe(false);
   });
 
+  it('undoes a held arrow key as a single step', async () => {
+    await abrir();
+    editor.inserir(retangulo, { x: 1200, y: 3000 });
+    const inicio = editor.documento();
+    tecla('ArrowRight');
+    for (let i = 0; i < 5; i++) tecla('ArrowRight', { repeat: true });
+    const fim = editor.documento();
+    expect(editor.selecionado()!.x).toBeGreaterThan(1250);
+    // Soltar e apertar de novo abre outro passo.
+    tecla('ArrowDown');
+    tecla('z', { ctrlKey: true });
+    expect(editor.documento()).toBe(fim);
+    tecla('z', { ctrlKey: true });
+    expect(editor.documento()).toBe(inicio);
+    // Repetição sem movimento anterior no histórico não engole o passo de antes.
+    tecla('ArrowRight', { repeat: true });
+    tecla('z', { ctrlKey: true });
+    expect(editor.documento()).toBe(inicio);
+  });
+
   it('saves, renders, follows the job and opens the preview of the new version', async () => {
     await abrir();
     for (const chave of ['qr', 'nome', 'matricula', 'turma', 'unidade', 'grade', 'flags']) {
