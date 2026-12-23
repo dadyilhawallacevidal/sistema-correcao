@@ -8,6 +8,10 @@
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
   </PropertyGroup>
+  <!-- O código das fontes é interno e incluído por link em cada projeto que desenha; aqui também. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Comum\Fontes\FontesDejaVu.cs" Link="Apoio\FontesDejaVu.cs" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="NSubstitute" />
