@@ -39,7 +39,12 @@ public static class ConversorDeLayout
 
     /// <param name="geometria">No espaço do master (2480 de largura), com a região do QR do layout.</param>
     /// <param name="posicoes">As gravadas no template de origem; valem só para os campos do aluno.</param>
-    public static DocumentoDesenho Converter(GeometriaGerada geometria, IReadOnlyList<Posicao> posicoes)
+    /// <param name="estrutura">
+    /// Falso omite a moldura e a linha: a importação que recupera conteúdo só as acrescenta se nada estrutural vier
+    /// (<see cref="EstruturaDeAlinhamento"/>).
+    /// </param>
+    public static DocumentoDesenho Converter(
+        GeometriaGerada geometria, IReadOnlyList<Posicao> posicoes, bool estrutura = true)
     {
         var raio = Math.Clamp(Arredondar(geometria.RaioBolha), BolhaDoDesenho.RaioMinimo, BolhaDoDesenho.RaioMaximo);
         var qr = geometria.Qr;
@@ -55,10 +60,21 @@ public static class ConversorDeLayout
             elementos.Add(Codigo(geometria.Codigo, raio));
         }
 
-        elementos.AddRange(Estrutura(raio, bolhas, regiao));
+        if (estrutura)
+        {
+            elementos.AddRange(Estrutura(raio, bolhas, regiao));
+        }
 
         return new DocumentoDesenho(
             DocumentoDesenho.VersaoAtual, DocumentoDesenho.PaginaA4, new BolhaDoDesenho(raio, Espessura), elementos);
+    }
+
+    /// <summary>A moldura e a linha que caibam na geometria, para acrescentar depois da conversão.</summary>
+    public static IReadOnlyList<ElementoDoDesenho> EstruturaDeAlinhamento(GeometriaGerada geometria, int raio)
+    {
+        var qr = geometria.Qr;
+        var regiao = new Area(qr.X, qr.Y, Math.Clamp(qr.Largura, QrMinimo, QrMaximo), Math.Clamp(qr.Altura, QrMinimo, QrMaximo));
+        return [.. Estrutura(raio, [.. geometria.Circulos().Select(c => (c.X, c.Y))], regiao)];
     }
 
     /// <summary>

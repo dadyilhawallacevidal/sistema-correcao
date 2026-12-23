@@ -63,8 +63,8 @@ public static class CaixasDeTinta
 
     /// <summary>
     /// Toda a tinta que não é bolha. Os textos entram pelas caixas de glifos medidas pelo desenhista do servidor
-    /// (<paramref name="caixasDeTexto"/>, por id do elemento); para um logo, a caixa já ajustada, quando informada, ou
-    /// a do elemento.
+    /// (<paramref name="caixasDeTexto"/>, por id do elemento), salvo o texto quase branco (luminância acima de 0,85);
+    /// para um logo ou uma imagem, a caixa já ajustada, quando informada, ou a do elemento.
     /// </summary>
     public static IEnumerable<TintaDoElemento> Listar(
         DocumentoDesenho documento, IReadOnlyDictionary<string, IReadOnlyList<Area>> caixasDeTexto)
@@ -81,19 +81,25 @@ public static class CaixasDeTinta
             ? linhas.Select(Caixa.Da)
             : [];
 
+        // O texto quase branco não marca o papel: não entra nas regras (a borda da caixa de texto entra).
+        IEnumerable<Caixa> Legiveis(string cor) => CorDoDesenho.Visivel(cor) ? Textos() : [];
+
         return elemento switch
         {
             ElementoRetangulo r => r.Preenchimento == PreenchimentoDoRetangulo.Cinza
                 ? [Caixa.Da(new Area(r.X, r.Y, r.Largura, r.Altura))]
                 : Contorno(new Area(r.X, r.Y, r.Largura, r.Altura), r.Espessura),
             ElementoCaixaDeTexto c => c.Espessura > 0
-                ? [.. Contorno(new Area(c.X, c.Y, c.Largura, c.Altura), c.Espessura), .. Textos()]
-                : Textos(),
+                ? [.. Contorno(new Area(c.X, c.Y, c.Largura, c.Altura), c.Espessura), .. Legiveis(c.Cor)]
+                : Legiveis(c.Cor),
             ElementoLinha l => [Caixa.Da(new Area(l.X, l.Y, l.Largura, l.Altura))],
-            ElementoTexto => Textos(),
+            ElementoTexto t => Legiveis(t.Cor),
             ElementoLogo g => caixasDeTexto.ContainsKey(g.Id)
                 ? Textos()
                 : [Caixa.Da(new Area(g.X, g.Y, g.Largura, g.Altura))],
+            ElementoImagem i => caixasDeTexto.ContainsKey(i.Id)
+                ? Textos()
+                : [Caixa.Da(new Area(i.X, i.Y, i.Largura, i.Altura))],
             ElementoGradeDeQuestoes grade => DaGrade(grade, raio),
             ElementoQuadroDeFlags quadro => GeometriaDoDesenho.BolhasDoQuadro(quadro)
                 .Where(b => !string.IsNullOrWhiteSpace(b.Item.Rotulo))

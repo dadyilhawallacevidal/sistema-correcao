@@ -311,4 +311,140 @@ public sealed class ValidadorDeDesenhoTestes
         Tem("quantidade-questoes", problemas);
         NaoTem("bolhas-proximas", problemas);
     }
+
+    private static readonly Guid Imagem1 = Guid.Parse("7b1c9c0e-0000-4000-8000-000000000001");
+    private static readonly Guid Imagem2 = Guid.Parse("7b1c9c0e-0000-4000-8000-000000000002");
+
+    private static ElementoImagem Figura(
+        Guid? imagem = null, string id = "img", int x = 1500, int y = 800, int largura = 200, int altura = 200)
+        => new(id, x, y, largura, altura, imagem ?? Imagem1);
+
+    private static Dictionary<Guid, DimensoesDeImagem> Existentes(params (Guid Id, int Lado)[] imagens)
+        => imagens.ToDictionary(i => i.Id, i => new DimensoesDeImagem(i.Lado, i.Lado));
+
+    private static IReadOnlyList<ProblemaDeDesenho> ValidarImagens(
+        DocumentoDesenho documento, Dictionary<Guid, DimensoesDeImagem>? imagens = null, int? percentil = null)
+    {
+        var template = DesenhosDeTeste.Template();
+        return ValidadorDeDesenho.Validar(documento, template, template.PerfilEfetivo(), SemTextos, imagens, percentil);
+    }
+
+    private static DocumentoDesenho ComFundo(FundoDaPagina fundo)
+    {
+        var documento = DesenhosDeTeste.Padrao();
+        return documento with { Pagina = documento.Pagina with { Fundo = fundo } };
+    }
+
+    [Theory]
+    [InlineData("#ffffff", false)]
+    [InlineData("#f0f0f0", false)]
+    [InlineData("#e0e0e0", true)]
+    [InlineData("#000000", true)]
+    public void Validar_FundoEmCor_DeveExigirLuminanciaDe85PorCento(string cor, bool escuro)
+    {
+        var problemas = ValidarImagens(ComFundo(new FundoDaPagina(TipoDeFundo.Cor, cor)));
+
+        Assert.Equal(escuro, problemas.Any(p => p.Codigo == "fundo-escuro"));
+    }
+
+    [Theory]
+    [InlineData(152, true)]
+    [InlineData(153, false)]
+    [InlineData(255, false)]
+    [InlineData(null, false)]
+    public void Validar_CamadaCompostaEscura_DeveAcusarAbaixoDoPercentil153(int? percentil, bool escuro)
+    {
+        var problemas = ValidarImagens(DesenhosDeTeste.Padrao(), percentil: percentil);
+
+        Assert.Equal(escuro, problemas.Any(p => p.Codigo == "fundo-escuro"));
+    }
+
+    [Fact]
+    public void Validar_FundoEscuroEComposicaoEscura_DeveAcusarUmaVez()
+        => Assert.Single(
+            ValidarImagens(ComFundo(new FundoDaPagina(TipoDeFundo.Cor, "#000000")), percentil: 0),
+            p => p.Codigo == "fundo-escuro");
+
+    [Fact]
+    public void Validar_ReferenciaSemImagem_DeveAcusarCadaLugar()
+    {
+        var documento = DesenhosDeTeste.Padrao(Figura(Imagem1));
+        documento = documento with
+        {
+            Pagina = documento.Pagina with
+            {
+                Fundo = new FundoDaPagina(TipoDeFundo.Imagem, ImagemId: Imagem1, Opacidade: 0.3),
+                MarcaDagua = new MarcaDagua(Imagem2),
+            },
+        };
+
+        var semNenhuma = ValidarImagens(documento).Where(p => p.Codigo == "imagem-ausente").ToList();
+        var sohAPrimeira = ValidarImagens(documento, Existentes((Imagem1, 100)))
+            .Where(p => p.Codigo == "imagem-ausente").ToList();
+
+        Assert.Equal([null, null, "img"], semNenhuma.Select(p => p.ElementoId));
+        Assert.Single(sohAPrimeira);
+        Assert.DoesNotContain(
+            ValidarImagens(documento, Existentes((Imagem1, 100), (Imagem2, 100))), p => p.Codigo == "imagem-ausente");
+    }
+
+    [Theory]
+    [InlineData(4, false)]
+    [InlineData(5, true)]
+    public void Validar_ImagensDistintasAcimaDe30Megapixels_DeveAcusar(int quantas, bool excessivas)
+    {
+        var ids = Enumerable.Range(1, quantas).Select(i => new Guid(i, 0, 0, new byte[8])).ToList();
+        // Repetir a mesma imagem não conta duas vezes.
+        var figuras = ids.Append(ids[0])
+            .Select((id, i) => Figura(id, $"img{i}", 1400 + (i * 210), 800))
+            .ToArray<ElementoDoDesenho>();
+
+        var problemas = ValidarImagens(DesenhosDeTeste.Padrao(figuras), Existentes([.. ids.Select(id => (id, 2480))]));
+
+        Assert.Equal(excessivas, problemas.Any(p => p.Codigo == "imagens-excessivas"));
+    }
+
+    [Fact]
+    public void Validar_Imagem_DeveContarAsRegrasDeTintaPelaCaixaDesenhada()
+    {
+        // Sobre a primeira flag (400, 900); a caixa ajustada informada pelo desenhista fica longe dela.
+        var figura = Figura(x: 420, y: 850, largura: 600, altura: 100);
+        var documento = DesenhosDeTeste.Padrao(figura);
+        var imagens = Existentes((Imagem1, 100));
+        var template = DesenhosDeTeste.Template();
+
+        var inteira = ValidadorDeDesenho.Validar(documento, template, template.PerfilEfetivo(), SemTextos, imagens);
+        var ajustada = ValidadorDeDesenho.Validar(
+            documento, template, template.PerfilEfetivo(), Linha("img", new Area(670, 850, 100, 100)), imagens);
+
+        Tem("folga-da-bolha", inteira, "img");
+        NaoTem("folga-da-bolha", ajustada);
+        Tem("regiao-do-qr", ValidarImagens(DesenhosDeTeste.Padrao(Figura(x: 600, y: 600)), imagens), "img");
+        Tem("fora-da-pagina", ValidarImagens(DesenhosDeTeste.Padrao(Figura(x: 2400)), imagens), "img");
+    }
+
+    [Theory]
+    [InlineData("#000000", true)]
+    [InlineData("#e6e6e6", true)]
+    [InlineData("#fafafa", false)]
+    [InlineData("#ffffff", false)]
+    public void Validar_TextoQuaseBranco_NaoDeveContarComoTinta(string cor, bool conta)
+    {
+        var texto = new ElementoTexto("t", 300, 860, 300, 100, "a", 10, Cor: cor);
+        var caixa = new ElementoCaixaDeTexto("cx", 300, 1040, 300, 100, 3, "a", 10, Cor: cor);
+        var documento = DesenhosDeTeste.Padrao(texto, caixa);
+        Dictionary<string, IReadOnlyList<Area>> glifos = new()
+        {
+            ["t"] = [new Area(380, 880, 40, 40)],
+            ["cx"] = [new Area(380, 1070, 40, 40)],
+        };
+        var template = DesenhosDeTeste.Template();
+
+        var problemas = ValidadorDeDesenho.Validar(documento, template, template.PerfilEfetivo(), glifos);
+
+        Assert.Equal(conta, problemas.Any(p => p.Codigo == "folga-da-bolha" && p.ElementoId == "t"));
+        // A borda da caixa de texto é preta e passa a 40 pontos da bolha: conta sempre.
+        Assert.Contains(CaixasDeTinta.Listar(documento, glifos), t => t.ElementoId == "cx");
+        Assert.Equal(conta ? 5 : 4, CaixasDeTinta.Listar(documento, glifos).Count(t => t.ElementoId == "cx"));
+    }
 }
