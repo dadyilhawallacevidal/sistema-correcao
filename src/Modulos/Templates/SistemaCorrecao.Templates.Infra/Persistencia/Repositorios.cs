@@ -101,10 +101,12 @@ public sealed class VersaoLayoutRepositorio(AppDbContext db) : IVersaoLayoutRepo
     public Task<VersaoLayout?> PublicadaAsync(long templateId, CancellationToken ct)
         => Todos.FirstOrDefaultAsync(l => l.TemplateId == templateId && l.Situacao == SituacaoLayout.Publicada, ct);
 
-    public async Task<VersaoLayout?> DeReferenciaAsync(long templateId, CancellationToken ct)
+    public async Task<VersaoLayout?> DeReferenciaAsync(
+        long templateId, OrigemDoMaster origemDoMaster, CancellationToken ct)
         => await PublicadaAsync(templateId, ct)
             ?? await Todos
-                .Where(l => l.TemplateId == templateId && l.Situacao == SituacaoLayout.Rascunho)
+                .Where(l => l.TemplateId == templateId && l.Situacao == SituacaoLayout.Rascunho
+                    && (origemDoMaster == OrigemDoMaster.Desenho || l.Origem != OrigemLayout.Desenho))
                 .OrderByDescending(l => l.Versao)
                 .FirstOrDefaultAsync(ct);
 
