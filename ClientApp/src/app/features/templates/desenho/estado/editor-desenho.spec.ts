@@ -1,0 +1,200 @@
+import { Elemento, ElementoGradeDeQuestoes } from '../../models/desenho.model';
+import { PALETA } from '../utils/elementos';
+import { mmParaPontos } from '../utils/geometria';
+import { EditorDesenho, documentoVazio } from './editor-desenho';
+
+const item = (chave: string) => PALETA.flatMap((g) => g.itens).find((i) => i.chave === chave)!;
+
+function editorPronto(): EditorDesenho {
+  const editor = new EditorDesenho();
+  editor.cartao.set({ qtdQuestoes: 40, qtdAlternativas: 4 });
+  editor.perfil.set({
+    flags: ['ausente', 'deficiente', 'abandono', 'transferido'],
+    letrasCodigo: '',
+    porLinha: 5,
+  });
+  editor.carregar(documentoVazio());
+  return editor;
+}
+
+const primeiro = (editor: EditorDesenho): Elemento => editor.documento().elementos[0];
+
+describe('EditorDesenho', () => {
+  it('inserts from the palette, selects and names the elements', () => {
+    const editor = editorPronto();
+    expect(editor.alterado()).toBe(false);
+    editor.inserir(item('qr'));
+    editor.inserir(item('grade'));
+    editor.inserir(item('flags'));
+    editor.inserir(item('nome'));
+    editor.inserir(item('nome'));
+    const [qr, grade, flags, nome, outroNome] = editor.documento().elementos;
+    expect(qr).toMatchObject({ id: 'qr', tipo: 'Qr', x: 100, y: 100, largura: 540 });
+    // 40 questões em 2 colunas de 20, como no cenário US1.3.
+    expect(grade).toMatchObject({
+      colunas: 2,
+      questoesPorColuna: 20,
+      primeiraQuestao: 1,
+      alternativas: 4,
+      passoColuna: 561,
+    });
+    expect((grade as ElementoGradeDeQuestoes).quantidade).toBeUndefined();
+    expect(flags).toMatchObject({
+      itens: [
+        { nome: 'ausente', rotulo: 'Ausente' },
+        { nome: 'deficiente', rotulo: 'Deficiente' },
+        { nome: 'abandono', rotulo: 'Abandono' },
+        { nome: 'transferido', rotulo: 'Transferido' },
+      ],
+    });
+    expect([nome.id, outroNome.id]).toEqual(['nome', 'nome-2']);
+    expect(editor.selecionadoId()).toBe('nome-2');
+    expect(editor.alterado()).toBe(true);
+  });
+
+  it('continues the numbering in a second grid', () => {
+    const editor = editorPronto();
+    editor.cartao.set({ qtdQuestoes: 50, qtdAlternativas: 5 });
+    editor.inserir(item('grade'));
+    editor.atualizar('grade', { colunas: 1, questoesPorColuna: 30 } as Partial<Elemento>);
+    editor.inserir(item('grade'), { x: 1400, y: 1600 });
+    expect(editor.documento().elementos[1]).toMatchObject({
+      primeiraQuestao: 31,
+      colunas: 1,
+      questoesPorColuna: 20,
+      alternativas: 5,
+    });
+  });
+
+  it('snaps to the step in millimetres when dropping and moving', () => {
+    const editor = editorPronto();
+    editor.passoMm.set(5);
+    editor.inserir(item('retangulo'), { x: 505, y: 1003 });
+    expect([primeiro(editor).x, primeiro(editor).y]).toEqual([mmParaPontos(45), mmParaPontos(85)]);
+    editor.mover('retangulo', 20, 0);
+    expect(primeiro(editor).x).toBe(mmParaPontos(45));
+    editor.mover('retangulo', 70, 0);
+    expect(primeiro(editor).x).toBe(mmParaPontos(50));
+
+    editor.encaixe.set(false);
+    editor.mover('retangulo', 7, 3);
+    expect([primeiro(editor).x, primeiro(editor).y]).toEqual([
+      mmParaPontos(50) + 7,
+      mmParaPontos(85) + 3,
+    ]);
+    expect(editor.passoDoTeclado()).toBe(1);
+  });
+
+  it('keeps the element inside the page', () => {
+    const editor = editorPronto();
+    editor.inserir(item('qr'));
+    editor.mover('qr', -5000, 9000);
+    expect([primeiro(editor).x, primeiro(editor).y]).toEqual([0, 3508 - 540]);
+  });
+
+  it('resizes boxes, lines and grids with integer results and limits', () => {
+    const editor = editorPronto();
+    editor.encaixe.set(false);
+    editor.inserir(item('qr'));
+    editor.redimensionar('qr', 'se', -1000, 100);
+    expect(primeiro(editor)).toMatchObject({ largura: 300, altura: 640, x: 100, y: 100 });
+    editor.redimensionar('qr', 'nw', -50, -40);
+    expect(primeiro(editor)).toMatchObject({ largura: 350, altura: 680, x: 50, y: 60 });
+
+    editor.inserir(item('linha'), { x: 200, y: 2000 });
+    editor.redimensionar('linha', 'e', 100, 0);
+    expect(editor.documento().elementos[1]).toMatchObject({ comprimento: 1300, x: 200 });
+    editor.redimensionar('linha', 'w', 100, 0);
+    expect(editor.documento().elementos[1]).toMatchObject({ comprimento: 1200, x: 300 });
+
+    editor.inserir(item('grade'));
+    editor.redimensionar('grade', 'se', 81.3, 190.4);
+    const grade = editor.documento().elementos[2] as ElementoGradeDeQuestoes;
+    expect([grade.passoAlternativa, grade.passoColuna, grade.passoQuestao]).toEqual([92, 617, 95]);
+    editor.redimensionar('grade', 'se', -5000, -5000);
+    expect((editor.documento().elementos[2] as ElementoGradeDeQuestoes).passoQuestao).toBe(53);
+  });
+
+  it('counts a whole handle gesture as one history step', () => {
+    const editor = editorPronto();
+    editor.encaixe.set(false);
+    editor.inserir(item('retangulo'), { x: 100, y: 100 });
+    for (const dx of [10, 20, 30]) editor.redimensionarNoGesto('retangulo', 'e', dx, 0);
+    editor.concluirGesto();
+    expect(primeiro(editor)).toMatchObject({ largura: 630 });
+    editor.desfazer();
+    expect(primeiro(editor)).toMatchObject({ largura: 600 });
+    editor.redimensionarNoGesto('retangulo', 'e', 0, 0);
+    editor.concluirGesto();
+    expect(editor.podeRefazer()).toBe(true);
+  });
+
+  it('duplicates and deletes the selected element', () => {
+    const editor = editorPronto();
+    editor.inserir(item('texto'), { x: 100, y: 100 });
+    editor.duplicar('texto');
+    expect(editor.documento().elementos.map((e) => e.id)).toEqual(['texto', 'texto-2']);
+    expect(editor.selecionadoId()).toBe('texto-2');
+    expect(editor.documento().elementos[1].x).toBe(primeiro(editor).x + mmParaPontos(5));
+    editor.excluir('texto-2');
+    expect(editor.documento().elementos).toHaveLength(1);
+    expect(editor.selecionadoId()).toBeNull();
+  });
+
+  it('undoes and redoes at least 50 steps exactly', () => {
+    const editor = editorPronto();
+    editor.encaixe.set(false);
+    editor.inserir(item('retangulo'), { x: 100, y: 100 });
+    const estados = [editor.documento()];
+    for (let i = 0; i < 60; i++) {
+      editor.mover('retangulo', 1, 0);
+      estados.push(editor.documento());
+    }
+    for (let i = 59; i >= 0; i--) {
+      editor.desfazer();
+      expect(editor.documento()).toBe(estados[i]);
+    }
+    for (let i = 1; i <= 60; i++) {
+      editor.refazer();
+      expect(editor.documento()).toBe(estados[i]);
+    }
+    editor.desfazer();
+    editor.mover('retangulo', 5, 5);
+    expect(editor.podeRefazer()).toBe(false);
+  });
+
+  it('tracks unsaved changes and keeps the zoom between 25 and 200', () => {
+    const editor = editorPronto();
+    editor.inserir(item('qr'));
+    const enviado = editor.documento();
+    editor.marcarSalvo(enviado);
+    expect(editor.alterado()).toBe(false);
+    editor.mover('qr', 200, 0);
+    expect(editor.alterado()).toBe(true);
+    editor.desfazer();
+    expect(editor.alterado()).toBe(false);
+    editor.definirZoom(10);
+    expect(editor.zoom()).toBe(25);
+    editor.definirZoom(500);
+    expect(editor.zoom()).toBe(200);
+    // O zoom não muda as coordenadas gravadas.
+    expect(editor.documento()).toBe(enviado);
+  });
+
+  it('changes nothing in read-only mode', () => {
+    const editor = editorPronto();
+    editor.inserir(item('qr'));
+    editor.somenteLeitura.set(true);
+    const documento = editor.documento();
+    editor.inserir(item('grade'));
+    editor.mover('qr', 100, 100);
+    editor.redimensionar('qr', 'se', 100, 100);
+    editor.redimensionarNoGesto('qr', 'se', 100, 100);
+    editor.duplicar('qr');
+    editor.excluir('qr');
+    editor.atualizarBolha({ raio: 30 });
+    editor.desfazer();
+    expect(editor.documento()).toBe(documento);
+    expect(editor.podeDesfazer()).toBe(false);
+  });
+});
