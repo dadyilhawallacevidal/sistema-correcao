@@ -91,6 +91,12 @@ public interface IDesenhistaDeMaster
     /// </summary>
     IReadOnlyDictionary<string, IReadOnlyList<Area>> MedirTextos(
         DocumentoDesenho documento, LogosDoDesenho? logos = null, ImagensDoDesenho? imagens = null);
+
+    /// <summary>
+    /// Percentil 5 do cinza (0 a 255) da camada composta de fundo e marca d'água, antes da limpeza e dos componentes;
+    /// 255 sem fundo nem marca (entrada do <c>ValidadorDeDesenho</c>).
+    /// </summary>
+    int MedirFundo(DocumentoDesenho documento, ImagensDoDesenho? imagens = null);
 }
 
 /// <summary>O que o desenho precisa do motor OMR.</summary>

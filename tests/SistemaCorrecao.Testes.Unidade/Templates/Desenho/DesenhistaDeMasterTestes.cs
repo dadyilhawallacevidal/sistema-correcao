@@ -432,4 +432,190 @@ public sealed class DesenhistaDeMasterTestes
         Cv2.CvtColor(colorida, cinza, ColorConversionCodes.BGR2GRAY);
         return Tinta(cinza)!.Value;
     }
+
+    private static readonly Guid Fundo = Guid.Parse("7b1c9c0e-0000-4000-8000-000000000001");
+    private static readonly Guid Marca = Guid.Parse("7b1c9c0e-0000-4000-8000-000000000002");
+
+    private static ImagemDoDesenho Solida(int largura, int altura, SKColor cor)
+    {
+        using var bitmap = new SKBitmap(largura, altura);
+        bitmap.Erase(cor);
+        using var dados = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return new ImagemDoDesenho(dados.ToArray(), largura, altura);
+    }
+
+    private static ImagensDoDesenho Repositorio(params (Guid Id, ImagemDoDesenho Imagem)[] imagens)
+        => new(imagens.ToDictionary(i => i.Id, i => i.Imagem));
+
+    private static DocumentoDesenho ComPagina(
+        FundoDaPagina? fundo = null, MarcaDagua? marca = null, params ElementoDoDesenho[] elementos)
+    {
+        var documento = DesenhosDeTeste.Documento(elementos);
+        return documento with { Pagina = documento.Pagina with { Fundo = fundo, MarcaDagua = marca } };
+    }
+
+    private static FundoDaPagina FundoEmImagem(double opacidade) => new(TipoDeFundo.Imagem, ImagemId: Fundo, Opacidade: opacidade);
+
+    private static Mat Desenhar(DocumentoDesenho documento, ImagensDoDesenho imagens, int largura = 2480)
+        => Cv2.ImDecode(
+            Desenhista.Desenhar(documento, Perfil, LogosDoDesenho.Nenhum, largura, imagens).Png, ImreadModes.Grayscale);
+
+    [Theory]
+    [InlineData(0.5, 0.5, false)]
+    [InlineData(0.2, 0.24, true)]
+    [InlineData(0.5, 0.05, false)]
+    public void MedirFundo_PretoSobrePreto_DeveDizerSeACamadaCompostaEscurece(double doFundo, double daMarca, bool aceito)
+    {
+        var documento = ComPagina(FundoEmImagem(doFundo), new MarcaDagua(Marca, daMarca));
+        var imagens = Repositorio(
+            (Fundo, Solida(100, 140, SKColors.Black)), (Marca, Solida(100, 100, SKColors.Black)));
+
+        var percentil = Desenhista.MedirFundo(documento, imagens);
+
+        Assert.Equal(aceito, percentil >= ValidadorDeDesenho.CinzaMinimoDoFundo);
+    }
+
+    [Fact]
+    public void MedirFundo_SemFundoNemMarca_DeveSer255()
+        => Assert.Equal(255, Desenhista.MedirFundo(DesenhosDeTeste.Padrao(), ImagensDoDesenho.Nenhuma));
+
+    [Fact]
+    public void MedirFundo_CorEImagemDeAlfa_DeveUsarOCinzaDaCamada()
+    {
+        Assert.Equal(
+            240, Desenhista.MedirFundo(ComPagina(new FundoDaPagina(TipoDeFundo.Cor, "#f0f0f0")), ImagensDoDesenho.Nenhuma));
+        // Transparência compõe sobre o que está atrás.
+        var documento = ComPagina(marca: new MarcaDagua(Marca, 0.5, 100));
+        var invisivel = Repositorio((Marca, Solida(100, 140, SKColors.Transparent)));
+        Assert.Equal(255, Desenhista.MedirFundo(documento, invisivel));
+    }
+
+    [Fact]
+    public void Desenhar_ComFundo_DeveLimparODiscoDeCadaBolhaEARegiaoDoQr()
+    {
+        var quadro = DesenhosDeTeste.Flags(x: 1000, y: 1500);
+        var documento = ComPagina(
+            new FundoDaPagina(TipoDeFundo.Cor, "#f0f0f0"), elementos: [DesenhosDeTeste.Qr(100, 100), quadro]);
+
+        using var imagem = Desenhar(documento, ImagensDoDesenho.Nenhuma);
+
+        // Raio 23: disco de 1,6R + 8 = 44,8 pontos.
+        Assert.Equal(255, Pixel(imagem, 1000 - 40, 1500));
+        Assert.Equal(255, Pixel(imagem, 1000, 1500 - 43));
+        Assert.Equal(240, Pixel(imagem, 1000 - 50, 1500));
+        Assert.Equal(255, Pixel(imagem, 101, 101));
+        Assert.Equal(255, Pixel(imagem, 630, 630));
+        Assert.Equal(240, Pixel(imagem, 660, 660));
+        Assert.Equal(240, Pixel(imagem, 5, 3500));
+    }
+
+    [Fact]
+    public void Desenhar_FundoEmImagem_DeveCobrirAPaginaCortandoOExcesso()
+    {
+        // Imagem deitada: metade esquerda preta. Cobrindo a página em pé, só o meio aparece.
+        using var bitmap = new SKBitmap(400, 100);
+        using (var tela = new SKCanvas(bitmap))
+        {
+            tela.Clear(SKColors.White);
+            using var preto = new SKPaint { Color = SKColors.Black };
+            tela.DrawRect(0, 0, 200, 100, preto);
+        }
+
+        using var dados = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        var imagens = Repositorio((Fundo, new ImagemDoDesenho(dados.ToArray(), 400, 100)));
+
+        using var imagem = Desenhar(ComPagina(FundoEmImagem(0.5)), imagens);
+
+        Assert.InRange(Pixel(imagem, 2, 2), 126, 129);
+        Assert.InRange(Pixel(imagem, 1200, 3500), 126, 129);
+        Assert.Equal(255, Pixel(imagem, 1280, 1700));
+        Assert.Equal(255, Pixel(imagem, 2470, 5));
+    }
+
+    [Fact]
+    public void Desenhar_MarcaDagua_DeveEscalarGirarECentrar()
+    {
+        var imagens = Repositorio((Marca, Solida(200, 100, SKColors.Black)));
+
+        using var reta = Desenhar(ComPagina(marca: new MarcaDagua(Marca, 0.5, 40)), imagens);
+        using var girada = Desenhar(ComPagina(marca: new MarcaDagua(Marca, 0.5, 40, 90, new PontoDaPagina(1000, 1000))), imagens);
+
+        Assert.Equal(new Rect(744, 1506, 992, 496), Tinta(reta));
+        Assert.Equal(new Rect(752, 504, 496, 992), Tinta(girada));
+    }
+
+    private static ElementoImagem Elemento(bool manter = true, double opacidade = 1)
+        => new("img", 1000, 1000, 400, 400, Fundo, opacidade, manter);
+
+    [Fact]
+    public void Desenhar_Imagem_DeveManterAProporcaoOuEsticar()
+    {
+        var imagens = Repositorio((Fundo, Solida(200, 100, SKColors.Black)));
+
+        using var inteira = Desenhar(ComPagina(elementos: Elemento()), imagens);
+        using var esticada = Desenhar(ComPagina(elementos: Elemento(manter: false)), imagens);
+        using var clara = Desenhar(ComPagina(elementos: Elemento(manter: false, opacidade: 0.5)), imagens);
+
+        Assert.Equal(new Rect(1000, 1100, 400, 200), Tinta(inteira));
+        Assert.Equal(new Rect(1000, 1000, 400, 400), Tinta(esticada));
+        Assert.InRange(Pixel(clara, 1200, 1200), 126, 129);
+    }
+
+    [Fact]
+    public void Desenhar_ImagemAusente_DeveSairComoCaixaVazia()
+    {
+        var documento = ComPagina(FundoEmImagem(0.3), new MarcaDagua(Marca), Elemento());
+
+        using var imagem = Desenhar(documento, ImagensDoDesenho.Nenhuma);
+
+        Assert.Equal(new Rect(1000, 1000, 400, 400), Tinta(imagem));
+        Assert.Equal(255, Pixel(imagem, 1200, 1200));
+    }
+
+    [Fact]
+    public void Desenhar_ImagemComCor_DeveSairColorida()
+    {
+        var imagens = Repositorio((Fundo, Solida(10, 10, SKColors.Red)));
+
+        using var imagem = Desenhar(ComPagina(elementos: Elemento()), imagens: imagens, largura: 2480);
+        var png = Desenhista.Desenhar(ComPagina(elementos: Elemento()), Perfil, LogosDoDesenho.Nenhum, imagens: imagens).Png;
+        using var colorida = Cv2.ImDecode(png, ImreadModes.Unchanged);
+
+        Assert.Equal(3, colorida.Channels());
+        Assert.Equal((0, 0, 255), (colorida.At<Vec3b>(1200, 1200).Item0, colorida.At<Vec3b>(1200, 1200).Item1, colorida.At<Vec3b>(1200, 1200).Item2));
+    }
+
+    [Fact]
+    public void MedirTextos_Imagem_DeveDarACaixaAjustadaQuandoMantemAProporcao()
+    {
+        var imagens = Repositorio((Fundo, Solida(200, 100, SKColors.Black)));
+
+        var caixas = Desenhista.MedirTextos(ComPagina(elementos: Elemento()), imagens: imagens);
+        var esticada = Desenhista.MedirTextos(ComPagina(elementos: Elemento(manter: false)), imagens: imagens);
+
+        Assert.Equal([new Area(1000, 1100, 400, 200)], caixas["img"]);
+        Assert.False(esticada.ContainsKey("img"));
+    }
+
+    [Fact]
+    public void Desenhar_PiorCasoDe30Megapixels_DeveConcluir()
+    {
+        var grande = Solida(2480, 2480, SKColors.Gray);
+        var ids = Enumerable.Range(1, 5).Select(i => new Guid(i, 0, 0, new byte[8])).ToList();
+        var imagens = Repositorio(
+            [.. ids.Select((id, i) => (id, i < 4 ? grande : Solida(2480, 2150, SKColors.Gray)))]);
+        var elementos = ids.Select((id, i) => (ElementoDoDesenho)new ElementoImagem($"i{i}", 100, 100 + (i * 600), 500, 500, id))
+            .ToArray();
+        var documento = ComPagina(
+            new FundoDaPagina(TipoDeFundo.Imagem, ImagemId: ids[0], Opacidade: 0.2),
+            new MarcaDagua(ids[1], 0.2, 100),
+            elementos);
+
+        using var imagem = Desenhar(documento, imagens);
+        var percentil = Desenhista.MedirFundo(documento, imagens);
+
+        Assert.True(imagens.PorId.Values.Sum(i => (long)i.Largura * i.Altura) <= ValidadorDeDesenho.PixelsDasImagensMaximo);
+        Assert.Equal((2480, 3508), (imagem.Width, imagem.Height));
+        Assert.InRange(percentil, 0, 255);
+    }
 }

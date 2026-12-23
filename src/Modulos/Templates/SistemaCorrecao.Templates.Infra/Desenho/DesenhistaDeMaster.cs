@@ -41,11 +41,14 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         tela.Scale(escala);
 
         List<AvisoDeLayout> avisos = [];
-        // Cada logo é decodificado uma vez, por mais componentes que o usem.
+        // Cada logo e cada imagem são decodificados uma vez, por mais componentes que os usem.
         using var figuras = new Figuras(logos);
+        using var imagensDecodificadas = Decodificadas.De(documento, imagens ?? ImagensDoDesenho.Nenhuma, escala);
+        Camada(tela, documento, imagensDecodificadas);
+        Limpeza(tela, documento, perfil);
         foreach (var elemento in documento.Elementos)
         {
-            Desenhar(tela, elemento, documento.Bolha, perfil, figuras, avisos);
+            Desenhar(tela, elemento, documento.Bolha, perfil, figuras, imagensDecodificadas, avisos);
         }
 
         tela.Flush();
@@ -70,7 +73,10 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
                     break;
                 case ElementoLogo logo when logos?.De(logo.Dono) is { } imagem
                     && LogoHelper.Dimensoes(imagem.Conteudo) is { } tamanho:
-                    caixas[logo.Id] = [Envolver(Ajustar(logo, tamanho))];
+                    caixas[logo.Id] = [Envolver(Ajustar(new Area(logo.X, logo.Y, logo.Largura, logo.Altura), tamanho))];
+                    break;
+                case ElementoImagem { ManterProporcao: true } figura when imagens?.De(figura.ImagemId) is { } imagem:
+                    caixas[figura.Id] = [Envolver(Ajustar(AreaDe(figura), new SKSizeI(imagem.Largura, imagem.Altura)))];
                     break;
             }
         }
@@ -78,12 +84,124 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         return caixas;
     }
 
+    public int MedirFundo(DocumentoDesenho documento, ImagensDoDesenho? imagens = null)
+    {
+        if (!TemCamada(documento))
+        {
+            return 255;
+        }
+
+        var (largura, altura) = (documento.Pagina.Largura, documento.Pagina.Altura);
+        using var bitmap = new SKBitmap(new SKImageInfo(largura, altura, SKColorType.Rgba8888, SKAlphaType.Opaque));
+        using var tela = new SKCanvas(bitmap);
+        tela.Clear(SKColors.White);
+        using var decodificadas = Decodificadas.De(documento, imagens ?? ImagensDoDesenho.Nenhuma, escala: 1);
+        Camada(tela, documento, decodificadas);
+        tela.Flush();
+        return Percentil5(bitmap);
+    }
+
+    /// <summary>O menor cinza tal que ao menos 5% dos pixels não passam dele (0,299R + 0,587G + 0,114B).</summary>
+    private static int Percentil5(SKBitmap bitmap)
+    {
+        var histograma = new long[256];
+        var pixels = bitmap.GetPixelSpan();
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            // Em inteiros (milésimos), com meio para cima.
+            histograma[((299 * pixels[i]) + (587 * pixels[i + 1]) + (114 * pixels[i + 2]) + 500) / 1000]++;
+        }
+
+        var alvo = ((pixels.Length / 4) * 5L + 99) / 100;
+        var cinza = 0;
+        for (var acumulado = histograma[0]; acumulado < alvo; acumulado += histograma[cinza])
+        {
+            cinza++;
+        }
+
+        return cinza;
+    }
+
+    private static bool TemCamada(DocumentoDesenho documento)
+        => documento.Pagina.Fundo is { Tipo: not TipoDeFundo.Nenhum } || documento.Pagina.MarcaDagua is not null;
+
+    /// <summary>Fundo e marca d'água; imagem ausente não pinta.</summary>
+    private static void Camada(SKCanvas tela, DocumentoDesenho documento, Decodificadas imagens)
+    {
+        var pagina = documento.Pagina;
+        switch (pagina.Fundo)
+        {
+            case { Tipo: TipoDeFundo.Cor, Cor: { } cor }:
+                Preencher(tela, new Caixa(0, 0, pagina.Largura, pagina.Altura), Cor(cor));
+                break;
+            case { Tipo: TipoDeFundo.Imagem, ImagemId: { } id } fundo when imagens.De(id) is { } figura:
+                Pintar(
+                    tela, figura, Cobrir(pagina, figura.Width, figura.Height),
+                    fundo.Opacidade ?? FundoDaPagina.OpacidadePadrao);
+                break;
+        }
+
+        if (pagina.MarcaDagua is { } marca && imagens.De(marca.ImagemId) is { } imagem)
+        {
+            var largura = pagina.Largura * marca.Escala / 100f;
+            var altura = largura * imagem.Height / imagem.Width;
+            var (x, y) = marca.Centro is { } centro
+                ? ((float)centro.X, centro.Y)
+                : (pagina.Largura / 2f, pagina.Altura / 2f);
+            tela.Save();
+            tela.RotateDegrees(marca.Rotacao, x, y);
+            Pintar(tela, imagem, SKRect.Create(x - (largura / 2), y - (altura / 2), largura, altura), marca.Opacidade);
+            tela.Restore();
+        }
+    }
+
+    /// <summary>A imagem inteira cobre a página, centrada, cortando o excesso.</summary>
+    private static SKRect Cobrir(PaginaDoDesenho pagina, int largura, int altura)
+    {
+        var escala = Math.Max((float)pagina.Largura / largura, (float)pagina.Altura / altura);
+        var (w, h) = (largura * escala, altura * escala);
+        return SKRect.Create((pagina.Largura - w) / 2, (pagina.Altura - h) / 2, w, h);
+    }
+
+    private static void Pintar(SKCanvas tela, SKImage figura, SKRect destino, double opacidade)
+    {
+        using var tinta = new SKPaint { Color = SKColors.White.WithAlpha((byte)Math.Round(opacidade * 255)) };
+        tela.DrawImage(figura, destino, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), tinta);
+    }
+
+    /// <summary>
+    /// Disco branco sob cada bolha (1,6 raio + 8 pontos) e a região do QR: o fundo e a marca nunca chegam onde o motor
+    /// lê (os limiares de tinta dele são absolutos).
+    /// </summary>
+    private static void Limpeza(SKCanvas tela, DocumentoDesenho documento, PerfilDeVersao perfil)
+    {
+        if (!TemCamada(documento))
+        {
+            return;
+        }
+
+        var raio = (float)((ValidadorDeDesenho.FolgaAteATinta * documento.Bolha.Raio) + 8);
+        using var branco = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        foreach (var bolha in GeometriaDoDesenho.Bolhas(documento, perfil).Circulos())
+        {
+            tela.DrawCircle((float)bolha.X + 0.5f, (float)bolha.Y + 0.5f, raio + 0.5f, branco);
+        }
+
+        foreach (var qr in documento.Elementos.OfType<ElementoQr>())
+        {
+            Preencher(tela, new Caixa(qr.X, qr.Y, qr.Largura, qr.Altura), SKColors.White);
+        }
+    }
+
+    private static Area AreaDe(ElementoImagem imagem) => new(imagem.X, imagem.Y, imagem.Largura, imagem.Altura);
+
     private static void Desenhar(
         SKCanvas tela,
         ElementoDoDesenho elemento,
         BolhaDoDesenho bolha,
         PerfilDeVersao perfil,
         Figuras figuras,
+        Decodificadas imagens,
         List<AvisoDeLayout> avisos)
     {
         switch (elemento)
@@ -112,6 +230,9 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
                 break;
             case ElementoLogo logo:
                 Logo(tela, logo, figuras.De(logo.Dono));
+                break;
+            case ElementoImagem figura:
+                Imagem(tela, figura, imagens.De(figura.ImagemId));
                 break;
             case ElementoGradeDeQuestoes grade:
                 Grade(tela, grade, bolha);
@@ -358,25 +479,41 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
 
     private static void Logo(SKCanvas tela, ElementoLogo logo, SKImage? figura)
     {
+        var area = new Area(logo.X, logo.Y, logo.Largura, logo.Altura);
         if (figura is null)
         {
             // Sem logo (só na prévia do rascunho; renderizar o recusa): caixa vazia.
-            Contorno(tela, new Area(logo.X, logo.Y, logo.Largura, logo.Altura), 2, Cinza);
+            Contorno(tela, area, 2, Cinza);
             return;
         }
 
         tela.DrawImage(
-            figura, Ajustar(logo, new SKSizeI(figura.Width, figura.Height)),
+            figura, Ajustar(area, new SKSizeI(figura.Width, figura.Height)),
             new SKSamplingOptions(SKCubicResampler.Mitchell));
     }
 
-    /// <summary>O logo inteiro, sem distorção, centrado na caixa do elemento.</summary>
-    private static SKRect Ajustar(ElementoLogo logo, SKSizeI imagem)
+    private static void Imagem(SKCanvas tela, ElementoImagem elemento, SKImage? figura)
     {
-        var escala = Math.Min((float)logo.Largura / imagem.Width, (float)logo.Altura / imagem.Height);
+        var area = AreaDe(elemento);
+        if (figura is null)
+        {
+            Contorno(tela, area, 2, Cinza);
+            return;
+        }
+
+        var destino = elemento.ManterProporcao
+            ? Ajustar(area, new SKSizeI(figura.Width, figura.Height))
+            : Retangulo(Caixa.Da(area));
+        Pintar(tela, figura, destino, elemento.Opacidade);
+    }
+
+    /// <summary>A figura inteira, sem distorção, centrada na área.</summary>
+    private static SKRect Ajustar(Area area, SKSizeI imagem)
+    {
+        var escala = Math.Min((float)area.Largura / imagem.Width, (float)area.Altura / imagem.Height);
         var (largura, altura) = (imagem.Width * escala, imagem.Height * escala);
-        var x = logo.X + ((logo.Largura - largura) / 2);
-        var y = logo.Y + ((logo.Altura - altura) / 2);
+        var x = area.X + ((area.Largura - largura) / 2);
+        var y = area.Y + ((area.Altura - altura) / 2);
         return new SKRect(x, y, x + largura, y + altura);
     }
 
@@ -439,6 +576,68 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
             foreach (var figura in _figuras.Values)
             {
                 figura?.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// As imagens do repositório decodificadas uma vez cada, já reduzidas ao maior tamanho em que aparecem.
+    /// </summary>
+    private sealed class Decodificadas : IDisposable
+    {
+        private readonly Dictionary<Guid, SKImage> _figuras = [];
+
+        public static Decodificadas De(DocumentoDesenho documento, ImagensDoDesenho imagens, float escala)
+        {
+            var decodificadas = new Decodificadas();
+            var pagina = documento.Pagina;
+            foreach (var id in documento.ImagensReferenciadas())
+            {
+                if (imagens.De(id) is not { } imagem)
+                {
+                    continue;
+                }
+
+                var alvo = new SKSizeI(0, 0);
+                void Precisa(float largura, float altura)
+                    => alvo = new SKSizeI(
+                        Math.Max(alvo.Width, (int)MathF.Ceiling(largura * escala)),
+                        Math.Max(alvo.Height, (int)MathF.Ceiling(altura * escala)));
+
+                if (pagina.Fundo is { Tipo: TipoDeFundo.Imagem } fundo && fundo.ImagemId == id)
+                {
+                    var cobre = Cobrir(pagina, imagem.Largura, imagem.Altura);
+                    Precisa(cobre.Width, cobre.Height);
+                }
+
+                if (pagina.MarcaDagua is { } marca && marca.ImagemId == id)
+                {
+                    var largura = pagina.Largura * marca.Escala / 100f;
+                    Precisa(largura, largura * imagem.Altura / imagem.Largura);
+                }
+
+                foreach (var elemento in documento.Elementos.OfType<ElementoImagem>().Where(e => e.ImagemId == id))
+                {
+                    Precisa(elemento.Largura, elemento.Altura);
+                }
+
+                using var bitmap = LogoHelper.Reduzida(imagem.Conteudo, alvo);
+                if (bitmap is not null)
+                {
+                    decodificadas._figuras[id] = SKImage.FromBitmap(bitmap);
+                }
+            }
+
+            return decodificadas;
+        }
+
+        public SKImage? De(Guid imagemId) => _figuras.GetValueOrDefault(imagemId);
+
+        public void Dispose()
+        {
+            foreach (var figura in _figuras.Values)
+            {
+                figura.Dispose();
             }
         }
     }

@@ -203,5 +203,8 @@ public sealed class DesenhoJobEPublicacaoTestes(ApiFixture api) : TesteDeDesenho
         public IReadOnlyDictionary<string, IReadOnlyList<Area>> MedirTextos(
             DocumentoDesenho documento, LogosDoDesenho? logos = null, ImagensDoDesenho? imagens = null)
             => _real.MedirTextos(documento, logos, imagens);
+
+        public int MedirFundo(DocumentoDesenho documento, ImagensDoDesenho? imagens = null)
+            => _real.MedirFundo(documento, imagens);
     }
 }
