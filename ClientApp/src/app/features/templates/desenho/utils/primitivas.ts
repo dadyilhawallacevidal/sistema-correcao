@@ -1,5 +1,10 @@
 /* Traduz um elemento do documento nos retângulos, círculos e textos que a tela desenha. */
-import { Bolha, Elemento, PerfilDoDesenho } from '../../models/desenho.model';
+import {
+  Bolha,
+  Elemento,
+  FamiliaDeFonte,
+  PerfilDoDesenho,
+} from '../../models/desenho.model';
 import { NOME_DO_CAMPO, NOME_DO_DONO } from './elementos';
 import {
   Caixa,
@@ -36,7 +41,15 @@ export interface Escrita {
   ancora: 'start' | 'middle' | 'end';
   negrito: boolean;
   classe: 'impresso' | 'na-bolha' | 'guia';
+  /* Só nos textos do usuário; nos demais valem os da página. */
+  familia?: string;
+  italico?: boolean;
+  sublinhado?: boolean;
+  cor?: string;
 }
+
+/** `font-family` da fonte servida pelo backend, com a instalada como reserva. */
+export const familiaCss = (familia: FamiliaDeFonte): string => `'SC ${familia}', '${familia}'`;
 
 export interface Primitivas {
   retangulos: Retangulo[];
@@ -119,6 +132,10 @@ export function primitivas(e: Elemento, bolha: Bolha, perfil: PerfilDoDesenho): 
             ancora,
             negrito: e.negrito,
             classe: 'impresso',
+            familia: familiaCss(e.familia ?? 'DejaVu Sans'),
+            italico: e.italico,
+            sublinhado: e.sublinhado,
+            cor: e.cor,
           }),
         ),
       );

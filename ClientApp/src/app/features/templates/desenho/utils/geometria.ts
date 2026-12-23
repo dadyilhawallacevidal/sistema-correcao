@@ -12,6 +12,7 @@ import {
   ElementoLinha,
   ElementoQuadroDeFlags,
   ElementoTexto,
+  FamiliaDeFonte,
   PerfilDoDesenho,
 } from '../../models/desenho.model';
 
@@ -44,6 +45,18 @@ export const ptParaPontos = (pt: number): number => (pt * 300) / 72;
 export function encaixar(pontos: number, passoMm: number): number {
   return mmParaPontos(arredondar(pontos / PONTOS_POR_MM / passoMm) * passoMm);
 }
+
+/** Luminância relativa (WCAG) de `#rrggbb`, 0..1. */
+export function luminancia(cor: string): number {
+  const [r, v, a] = [1, 3, 5].map((i) => {
+    const c = parseInt(cor.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * v + 0.0722 * a;
+}
+
+/** Texto quase branco não é tinta nem estrutura de alinhamento. */
+export const textoClaro = (cor: string | undefined): boolean => !!cor && luminancia(cor) > 0.85;
 
 export interface Caixa {
   x: number;
@@ -187,11 +200,28 @@ export function caixaDaLinha(l: ElementoLinha): Caixa {
     : { x: l.x, y: l.y, largura: l.espessura, altura: l.comprimento };
 }
 
-/** Largura média de um caractere (DejaVu Sans), em múltiplos do corpo. Só para a tela. */
-const larguraDoCaractere = (negrito: boolean) => (negrito ? 0.64 : 0.58);
+/**
+ * Largura média de um caractere por família (normal, negrito), em múltiplos do corpo. Só para a
+ * tela: a quebra definitiva é a do servidor.
+ */
+export const LARGURA_DO_CARACTERE: Record<FamiliaDeFonte, readonly [number, number]> = {
+  'DejaVu Sans': [0.58, 0.64],
+  'DejaVu Serif': [0.6, 0.66],
+  'DejaVu Sans Mono': [0.6, 0.6],
+  'Liberation Sans': [0.52, 0.56],
+  'Liberation Serif': [0.48, 0.51],
+  'Liberation Mono': [0.6, 0.6],
+};
 
-export const larguraEstimada = (texto: string, corpo: number, negrito = false): number =>
-  texto.length * corpo * larguraDoCaractere(negrito);
+const larguraDoCaractere = (negrito: boolean, familia: FamiliaDeFonte = 'DejaVu Sans') =>
+  (LARGURA_DO_CARACTERE[familia] ?? LARGURA_DO_CARACTERE['DejaVu Sans'])[negrito ? 1 : 0];
+
+export const larguraEstimada = (
+  texto: string,
+  corpo: number,
+  negrito = false,
+  familia?: FamiliaDeFonte,
+): number => texto.length * corpo * larguraDoCaractere(negrito, familia);
 
 /** Quebra por palavra; palavra maior que a linha é partida. */
 export function quebrarTexto(
@@ -199,8 +229,12 @@ export function quebrarTexto(
   largura: number,
   corpo: number,
   negrito: boolean,
+  familia?: FamiliaDeFonte,
 ): string[] {
-  const porLinha = Math.max(1, Math.floor(largura / (corpo * larguraDoCaractere(negrito))));
+  const porLinha = Math.max(
+    1,
+    Math.floor(largura / (corpo * larguraDoCaractere(negrito, familia))),
+  );
   return texto.split('\n').flatMap((paragrafo) => {
     const linhas: string[] = [];
     let atual = '';
@@ -239,10 +273,10 @@ export function linhasDoTexto(e: ElementoTexto | ElementoCaixaDeTexto): {
   const util = e.largura - 2 * MARGEM_DO_TEXTO;
   const alturaUtil = e.altura - 2 * MARGEM_DO_TEXTO;
   if (!e.texto.trim()) return { linhas: [], cortado: false };
-  const todas = quebrarTexto(e.texto, util, corpo, e.negrito);
+  const todas = quebrarTexto(e.texto, util, corpo, e.negrito, e.familia);
   const cabem = Math.max(0, Math.floor(alturaUtil / (corpo * ENTRELINHA)));
   const linhas = todas.slice(0, cabem).map((texto, i): LinhaDeTexto => {
-    const largura = Math.min(util, larguraEstimada(texto, corpo, e.negrito));
+    const largura = Math.min(util, larguraEstimada(texto, corpo, e.negrito, e.familia));
     const topo = e.y + MARGEM_DO_TEXTO + i * corpo * ENTRELINHA;
     const esquerda = e.x + MARGEM_DO_TEXTO;
     const x =
@@ -253,7 +287,9 @@ export function linhasDoTexto(e: ElementoTexto | ElementoCaixaDeTexto): {
           : esquerda + util;
     const inicio =
       e.alinhamento === 'esquerda' ? x : e.alinhamento === 'centro' ? x - largura / 2 : x - largura;
-    return { texto, x, y: topo, caixa: { x: inicio, y: topo, largura, altura: corpo } };
+    // O traço do sublinhado desce além do corpo e também é tinta.
+    const altura = e.sublinhado ? corpo * 1.15 : corpo;
+    return { texto, x, y: topo, caixa: { x: inicio, y: topo, largura, altura } };
   });
   return { linhas, cortado: todas.length > cabem };
 }
@@ -300,18 +336,18 @@ export function caixasDeTinta(e: Elemento, bolha: Bolha): Tinta[] {
     largura: l.largura,
     altura: l.altura,
   });
+  // Texto quase branco não conta como tinta (a borda da caixa, sim).
+  const glifos = (t: ElementoTexto | ElementoCaixaDeTexto): Tinta[] =>
+    textoClaro(t.cor) ? [] : linhasDoTexto(t).linhas.map((l) => marcar('glifos', l.caixa));
   switch (e.tipo) {
     case 'Retangulo':
       return e.preenchimento === 'cinza'
         ? [marcar('preenchimento', caixa(e))]
         : borda(e, e.espessura, e.id);
     case 'CaixaDeTexto':
-      return [
-        ...borda(e, e.espessura, e.id),
-        ...linhasDoTexto(e).linhas.map((l) => marcar('glifos', l.caixa)),
-      ];
+      return [...borda(e, e.espessura, e.id), ...glifos(e)];
     case 'Texto':
-      return linhasDoTexto(e).linhas.map((l) => marcar('glifos', l.caixa));
+      return glifos(e);
     case 'Linha':
       return [marcar('linha', caixaDaLinha(e))];
     case 'Logo':

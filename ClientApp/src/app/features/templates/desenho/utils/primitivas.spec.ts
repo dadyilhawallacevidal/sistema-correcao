@@ -36,4 +36,21 @@ describe('primitivas', () => {
       expect(p.textos.every((t) => t.classe === 'guia')).toBe(true);
     }
   });
+
+  it('writes the user text in its family, style and color', () => {
+    const e = {
+      ...novo('texto'),
+      familia: 'Liberation Mono' as const,
+      italico: true,
+      sublinhado: true,
+    };
+    const [t] = primitivas({ ...e, cor: '#ff0000' } as typeof e, bolha, perfil).textos;
+    expect(t).toMatchObject({
+      familia: "'SC Liberation Mono', 'Liberation Mono'",
+      italico: true,
+      sublinhado: true,
+      cor: '#ff0000',
+      negrito: true,
+    });
+  });
 });

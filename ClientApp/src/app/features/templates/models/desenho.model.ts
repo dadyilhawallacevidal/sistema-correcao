@@ -32,14 +32,14 @@ export type FamiliaDeFonte =
   | 'Liberation Serif'
   | 'Liberation Mono';
 
-/** Estilo comum a `Texto` e `CaixaDeTexto`. */
+/** Estilo comum a `Texto` e `CaixaDeTexto`. Ausentes (documento 1) valem os padrões do contrato. */
 export interface EstiloDoTexto {
-  familia: FamiliaDeFonte;
+  familia?: FamiliaDeFonte;
   negrito: boolean;
-  italico: boolean;
-  sublinhado: boolean;
+  italico?: boolean;
+  sublinhado?: boolean;
   /** `#rrggbb`. */
-  cor: string;
+  cor?: string;
 }
 
 interface ElementoBase {

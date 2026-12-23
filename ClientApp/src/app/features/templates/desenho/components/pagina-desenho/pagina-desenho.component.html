@@ -64,6 +64,10 @@
               [attr.font-size]="t.corpo"
               [attr.text-anchor]="t.ancora"
               [attr.font-weight]="t.negrito ? 700 : 400"
+              [attr.font-style]="t.italico ? 'italic' : null"
+              [attr.text-decoration]="t.sublinhado ? 'underline' : null"
+              [style.font-family]="t.familia"
+              [style.fill]="t.cor"
             >
               {{ t.texto }}
             </text>

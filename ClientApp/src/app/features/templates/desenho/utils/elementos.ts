@@ -1,15 +1,21 @@
 /* Limites do contrato (desenho-v1.md), nomes dos componentes e valores iniciais. */
 import {
   CampoDoAluno,
+  DocumentoDesenho,
   DonoDoLogo,
   EstiloDoTexto,
+  FamiliaDeFonte,
   ImagemDoDesenho,
   Elemento,
   ElementoGradeDeQuestoes,
   PerfilDoDesenho,
   TipoElemento,
 } from '../../models/desenho.model';
+import familias from '../../../../../assets/familias-de-fonte.json';
 import { totalDeQuestoes } from './geometria';
+
+/** Lista fechada, também conferida pelo backend contra o mesmo arquivo. */
+export const FAMILIAS = familias as FamiliaDeFonte[];
 
 export const LIMITES = {
   maximoDeElementos: 200,
@@ -78,6 +84,23 @@ export const ESTILO_PADRAO: Readonly<EstiloDoTexto> = {
 
 /** Maior lado, em pontos, de uma imagem recém-inserida. */
 const LADO_DA_IMAGEM_NOVA = 600;
+
+/** Ids distintos das imagens do documento: componentes, fundo e marca d'água. */
+export function imagensReferenciadas(documento: DocumentoDesenho): string[] {
+  const { fundo, marcaDagua } = documento.pagina;
+  const ids = [
+    ...documento.elementos.flatMap((e) => (e.tipo === 'Imagem' ? [e.imagemId] : [])),
+    ...(fundo?.tipo === 'imagem' && fundo.imagemId ? [fundo.imagemId] : []),
+    ...(marcaDagua ? [marcaDagua.imagemId] : []),
+  ];
+  return [...new Set(ids)];
+}
+
+/** Com fundo, marca d'água ou `Imagem`, a conferência da leitura bloqueia a publicação. */
+export const exigeConferenciaBloqueante = (documento: DocumentoDesenho): boolean =>
+  (documento.pagina.fundo?.tipo ?? 'nenhum') !== 'nenhum' ||
+  !!documento.pagina.marcaDagua ||
+  documento.elementos.some((e) => e.tipo === 'Imagem');
 
 /** Rótulo sugerido para os nomes de flag das versões do .txt; o texto impresso é livre. */
 const ROTULO_DA_FLAG: Record<string, string> = {
