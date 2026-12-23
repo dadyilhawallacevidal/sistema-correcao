@@ -40,6 +40,15 @@ Acrescenta ao contrato do piloto. Mesmas convenções: `/api/v1`, cliente ativo 
 `GET /desenho/previa` desenha o rascunho salvo, mesmo com problemas (logo indisponível vira uma caixa
 vazia). Sem desenho, devolve a página em branco.
 
+`GET /desenho` e a prévia respondem 409 `estado-invalido` quando o template não pode ter desenho (não é do tipo
+`Prova`, ou a versão do txt não é de `1.0` a `1.4`). A origem `Arquivo` não impede a leitura.
+
+`PUT /desenho` é aceito com o template em uso: o desenho continua editável, para ser copiado para um template
+novo. Só `renderizar` e `publicar` são recusados.
+
+A geração usa o perfil (flags e letras do código) validado em `renderizar`. Se o cadastro mudar antes de o job
+rodar, a versão sai como foi validada, fica inconsistente com o cadastro e não é publicada.
+
 `importar-de`: se o template de origem tem desenho, copia o documento; senão, converte o layout publicado
 dele: o `Qr` recebe a **região do QR desse layout** (no espaço 2480 × 3508), e as posições gravadas,
 completadas pelas padrão, valem só para os `CampoAluno`.
@@ -58,6 +67,10 @@ completadas pelas padrão, valem só para os `CampoAluno`.
 | `renderizar` com outra geração ou extração em andamento | 409 `estado-invalido` |
 | `renderizar` com problemas no desenho | 409 `estado-invalido`, `errors` = `{ "elementos.{id}" \| "documento": [mensagens] }` |
 | `importar-de` de origem sem desenho e sem layout publicado | 409 `estado-invalido` |
+| `importar-de` de um layout publicado que não vira um desenho válido | 409 `estado-invalido` |
+| duas primeiras gravações do desenho ao mesmo tempo (a segunda) | 409 `conflito` |
+| prévia do desenho com mais de 6000 bolhas nas grades | 409 `estado-invalido`, `errors.documento` |
+| `publicar` versão desenhada cujos nomes de flag não são mais os do cadastro (mudou a versão do txt) | 409 `estado-invalido` |
 | `publicar` versão desenhada com o aviso `alinhamento-fraco` (Revisão 2) | 409 `alinhamento-fraco` |
 
 ## Endpoints alterados
@@ -67,6 +80,7 @@ completadas pelas padrão, valem só para os `CampoAluno`.
 | `POST /templates`, `PUT /templates/{id}` | campos opcionais `origemMaster` (`"Arquivo"` \| `"Desenho"`; omitido no `POST` = `Arquivo`, omitido no `PUT` = mantém), `qtdFlags` (0..8) e `qtdCodigoDeficiencia` (0..12, múltiplo do número por linha da versão). Antes da primeira publicação e sem uso, omitido ou null = padrão da versão (o `PUT` substitui o valor), exceto `qtdCodigoDeficiencia` com origem `Desenho`, que é gravado como 0; depois, omitido ou null mantém o gravado, e um valor efetivo diferente → 409 `estado-invalido`. `Desenho` só com tipo `Prova` e versão txt de `1.0` a `1.4` (400). Trocar a origem com o template em uso → 409 `estado-invalido`. Quantidades não nulas com versão `discursivo-1.0` ou `questionario-1.0` → 400 |
 | `GET /templates`, `GET /templates/{id}` | respostas ganham `origemMaster`, `temDesenho`, `qtdFlags`, `qtdCodigoDeficiencia` |
 | `PUT /templates/{id}/master`, `POST /templates/{id}/layouts`, `PUT /templates/{id}/posicoes` | 409 `estado-invalido` se `origemMaster = Desenho` |
+| `GET /templates/{id}`, `PUT /templates/{id}/posicoes` | com `origemMaster = Arquivo`, o rascunho desenhado não é a referência do QR nem das bolhas |
 | `GET /templates/{id}/layouts/{v}` | `origem` pode ser `"Desenho"`; ganha `avisos[]`, `importado` e `posicoes` (as da versão desenhada; `null` nas demais) |
 | `GET /templates/{id}/layouts/{v}/previa` | versão desenhada: sobre o master da própria versão |
 | `POST /templates/{id}/layouts/{v}/publicar` | versão desenhada: também exige origem `Desenho`, template fora de uso e ausência do aviso `alinhamento-fraco`; promove o master e as posições. A impressão com essa versão usa o master e as posições guardados nela |

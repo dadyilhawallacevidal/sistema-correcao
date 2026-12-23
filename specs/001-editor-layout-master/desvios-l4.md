@@ -39,3 +39,27 @@ Nenhum endpoint nem campo novo. Um código de erro novo, da Revisão 2: 409 `ali
 - O login tem teto de 20 tentativas por IP a cada 15 minutos: rodar o e2e várias vezes seguidas exige
   `Seguranca__TentativasPorIp` maior na API local (registrado no `ClientApp/README.md`, onde "MySQL" também foi
   corrigido para PostgreSQL).
+
+## Revisão de código do backend (L2), aplicada neste lote
+
+A revisão terminou "aprovada com correções". O achado do alinhamento fraco é a decisão da Revisão 2, acima.
+
+- **Perfil da geração.** O perfil validado em `renderizar` é guardado com a foto da versão
+  (`layouts/v{n}/perfil.json`) e é o que o job desenha. Versão gerada sem essa foto falha; não há versões antigas,
+  porque a funcionalidade ainda não foi publicada.
+- **Rascunho desenhado e origem `Arquivo`.** Deixou de ser a referência de posições e do QR.
+- **Corridas.** Renderizações simultâneas respondem 409 `estado-invalido`; as duas primeiras gravações, 409
+  `conflito`.
+- **Importação.** Layout publicado ilegível ou que não passa no esquema do desenho: 409 `estado-invalido`.
+- **Prévia.** Mesmo teto de 6000 bolhas do validador. A prévia de uma versão não desenhada só usa o master do
+  template se ele for o do layout; senão, a referência.
+- **Publicação.** A auditoria é gravada antes de apagar as prévias antigas.
+- **Sem mudança de comportamento.** Faixas e mensagens das regras do cartão em `RegrasTemplate.ValidarCartao`;
+  substituição das posições em `PosicoesHelper`.
+
+## Pendência
+
+- **Versão presa em `Extraindo`.** Sem job ativo (processo encerrado entre a gravação e o enfileiramento, ou job
+  perdido), a versão continua `Extraindo` e barra novas gerações e extrações do template; arquivar não a aceita. A
+  extração não tem tratamento para isso (só a falha ao enfileirar e o `AoFalharAsync` do job), e nada foi criado
+  aqui. Vale resolver para os dois caminhos juntos.
