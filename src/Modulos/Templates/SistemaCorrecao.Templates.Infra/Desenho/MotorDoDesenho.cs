@@ -41,6 +41,13 @@ public sealed class MotorDoDesenho : IMotorDeDesenho
     public GeometriaGerada LerGeometria(string layoutJson)
     {
         var layout = TemplateLayoutJson.Desserializar(layoutJson);
+        // O leitor do motor deixa nulo (ou zero) o que o JSON não traz.
+        if (layout.Questoes is null || layout.Qr is null || layout.Flags is null
+            || layout.CodigoDeficiencia is null || layout.LarguraMaster <= 0)
+        {
+            throw new InvalidDataException("O layout não tem a largura do master, o QR ou as listas de bolhas.");
+        }
+
         var escala = (double)DocumentoDesenho.PaginaA4.Largura / layout.LarguraMaster;
         Circulo Circulo(BolhaLayout b) => new(b.X * escala, b.Y * escala, b.Raio * escala);
         int Arredondar(double valor) => (int)Math.Round(valor * escala, MidpointRounding.AwayFromZero);

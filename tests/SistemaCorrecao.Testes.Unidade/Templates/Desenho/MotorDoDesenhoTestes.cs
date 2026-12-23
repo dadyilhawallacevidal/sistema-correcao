@@ -67,6 +67,14 @@ public sealed class MotorDoDesenhoTestes
         Assert.Equal(new Circulo(400, 1600.5, 23), geometria.Questoes[0].Alternativas[0]);
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{ "larguraMaster": 2480, "questoes": [], "flags": {}, "codigoDeficiencia": [] }""")]
+    [InlineData("""{ "larguraMaster": 2480, "qr": { "x": 1, "y": 1, "largura": 1, "altura": 1 }, "flags": {}, "codigoDeficiencia": [] }""")]
+    [InlineData("""{ "larguraMaster": 0, "qr": { "x": 1, "y": 1, "largura": 1, "altura": 1 }, "questoes": [], "flags": {}, "codigoDeficiencia": [] }""")]
+    public void Layout_incompleto_e_dado_invalido(string json)
+        => Assert.Throws<InvalidDataException>(() => Motor.LerGeometria(json));
+
     [Fact]
     public void Referencia_e_deteccao_do_master_desenhado()
     {
