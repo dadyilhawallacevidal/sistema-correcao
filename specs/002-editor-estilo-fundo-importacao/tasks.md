@@ -71,7 +71,7 @@ Abreviações: `T/` = `src/Modulos/Templates/SistemaCorrecao.Templates.`, `TU/` 
 - [x] T035 [US3] [US4] `D/estado/editor-desenho.ts` e `desenho-novo.ts` + specs: v2; `fundo` e `marcaDagua` por `aplicar`; envio fora do histórico; URLs `blob:` mantidas até sair; refazer imagem apagada mostra `imagem-ausente` (FR-030).
 - [x] T036 [US3] `F/utils/avisos.ts`, `F/components/versoes-layout/*`, `F/components/previa-layout/*`, `D/components/avisos-editor/*` + specs: aviso bloqueante desabilita "Publicar" com o motivo (US3.5).
 - [x] T037 [US1] `F/components/layout-aba/*`, `F/components/editar-no-sistema/*` (novo), `F/pages/template-detalhe/*`, `F/pages/templates.pages.spec.ts`: botão, "recuperar conteúdo", confirmação com o texto de US1.4 (em uso, "o desenho pode ser salvo e copiado, mas não gera versão"), 503 tratado, no máximo 2 cliques até o editor (US1.1–US1.4, US1.9, SC-001).
-- [ ] T038 [US5] [US1] `D/components/partir-de-template/*`, `D/pages/editor-desenho/*`: caixa "recuperar conteúdo", resumo `recuperados` e avisos (US5.1, US1.6, US1.8).
+- [x] T038 [US5] [US1] `D/components/partir-de-template/*`, `D/pages/editor-desenho/*`: caixa "recuperar conteúdo", resumo `recuperados` e avisos (US5.1, US1.6, US1.8).
 
 ## L4 — Integração final, documentação e versão (depende de L2 e L3)
 

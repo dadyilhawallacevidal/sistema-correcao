@@ -17,6 +17,11 @@ import {
   LayoutDetalhe,
   TemplateDetalhe,
 } from '../../../models/templates.model';
+import {
+  ImportacaoRecente,
+  ResumoDaImportacao,
+  resumoDaImportacao,
+} from '../../../services/importacao-recente';
 import { TemplatesService } from '../../../services/templates.service';
 import { usarPodeEditar } from '../../../utils/permissao';
 import { AvisosEditorComponent } from '../../components/avisos-editor';
@@ -75,6 +80,7 @@ export class EditorDesenhoComponent {
 
   private readonly templates = inject(TemplatesService);
   private readonly desenhos = inject(DesenhoService);
+  private readonly importacoes = inject(ImportacaoRecente);
   private readonly jobs = inject(JobService);
   private readonly dialogos = inject(DialogoService);
   private readonly toast = inject(ToastService);
@@ -96,6 +102,7 @@ export class EditorDesenhoComponent {
   protected readonly versaoGerada = signal<LayoutDetalhe | null>(null);
   protected readonly previa = signal<Previa | null>(null);
   protected readonly partindo = signal(false);
+  protected readonly importacao = signal<ResumoDaImportacao | null>(null);
   protected readonly podeReprocessar = this.podeEscrever;
 
   protected readonly descricao = computed(() => {
@@ -158,6 +165,7 @@ export class EditorDesenhoComponent {
     this.limparAvisos();
     this.previa.set(null);
     this.partindo.set(false);
+    this.importacao.set(this.importacoes.retirar(id));
     this.jobId.set(null);
     this.aceito = null;
     this.gerando.set(false);
@@ -315,6 +323,8 @@ export class EditorDesenhoComponent {
     this.dados.set(resposta);
     this.editor.perfil.set(resposta.perfil);
     this.editor.substituir(resposta.documento);
+    this.importacao.set(resumoDaImportacao(resposta));
+    this.imagens.recarregar();
     this.toast.sucesso('Desenho copiado. Confira os problemas antes de renderizar.');
   }
 
