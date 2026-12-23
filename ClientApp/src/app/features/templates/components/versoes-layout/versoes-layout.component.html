@@ -17,7 +17,7 @@
           <tr [class.selecionada]="v.versao === selecionada()">
             <td>v{{ v.versao }}</td>
             <td><app-estado maquina="layout" [estado]="v.situacao" /></td>
-            <td>{{ v.origem === 'CargaInicial' ? 'Carga inicial' : 'Extração' }}</td>
+            <td>{{ origens[v.origem] }}</td>
             <td>
               @if (v.situacao === 'Extraindo') {
                 —
@@ -35,8 +35,8 @@
                   <button
                     type="button"
                     class="btn btn-sm btn-ghost"
-                    [disabled]="!v.consistente"
-                    [attr.title]="v.consistente ? null : 'O layout diverge do cadastro.'"
+                    [disabled]="!!impedimento(v)"
+                    [attr.title]="impedimento(v) || null"
                     (click)="publicar.emit(v.versao)"
                   >
                     Publicar
@@ -51,7 +51,7 @@
                     Arquivar
                   </button>
                 }
-                @if (v.situacao !== 'Extraindo') {
+                @if (v.situacao !== 'Extraindo' && !desenhado() && v.origem !== 'Desenho') {
                   <button
                     type="button"
                     class="btn btn-sm btn-ghost"
@@ -66,7 +66,13 @@
         } @empty {
           <tr>
             <td colspan="6">
-              {{ versoes() ? 'Nenhuma versão: envie o master e extraia o layout.' : 'Carregando…' }}
+              @if (!versoes()) {
+                Carregando…
+              } @else if (desenhado()) {
+                Nenhuma versão: desenhe o cartão e use "Renderizar e extrair" no editor.
+              } @else {
+                Nenhuma versão: envie o master e extraia o layout.
+              }
             </td>
           </tr>
         }

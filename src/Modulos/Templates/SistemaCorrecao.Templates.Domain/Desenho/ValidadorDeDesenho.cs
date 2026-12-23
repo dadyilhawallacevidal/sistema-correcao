@@ -48,6 +48,10 @@ public static class ValidadorDeDesenho
 
     private sealed record Bolha(string ElementoId, double X, double Y, bool Flag);
 
+    /// <summary>Bolhas que as grades pedem, sem gerar a geometria (as quantidades vêm do usuário).</summary>
+    public static long BolhasDasGrades(DocumentoDesenho documento)
+        => documento.Elementos.OfType<ElementoGradeDeQuestoes>().Sum(g => (long)g.TotalDeQuestoes * g.Alternativas);
+
     public static IReadOnlyList<ProblemaDeDesenho> Validar(
         DocumentoDesenho documento,
         Template template,
@@ -59,8 +63,7 @@ public static class ValidadorDeDesenho
         Componentes(documento, grades, problemas);
         Quantidades(documento, grades, template, perfil, problemas);
         Caracteres(documento, problemas);
-        var bolhasPrevistas = grades.Sum(g => (long)g.TotalDeQuestoes * g.Alternativas);
-        if (bolhasPrevistas <= BolhasParaConferirGeometria)
+        if (BolhasDasGrades(documento) <= BolhasParaConferirGeometria)
         {
             Geometria(documento, perfil, caixasDeTexto, problemas);
         }

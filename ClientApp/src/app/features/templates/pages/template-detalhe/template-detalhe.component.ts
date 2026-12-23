@@ -40,7 +40,7 @@ export class TemplateDetalheComponent {
   protected readonly descricao = computed(() => {
     const t = this.template();
     return t
-      ? `${ROTULO_TIPO[t.tipo]} · ${t.qtdQuestoes} questões · ${t.qtdAlternativas} alternativas · .txt ${t.versaoTxt ?? '1.2'} · escopo cliente`
+      ? `${ROTULO_TIPO[t.tipo]} · ${t.qtdQuestoes} questões · ${t.qtdAlternativas} alternativas · .txt ${t.versaoTxt ?? '1.2'} · ${t.origemMaster === 'Desenho' ? 'cartão desenhado · ' : ''}escopo cliente`
       : '';
   });
   protected readonly abas = computed<Aba[]>(() => {

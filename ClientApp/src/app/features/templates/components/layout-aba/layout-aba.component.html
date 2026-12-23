@@ -1,10 +1,18 @@
-<app-master-envio [template]="template()" [podeEditar]="podeEditar()" (enviado)="alterado.emit()" />
-@if (podeEditar()) {
-  <app-extracao-layout
+@if (desenhado()) {
+  <app-desenho-do-cartao [template]="template()" [podeEditar]="podeEditar()" />
+} @else {
+  <app-master-envio
     [template]="template()"
-    [extraindo]="extraindo()"
-    (iniciada)="iniciada($event)"
+    [podeEditar]="podeEditar()"
+    (enviado)="alterado.emit()"
   />
+  @if (podeEditar()) {
+    <app-extracao-layout
+      [template]="template()"
+      [extraindo]="extraindo()"
+      (iniciada)="iniciada($event)"
+    />
+  }
 }
 <app-acompanhar-job
   [jobId]="jobId()"
@@ -16,6 +24,9 @@
   [versoes]="versoes()"
   [selecionada]="selecionada()"
   [situacaoTemplate]="template().situacao"
+  [desenhado]="desenhado()"
+  [emUso]="template().emUso"
+  [bloqueada]="bloqueada()"
   [podeEditar]="podeEditar()"
   (ver)="ver($event)"
   (publicar)="publicar($event)"

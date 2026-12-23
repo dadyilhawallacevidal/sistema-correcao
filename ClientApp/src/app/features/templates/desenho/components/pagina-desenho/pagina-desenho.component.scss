@@ -58,6 +58,12 @@
 .alvo {
   fill: transparent;
 }
+.alvo.vazado {
+  fill: none;
+  pointer-events: stroke;
+  stroke: transparent;
+  stroke-width: 48;
+}
 .traco {
   fill: var(--editor-tinta);
 }

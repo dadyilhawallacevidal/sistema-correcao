@@ -53,41 +53,11 @@ public sealed class SalvarTemplateRequestValidator : AbstractValidator<SalvarTem
             return;
         }
 
-        var comPerfil = RegrasTemplate.VersoesComPerfil.Contains(versao);
-        if (request.OrigemMaster == nameof(OrigemDoMaster.Desenho) && (request.Tipo != TipoTemplate.Prova || !comPerfil))
+        foreach (var (campo, mensagem) in RegrasTemplate.ValidarCartao(
+                     request.Tipo, versao, request.OrigemMaster == nameof(OrigemDoMaster.Desenho),
+                     request.QtdFlags, request.QtdCodigoDeficiencia))
         {
-            contexto.AddFailure(
-                nameof(request.OrigemMaster), "O desenho vale só para templates de prova com versão do txt de 1.0 a 1.4.");
-        }
-
-        if (request.QtdFlags is { } flags)
-        {
-            if (!comPerfil)
-            {
-                contexto.AddFailure(nameof(request.QtdFlags), "Esta versão do txt não aceita quantidade de flags.");
-            }
-            else if (flags is < 0 or > PerfilDeVersao.FlagsMaximo)
-            {
-                contexto.AddFailure(nameof(request.QtdFlags), $"Use de 0 a {PerfilDeVersao.FlagsMaximo}.");
-            }
-        }
-
-        if (request.QtdCodigoDeficiencia is { } codigo)
-        {
-            if (!comPerfil)
-            {
-                contexto.AddFailure(
-                    nameof(request.QtdCodigoDeficiencia), "Esta versão do txt não aceita quantidade de letras do código.");
-                return;
-            }
-
-            var porLinha = PerfilDeVersao.Da(versao).PorLinha;
-            if (codigo is < 0 or > PerfilDeVersao.CodigoMaximo || codigo % porLinha != 0)
-            {
-                contexto.AddFailure(
-                    nameof(request.QtdCodigoDeficiencia),
-                    $"Use de 0 a {PerfilDeVersao.CodigoMaximo}, em múltiplos de {porLinha}.");
-            }
+            contexto.AddFailure(campo, mensagem);
         }
     }
 }

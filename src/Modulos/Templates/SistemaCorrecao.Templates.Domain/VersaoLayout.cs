@@ -1,5 +1,6 @@
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
+using SistemaCorrecao.Templates.Domain.Desenho;
 
 namespace SistemaCorrecao.Templates.Domain;
 
@@ -22,7 +23,8 @@ public sealed record ResumoLayout(
 public sealed record ArquivosDoLayout(string Layout, string Referencia, string Hash, string? HashDoMaster);
 
 /// <summary>
-/// Aviso de conferência de uma versão desenhada (não impede publicar). As coordenadas são pontos do master.
+/// Aviso de conferência de uma versão desenhada. Só <c>alinhamento-fraco</c> impede publicar. As coordenadas são pontos
+/// do master.
 /// </summary>
 public sealed record AvisoDeLayout(string Codigo, string Mensagem, string? ElementoId = null, int? X = null, int? Y = null);
 
@@ -212,6 +214,7 @@ public sealed class VersaoLayout : EntidadeDeTenant
             throw Erro.EstadoInvalido("Só um rascunho consistente pode ser publicado.");
         }
 
+        ExigirAlinhamento();
         if (MasterHash != template.MasterHash)
         {
             throw Erro.EstadoInvalido(
@@ -222,6 +225,18 @@ public sealed class VersaoLayout : EntidadeDeTenant
         PublicadoEm = agora;
         PublicadoPor = usuarioId;
         Consistente = true;
+    }
+
+    /// <summary>
+    /// Sem estrutura além das bolhas, a leitura pode deslocar as questões: a versão fica em rascunho, com o aviso, e não
+    /// é publicada.
+    /// </summary>
+    public void ExigirAlinhamento()
+    {
+        if (Avisos.Any(a => a.Codigo == CodigosDeAviso.AlinhamentoFraco))
+        {
+            throw Erro.AlinhamentoFraco();
+        }
     }
 
     /// <summary>

@@ -1,41 +1,16 @@
-/* Perfil de flags e código por versão do .txt (data-model.md, `PerfilDeVersao`). */
+/* Perfil efetivo de um template: o da versão do .txt com as quantidades do cadastro. */
 import { PerfilDoDesenho } from '@features/templates/models/desenho.model';
 import { VersaoTxt } from '@features/templates/models/templates.model';
+import { perfilDaVersao } from '@features/templates/utils/perfil';
 
-interface PerfilDaVersao {
-  flags: string[];
-  letras: number;
-  porLinha: number;
-}
-
-const FLAGS_12 = ['ausente', 'deficiente', 'abandono', 'transferido'];
-
-const PERFIS: Partial<Record<VersaoTxt, PerfilDaVersao>> = {
-  '1.0': {
-    flags: ['ausente', 'presenteNaoRespondeu', 'respondeuNaoCartao', 'professorTransferido'],
-    letras: 0,
-    porLinha: 5,
-  },
-  '1.1': { flags: ['ausente', 'presenteNaoRespondeu'], letras: 0, porLinha: 5 },
-  '1.2': { flags: FLAGS_12, letras: 10, porLinha: 5 },
-  '1.3': { flags: FLAGS_12, letras: 12, porLinha: 6 },
-  '1.4': {
-    flags: ['ausente', 'laudadoNaoRealizou', 'laudadoRealizou', 'transferido'],
-    letras: 0,
-    porLinha: 5,
-  },
-};
-
-/** `null` para `discursivo-1.0` e `questionario-1.0`, que não têm desenho. */
-export const perfilDaVersao = (versao: VersaoTxt | null): PerfilDaVersao | null =>
-  PERFIS[versao ?? '1.2'] ?? null;
+export { perfilDaVersao };
 
 export function perfilEfetivo(
   versao: VersaoTxt | null,
   qtdFlags: number | null,
   qtdCodigo: number | null,
 ): PerfilDoDesenho {
-  const base = perfilDaVersao(versao) ?? PERFIS['1.2']!;
+  const base = perfilDaVersao(versao) ?? perfilDaVersao('1.2')!;
   const flags = Array.from(
     { length: qtdFlags ?? base.flags.length },
     (_, i) => base.flags[i] ?? `flag${i + 1}`,

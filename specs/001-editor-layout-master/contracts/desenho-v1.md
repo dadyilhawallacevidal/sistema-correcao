@@ -130,4 +130,4 @@ bolha.raio, opcoes)` com `Alternativas` = `"ABCDEFGHIJ"[..template.qtdAlternativ
 `LetrasCodigoDeficiencia` vazio e `MinimoLinhasPorColuna` = menor entre 4 e o número de linhas da coluna mais
 curta do desenho.
 
-**Avisos** (da versão gerada; não impedem publicar): ver [api-desenho.md](./api-desenho.md#avisos).
+**Avisos** (da versão gerada; só `alinhamento-fraco` impede publicar, Revisão 2 do spec): ver [api-desenho.md](./api-desenho.md#avisos).

@@ -32,6 +32,7 @@
           <title>{{ d.nome }}</title>
           <rect
             class="alvo"
+            [class.vazado]="d.vazado"
             [attr.x]="d.caixa.x"
             [attr.y]="d.caixa.y"
             [attr.width]="d.caixa.largura"

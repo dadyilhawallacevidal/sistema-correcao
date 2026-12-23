@@ -48,7 +48,8 @@ export class PartirDeTemplateComponent implements OnInit {
   }
 
   protected async usar(origem: Template): Promise<void> {
-    const temComponentes = this.editor.documento().elementos.length > 0;
+    // O desenho novo, ainda intocado e não gravado, não é trabalho a perder.
+    const temComponentes = this.revisao() > 0 && this.editor.documento().elementos.length > 0;
     if (temComponentes || this.editor.alterado()) {
       const ok = await this.dialogos.confirmar(
         'Substituir o desenho',

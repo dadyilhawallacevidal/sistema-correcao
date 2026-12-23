@@ -80,6 +80,8 @@ export class PaginaDesenhoComponent {
     return elementos.map((e) => ({
       elemento: e,
       nome: nomeDoElemento(e),
+      // Moldura sem preenchimento: o miolo não a seleciona nem a arrasta, só o contorno.
+      vazado: e.tipo === 'Retangulo' && e.preenchimento === 'nenhum',
       caixa: caixaDoElemento(e, bolha, perfil),
       ...primitivas(e, bolha, perfil),
     }));

@@ -40,6 +40,16 @@ internal static class Desenhos
         new ElementoTexto("instrucao", 1200, 900, 900, 110, "Preencha todo o círculo.", 10),
     ];
 
+    /// <summary>A moldura e a linha com que o editor cria um desenho novo, nas mesmas medidas (L4).</summary>
+    public static ElementoDoDesenho[] EstruturaDoDesenhoNovo() =>
+    [
+        new ElementoRetangulo("moldura", 118, 118, 2244, 3272, 4),
+        new ElementoLinha("linha", 118, 800, 2244, OrientacaoDaLinha.Horizontal, 4),
+    ];
+
+    /// <summary>O QR do desenho novo: dentro da moldura.</summary>
+    public static ElementoQr QrDoDesenhoNovo() => new("qr", 150, 150, 540, 540);
+
     public static DocumentoDesenho Documento(params ElementoDoDesenho[] elementos)
         => new(DocumentoDesenho.VersaoAtual, DocumentoDesenho.PaginaA4, new BolhaDoDesenho(), elementos);
 
@@ -86,11 +96,13 @@ public abstract class TesteDeDesenho(ApiFixture api) : TesteDeTemplates(api)
         return aceita.Texto("jobId");
     }
 
-    /// <summary>Template desenhado com o desenho padrão e a versão 1 em rascunho.</summary>
+    /// <summary>
+    /// Template desenhado com o desenho padrão, com a estrutura que permite publicar, e a versão 1 em rascunho.
+    /// </summary>
     protected static async Task<string> CriarRenderizadoAsync(HttpClient http, int codigoQr = 40)
     {
         var id = await CriarDesenhadoAsync(http, codigoQr);
-        await SalvarAsync(http, id, 0, Desenhos.Padrao());
+        await SalvarAsync(http, id, 0, Desenhos.Padrao(Desenhos.Adornos()));
         await RenderizarAsync(http, id, 1);
         return id;
     }

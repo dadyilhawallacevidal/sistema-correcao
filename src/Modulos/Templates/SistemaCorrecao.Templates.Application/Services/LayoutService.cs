@@ -110,6 +110,7 @@ public sealed class LayoutService(
         {
             if (desenhada)
             {
+                layout.ExigirAlinhamento();
                 doDesenho = await PosicoesDoDesenhoAsync(template, layout, ct);
             }
             else
@@ -151,13 +152,13 @@ public sealed class LayoutService(
             },
             ct);
 
+        // A auditoria primeiro: a publicação já foi gravada, e apagar as prévias pode falhar.
+        await acesso.AuditarAsync(
+            TiposAuditoria.PublicacaoDeLayout, $"template {template.CodigoQr}: layout {versao}", ct);
         if (doDesenho is not null)
         {
             await ApagarPreviasAsync(template, ct);
         }
-
-        await acesso.AuditarAsync(
-            TiposAuditoria.PublicacaoDeLayout, $"template {template.CodigoQr}: layout {versao}", ct);
 
         return layout.ToPublicacaoResponse();
     }
@@ -246,23 +247,7 @@ public sealed class LayoutService(
             ChavesDeTemplateHelper.MasterDaVersao(cliente, template.PublicId, layout.Versao),
             layout.Largura, layout.Altura, layout.MasterHash!);
 
-        var gravadas = (await posicoes.ListarAsync(template.Id, ct)).ToDictionary(p => p.Campo);
-        foreach (var posicao in doDesenho)
-        {
-            if (gravadas.Remove(posicao.Campo, out var existente))
-            {
-                existente.Definir(posicao);
-            }
-            else
-            {
-                posicoes.Adicionar(PosicaoTemplateFactory.Create(template.Id, posicao));
-            }
-        }
-
-        foreach (var sobra in gravadas.Values)
-        {
-            posicoes.Remover(sobra);
-        }
+        await PosicoesHelper.SubstituirAsync(posicoes, template.Id, doDesenho, ct);
     }
 
     /// <summary>As prévias das versões não desenhadas usam o master do template: são refeitas sob demanda.</summary>
@@ -299,8 +284,8 @@ public sealed class LayoutService(
     }
 
     /// <summary>
-    /// A versão desenhada, sobre o próprio master; as demais, sobre o master do template se ele ainda tem a proporção do
-    /// layout, senão sobre a referência.
+    /// A versão desenhada, sobre o próprio master; as demais, sobre o master do template se ele ainda é o do layout,
+    /// senão sobre a referência.
     /// </summary>
     private async Task<byte[]> DesenharAsync(Template template, VersaoLayout layout, CancellationToken ct)
     {
@@ -312,6 +297,7 @@ public sealed class LayoutService(
         else
         {
             var usarMaster = template.ArquivoMaster is not null
+                && layout.MasterHash == template.MasterHash
                 && ImagemHelper.MesmaProporcao(template.MasterLargura!.Value, template.MasterAltura!.Value, layout.Largura, layout.Altura);
             origem = usarMaster ? template.ArquivoMaster! : layout.ArquivoReferencia!;
         }

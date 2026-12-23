@@ -48,7 +48,7 @@ Em produção o app espera a API na mesma origem (`/api/v1`). Para outra origem,
 
 ## Testes ponta a ponta
 
-`e2e/*.e2e.ts` (Playwright, Chromium headless) usa o frontend e a API **reais**; o `npm test` não os executa. Antes, suba o MySQL e a API (README da raiz). O `ng serve` é reaproveitado se já estiver no ar, senão o Playwright o inicia.
+`e2e/*.e2e.ts` (Playwright, Chromium headless) usa o frontend e a API **reais**; o `npm test` não os executa. Antes, suba o PostgreSQL e a API (README da raiz). O `ng serve` é reaproveitado se já estiver no ar, senão o Playwright o inicia.
 
 ```bash
 npx playwright install chromium   # uma vez
@@ -57,6 +57,10 @@ E2E_ADMIN_EMAIL=eu@exemplo.test E2E_ADMIN_SENHA='<senha do AdminGeral>' \
 ```
 
 `E2E_ADMIN_SENHA` é a senha do AdminGeral (a mesma de `AdminGeral__Senha` no primeiro acesso). Se a troca for obrigatória, o teste a faz usando `E2E_ADMIN_SENHA_NOVA`; nas rodadas seguintes, essa é a senha que vale. Sem e-mail e senha o teste é pulado. Cada rodada cria uma empresa nova no banco: use um banco de desenvolvimento.
+
+`e2e/desenho-de-cartao.e2e.ts` desenha, renderiza e publica um cartão (leva o `ng serve` e a API com os jobs ligados). Com `E2E_CAPTURAS=<pasta>`, grava as telas do fluxo.
+
+O login tem teto de 20 tentativas por IP a cada 15 minutos: para rodar a suíte várias vezes seguidas, suba a API com `Seguranca__TentativasPorIp` maior.
 
 ## Estrutura
 

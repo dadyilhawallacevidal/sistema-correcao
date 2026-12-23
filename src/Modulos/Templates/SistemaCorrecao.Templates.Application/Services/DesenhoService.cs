@@ -67,6 +67,13 @@ public sealed class DesenhoService(
         ExigirDesenhavel(template);
         var documento = (await DesenhoDeAsync(template, ct)).Documento;
 
+        // O teto do validador: acima dele, desenhar ocuparia a API à toa.
+        if (ValidadorDeDesenho.BolhasDasGrades(documento) > ValidadorDeDesenho.BolhasParaConferirGeometria)
+        {
+            ExigirSemProblemas(
+                [new(CodigosDeProblema.QuantidadeQuestoes, "Há bolhas demais para desenhar: confira as quantidades das grades.")]);
+        }
+
         // Logo indisponível sai como caixa vazia: a prévia é do rascunho, com ou sem problemas.
         var imagem = desenhista.Desenhar(documento, template.PerfilEfetivo(), await LogosAsync(ct), LarguraDaPrevia);
         return new ArquivoAberto(new MemoryStream(imagem.Png, writable: false), "image/png", imagem.Png.Length);
@@ -96,7 +103,7 @@ public sealed class DesenhoService(
         var layout = VersaoLayoutFactory.Create(template.Id, versao, request.Motivo!, desenho);
         layouts.Adicionar(layout);
         // Salvar antes de fotografar: o índice único garante que a pasta da versão é só desta geração.
-        await unidadeDeTrabalho.SalvarAsync(ct);
+        await SalvarSemCorridaAsync(() => Erro.EstadoInvalido("Já há uma geração ou extração em andamento."), ct);
 
         var jobId = await IniciarAsync(template, layout, desenho.Documento, logos, ct);
         await acesso.AuditarAsync(
@@ -127,7 +134,7 @@ public sealed class DesenhoService(
     {
         if (template.Tipo != TipoTemplate.Prova || !RegrasTemplate.VersoesComPerfil.Contains(template.VersaoTxtEfetiva))
         {
-            throw Erro.EstadoInvalido("O desenho vale só para templates de prova com versão do txt de 1.0 a 1.4.");
+            throw Erro.EstadoInvalido(RegrasTemplate.MensagemDoDesenho);
         }
     }
 
@@ -140,7 +147,7 @@ public sealed class DesenhoService(
 
         throw Erro.EstadoInvalido(
             "O desenho tem problemas.",
-            "Corrija os problemas apontados antes de renderizar.",
+            "Corrija os problemas apontados e tente de novo.",
             problemas
                 .GroupBy(p => p.ElementoId is { } id ? $"elementos.{id}" : "documento")
                 .ToDictionary(g => g.Key, g => g.Select(p => p.Mensagem).Distinct().ToArray()));
@@ -165,7 +172,22 @@ public sealed class DesenhoService(
             desenhos.Adicionar(desenho);
         }
 
-        await unidadeDeTrabalho.SalvarAsync(ct);
+        // Duas primeiras gravações juntas: a segunda é o mesmo conflito de uma revisão antiga.
+        await SalvarSemCorridaAsync(
+            () => Erro.Conflito("Outra pessoa gravou o desenho depois que você o abriu. Recarregue antes de salvar."), ct);
+    }
+
+    /// <summary>Salva, trocando a violação do índice único de duas requisições simultâneas pelo erro do contrato.</summary>
+    private async Task SalvarSemCorridaAsync(Func<ErroAplicacaoException> erroDaCorrida, CancellationToken ct)
+    {
+        try
+        {
+            await unidadeDeTrabalho.SalvarAsync(ct);
+        }
+        catch (ErroAplicacaoException erro) when (erro.Codigo == "duplicado")
+        {
+            throw erroDaCorrida();
+        }
     }
 
     /// <summary>Copia o desenho da origem; sem desenho, converte o layout publicado dela.</summary>
@@ -183,10 +205,30 @@ public sealed class DesenhoService(
 
         var json = await armazenamento.LerBytesAsync(arquivo, ct) ?? throw Erro.NaoEncontrado();
         var gravadas = await posicoes.ListarAsync(origem.Id, ct);
-        return (
-            ConversorDeLayout.Converter(
-                motor.LerGeometria(Encoding.UTF8.GetString(json)), [.. gravadas.Select(p => p.Valor)]),
-            true);
+        return (Converter(Encoding.UTF8.GetString(json), [.. gravadas.Select(p => p.Valor)]), true);
+    }
+
+    /// <summary>O layout é um arquivo: o que dele não virar um desenho válido é recusado, não gravado.</summary>
+    private DocumentoDesenho Converter(string layoutJson, IReadOnlyList<Posicao> gravadas)
+    {
+        try
+        {
+            var convertido = ConversorDeLayout.Converter(motor.LerGeometria(layoutJson), gravadas);
+            using var gravavel = JsonDocument.Parse(EsquemaDoDesenho.Serializar(convertido));
+            if (EsquemaDoDesenho.Ler(gravavel.RootElement).Documento is { } documento)
+            {
+                return documento;
+            }
+        }
+        // Conversão pura sobre o conteúdo do arquivo: qualquer falha dela é um layout inutilizável.
+        catch (Exception erro) when (erro is InvalidDataException or JsonException or ArgumentException
+            or InvalidOperationException or NullReferenceException or KeyNotFoundException or OverflowException)
+        {
+        }
+
+        throw Erro.EstadoInvalido(
+            "O layout publicado do template de origem não pode virar desenho.",
+            "Desenhe o cartão deste template do zero.");
     }
 
     private async Task<DesenhoResponse> DetalharAsync(Template template, DesenhoLayout desenho, CancellationToken ct)
@@ -236,6 +278,9 @@ public sealed class DesenhoService(
             await armazenamento.SalvarAsync(
                 ChavesDeTemplateHelper.Desenho(cliente, template.PublicId, layout.Versao),
                 Encoding.UTF8.GetBytes(EsquemaDoDesenho.Serializar(documento)), ct);
+            await armazenamento.SalvarAsync(
+                ChavesDeTemplateHelper.Perfil(cliente, template.PublicId, layout.Versao),
+                DesenhoDaVersaoHelper.SerializarPerfil(template.PerfilEfetivo()), ct);
             foreach (var dono in documento.Elementos.OfType<ElementoLogo>().Select(l => l.Dono).Distinct())
             {
                 var logo = logos.De(dono)!;

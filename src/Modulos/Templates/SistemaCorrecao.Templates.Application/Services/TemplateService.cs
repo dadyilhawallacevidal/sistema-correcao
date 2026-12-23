@@ -162,7 +162,7 @@ public sealed class TemplateService(
     private async Task<TemplateResponse> DetalharAsync(Template template, CancellationToken ct)
     {
         var publicado = await layouts.PublicadaAsync(template.Id, ct);
-        var referencia = publicado ?? await layouts.DeReferenciaAsync(template.Id, ct);
+        var referencia = publicado ?? await layouts.DeReferenciaAsync(template.Id, template.OrigemMaster, ct);
         var gravadas = await posicoes.ListarAsync(template.Id, ct);
         var calibracao = await calibracoes.AtualAsync(template.Id, ct);
         var emUso = await avaliacoes.TemplateEmUsoAsync(template.Id, ct);

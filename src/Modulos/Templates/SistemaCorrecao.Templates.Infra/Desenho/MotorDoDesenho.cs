@@ -75,7 +75,7 @@ public sealed class MotorDoDesenho : IMotorDeDesenho
 
     public ProblemaDeDesenho? VerificarAgrupamento(DocumentoDesenho documento, int qtdAlternativas)
     {
-        var bolhas = documento.Elementos.OfType<ElementoGradeDeQuestoes>().Sum(g => (long)g.TotalDeQuestoes * g.Alternativas);
+        var bolhas = ValidadorDeDesenho.BolhasDasGrades(documento);
         // Sem grade, ou muito além de qualquer cartão: as outras regras já acusam.
         if (bolhas is 0 or > ValidadorDeDesenho.BolhasParaConferirGeometria)
         {

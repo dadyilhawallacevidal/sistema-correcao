@@ -157,7 +157,8 @@ public sealed class DesenhoServiceTestes
             (OrigemLayout.Desenho, SituacaoLayout.Extraindo, (int?)1, "Cartão do bimestre"),
             (versao!.Origem, versao.Situacao, versao.DesenhoRevisao, versao.Motivo));
         var pasta = $"clientes/{Falsos.Cliente}/templates/{_template.PublicId}/layouts/v3/";
-        Assert.Equal([pasta + "desenho.json", pasta + "logo-cliente.jpg"], _falsos.Arquivos.Gravados.Keys);
+        Assert.Equal(
+            [pasta + "desenho.json", pasta + "perfil.json", pasta + "logo-cliente.jpg"], _falsos.Arquivos.Gravados.Keys);
         Assert.Equal(
             EsquemaDoDesenho.Serializar(documento),
             Encoding.UTF8.GetString(_falsos.Arquivos.Gravados[pasta + "desenho.json"]));
@@ -264,6 +265,69 @@ public sealed class DesenhoServiceTestes
             () => Servico.ImportarAsync(_template.PublicId, Guid.NewGuid(), new(0), Ct));
 
         Assert.Equal("nao-encontrado", alheia.Codigo);
+    }
+
+    [Fact]
+    public async Task Previa_recusa_bolhas_demais_sem_desenhar()
+    {
+        Existente(DesenhosDeTeste.Documento(new ElementoGradeDeQuestoes("g1", 100, 100, 100, 100, 1, 10, 90, 90, 800)));
+
+        var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(() => Servico.PreviaAsync(_template.PublicId, Ct));
+
+        Assert.Equal("estado-invalido", erro.Codigo);
+        Assert.Contains("documento", erro.Errors!.Keys);
+        _desenhista.DidNotReceiveWithAnyArgs().Desenhar(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task Renderizacoes_juntas_no_indice_unico_sao_geracao_em_andamento()
+    {
+        Existente(DesenhosDeTeste.Padrao());
+        _falsos.Unidade.SalvarAsync(Ct).ThrowsAsync(Erro.Duplicado("já existe"));
+
+        await Recusado(() => Servico.RenderizarAsync(_template.PublicId, new(1, "Motivo"), Ct));
+
+        Assert.Empty(_falsos.Arquivos.Gravados);
+        await _falsos.Fila.DidNotReceiveWithAnyArgs().EnfileirarAsync<RenderizarDesenhoParametros>(default!, default);
+    }
+
+    [Fact]
+    public async Task Primeiras_gravacoes_juntas_sao_conflito()
+    {
+        _falsos.Unidade.SalvarAsync(Ct).ThrowsAsync(Erro.Duplicado("já existe"));
+
+        var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(
+            () => Servico.SalvarAsync(_template.PublicId, Pedido(0, DesenhosDeTeste.Padrao()), Ct));
+
+        Assert.Equal("conflito", erro.Codigo);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Importar_layout_publicado_invalido_e_recusado_sem_gravar(bool ilegivel)
+    {
+        var origem = _falsos.Com(DesenhosDeTeste.Template(), 6);
+        var layout = VersaoLayout.CargaInicial(
+            origem, new ResumoLayout(2480, 3508, 20, 4, 0, 0, 0, new Area(200, 200, 600, 600)),
+            new ArquivosDoLayout("origem/layout.json", "origem/ref.png", "h", null), DateTime.UtcNow, 1);
+        _falsos.Layouts.PublicadaAsync(6, Ct).Returns(layout);
+        _falsos.Arquivos.Gravados["origem/layout.json"] = "{}"u8.ToArray();
+        _falsos.Posicoes.ListarAsync(6, Ct).Returns([]);
+        if (ilegivel)
+        {
+            _motor.LerGeometria("{}").Throws(new InvalidDataException("JSON de layout inválido."));
+        }
+        else
+        {
+            // Questão sem alternativas: não há desenho que a represente.
+            _motor.LerGeometria("{}").Returns(new GeometriaGerada(
+                23, [new QuestaoGerada(1, [])], [], [], new Area(200, 200, 600, 600)));
+        }
+
+        await Recusado(() => Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0), Ct));
+
+        _desenhos.DidNotReceiveWithAnyArgs().Adicionar(default!);
     }
 
     private DesenhoLayout Existente(DocumentoDesenho documento)

@@ -1,7 +1,9 @@
 using System.Text;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Jobs;
+using SistemaCorrecao.Templates.Application.Helpers;
 using SistemaCorrecao.Templates.Application.Jobs;
 using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Domain;
@@ -32,6 +34,8 @@ public sealed class RenderizarDesenhoJobTestes
         _falsos.Layouts.ObterPorPublicIdAsync(_layout.PublicId, Ct).Returns(_layout);
         _pasta = $"clientes/{Falsos.Cliente}/templates/{_template.PublicId}/layouts/v2/";
         _falsos.Arquivos.Gravados[_pasta + "desenho.json"] = Encoding.UTF8.GetBytes(EsquemaDoDesenho.Serializar(_documento));
+        _falsos.Arquivos.Gravados[_pasta + "perfil.json"] =
+            DesenhoDaVersaoHelper.SerializarPerfil(_template.PerfilEfetivo());
         _falsos.Arquivos.Gravados[_pasta + "logo-empresa.jpg"] = [5];
         _desenhista.Desenhar(default!, default!, default!, default)
             .ReturnsForAnyArgs(new MasterDesenhado([1], 2480, 3508, [new AvisoDeLayout("texto-cortado", "Cortado.")]));
@@ -88,6 +92,21 @@ public sealed class RenderizarDesenhoJobTestes
     }
 
     [Fact]
+    public async Task Cadastro_mudado_depois_do_pedido_nao_entra_no_cartao_e_impede_publicar()
+    {
+        _template.ConfigurarCartao(OrigemDoMaster.Desenho, qtdFlags: 4, qtdCodigoDeficiencia: 10, emUso: false);
+
+        await Executar();
+
+        // O cartão sai com o perfil que passou nas regras ao renderizar: nenhuma bolha nova sem conferência.
+        _desenhista.Received(1).Desenhar(
+            Arg.Any<DocumentoDesenho>(), Arg.Is<PerfilDeVersao>(p => p.LetrasCodigo == string.Empty),
+            Arg.Any<LogosDoDesenho>(), 2480);
+        Assert.Equal((SituacaoLayout.Rascunho, 0, false), (_layout.Situacao, _layout.QtdCodigoDeficiencia, _layout.Consistente));
+        Assert.Throws<ErroAplicacaoException>(() => _layout.Publicar(_template, DateTime.UtcNow, 9));
+    }
+
+    [Fact]
     public async Task Versao_que_falhou_e_refeita()
     {
         _layout.Falhar("Antes.");
@@ -100,6 +119,7 @@ public sealed class RenderizarDesenhoJobTestes
 
     [Theory]
     [InlineData("desenho.json")]
+    [InlineData("perfil.json")]
     [InlineData("logo-empresa.jpg")]
     public async Task Sem_a_foto_a_versao_falha_com_a_mensagem(string arquivo)
     {

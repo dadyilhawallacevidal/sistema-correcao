@@ -166,6 +166,30 @@ public sealed class VersaoLayoutTestes
     }
 
     [Fact]
+    public void Alinhamento_fraco_deixa_a_versao_em_rascunho_e_impede_publicar()
+    {
+        var template = Desenhado();
+        var layout = Gerada(template, flags: 4, codigo: 0, [new AvisoDeLayout("alinhamento-fraco", "Pouca estrutura.")]);
+
+        var erro = Assert.Throws<ErroAplicacaoException>(() => layout.Publicar(template, Agora, 1));
+
+        Assert.Equal((409, "alinhamento-fraco"), (erro.Status, erro.Codigo));
+        Assert.Equal(SituacaoLayout.Rascunho, layout.Situacao);
+        Assert.True(layout.Consistente);
+    }
+
+    [Fact]
+    public void Os_demais_avisos_nao_impedem_publicar()
+    {
+        var template = Desenhado();
+        var layout = Gerada(template, flags: 4, codigo: 0, [new AvisoDeLayout("perto-da-margem", "Perto da borda.")]);
+
+        layout.Publicar(template, Agora, 1);
+
+        Assert.Equal(SituacaoLayout.Publicada, layout.Situacao);
+    }
+
+    [Fact]
     public void Versao_desenhada_confere_flags_e_codigo_com_o_valor_efetivo()
     {
         var template = Desenhado();

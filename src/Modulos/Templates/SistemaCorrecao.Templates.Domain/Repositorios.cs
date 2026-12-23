@@ -35,8 +35,11 @@ public interface IVersaoLayoutRepositorio
 
     Task<VersaoLayout?> PublicadaAsync(long templateId, CancellationToken ct);
 
-    /// <summary>A publicada ou, sem ela, o rascunho mais novo: a geometria usada para conferir posições.</summary>
-    Task<VersaoLayout?> DeReferenciaAsync(long templateId, CancellationToken ct);
+    /// <summary>
+    /// A publicada ou, sem ela, o rascunho mais novo: a geometria usada para conferir posições. Com o master enviado
+    /// como arquivo, o rascunho desenhado não vale: ele é de outro cartão.
+    /// </summary>
+    Task<VersaoLayout?> DeReferenciaAsync(long templateId, OrigemDoMaster origemDoMaster, CancellationToken ct);
 
     /// <summary>Versão decrescente.</summary>
     Task<IReadOnlyList<VersaoLayout>> ListarAsync(long templateId, CancellationToken ct);

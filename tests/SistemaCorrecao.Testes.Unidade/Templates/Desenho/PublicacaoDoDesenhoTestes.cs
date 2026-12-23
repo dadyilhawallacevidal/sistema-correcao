@@ -1,5 +1,6 @@
 using System.Text;
 using NSubstitute;
+using SistemaCorrecao.Compartilhado.Auditoria;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Jobs;
@@ -60,6 +61,25 @@ public sealed class PublicacaoDoDesenhoTestes
         Assert.NotNull(_template.PrimeiraPublicacaoEm);
     }
 
+    [Fact]
+    public async Task Publicar_com_alinhamento_fraco_e_recusado_sem_tocar_no_template()
+    {
+        var fraca = VersaoLayout.Desenho(5, 3, "Motivo", new Area(100, 100, 540, 540), 1, importado: false);
+        fraca.ConcluirExtracao(
+            new ResumoLayout(2480, 3508, 20, 4, 4, 0, 0, new Area(100, 100, 540, 540)),
+            new ArquivosDoLayout("l.json", "ref.png", "h", "hash-do-master"), _template,
+            [new AvisoDeLayout(CodigosDeAviso.AlinhamentoFraco, "Pouca estrutura.")]);
+        _falsos.Layouts.ObterAsync(5, 3, Ct).Returns(fraca);
+
+        var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(
+            () => Layouts.PublicarAsync(_template.PublicId, 3, Ct));
+
+        Assert.Equal("alinhamento-fraco", erro.Codigo);
+        Assert.False(_template.TemMaster);
+        Assert.Equal(SituacaoLayout.Rascunho, fraca.Situacao);
+        _falsos.Posicoes.DidNotReceiveWithAnyArgs().Adicionar(default!);
+    }
+
     [Theory]
     [InlineData(true, OrigemDoMaster.Desenho)]
     [InlineData(false, OrigemDoMaster.Arquivo)]
@@ -75,6 +95,41 @@ public sealed class PublicacaoDoDesenhoTestes
         Assert.False(_template.TemMaster);
         Assert.Equal(SituacaoLayout.Rascunho, _layout.Situacao);
     }
+
+    [Fact]
+    public async Task Publicacao_e_auditada_antes_de_apagar_as_previas()
+    {
+        var antiga = Extraida("hash-antigo");
+        _falsos.Layouts.ListarAsync(5, Ct).Returns([_layout, antiga]);
+        var apagadasNaAuditoria = -1;
+        _falsos.Auditoria.When(a => a.RegistrarAsync(Arg.Any<EventoAuditoria>(), Ct))
+            .Do(_ => apagadasNaAuditoria = _falsos.Arquivos.Apagados.Count);
+
+        await Layouts.PublicarAsync(_template.PublicId, 2, Ct);
+
+        Assert.Equal(0, apagadasNaAuditoria);
+        Assert.Single(_falsos.Arquivos.Apagados);
+    }
+
+    [Theory]
+    [InlineData("hash-atual", "master.png")]
+    [InlineData("hash-antigo", "ref.png")]
+    public async Task Previa_so_usa_o_master_do_template_se_for_o_do_layout(string hashDoLayout, string esperada)
+    {
+        _template.DefinirMaster("master.png", 2480, 3508, "hash-atual");
+        _falsos.Arquivos.Gravados["master.png"] = "master.png"u8.ToArray();
+        _falsos.Arquivos.Gravados["ref.png"] = "ref.png"u8.ToArray();
+        _falsos.Layouts.ObterAsync(5, 1, Ct).Returns(Extraida(hashDoLayout));
+        _motor.Previa(default!, default!).ReturnsForAnyArgs([9]);
+
+        await using var previa = await Layouts.PreviaAsync(_template.PublicId, 1, Ct);
+
+        _motor.Received(1).Previa(Arg.Is<byte[]>(b => Encoding.UTF8.GetString(b) == esperada), "{}");
+    }
+
+    private VersaoLayout Extraida(string hashDoMaster) => VersaoLayout.CargaInicial(
+        _template, new ResumoLayout(2480, 3508, 20, 4, 4, 0, 0, new Area(100, 100, 540, 540)),
+        new ArquivosDoLayout("l.json", "ref.png", "h", hashDoMaster), DateTime.UtcNow, 1);
 
     [Fact]
     public async Task Cartao_desenhado_nao_recebe_extracao_nem_posicoes()
