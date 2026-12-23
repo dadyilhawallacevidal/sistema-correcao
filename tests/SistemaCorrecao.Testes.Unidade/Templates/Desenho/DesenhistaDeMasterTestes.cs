@@ -331,4 +331,105 @@ public sealed class DesenhistaDeMasterTestes
         Assert.Equal((1240, 1754), (imagem.Width, imagem.Height));
         Assert.Equal(new Rect(500, 500, 200, 4), Tinta(imagem));
     }
+
+    private static ElementoTexto Titulo(
+        string familia = "DejaVu Sans", bool negrito = false, bool italico = false, bool sublinhado = false,
+        string cor = "#000000", string texto = "Avaliação")
+        => new("t", 500, 500, 1000, 200, texto, 24, negrito, Familia: familia, Italico: italico, Sublinhado: sublinhado, Cor: cor);
+
+    private static byte[] Bytes(ElementoDoDesenho elemento)
+        => Desenhista.Desenhar(DesenhosDeTeste.Documento(elemento), Perfil, LogosDoDesenho.Nenhum).Png;
+
+    [Fact]
+    public void Desenhar_CadaFamiliaEEstilo_DeveGerarDesenhoProprio()
+    {
+        var variantes = FamiliasDeFonte.Todas
+            .SelectMany(f => new[] { Titulo(f), Titulo(f, negrito: true), Titulo(f, italico: true) })
+            .Select(Bytes)
+            .Select(Convert.ToBase64String)
+            .ToList();
+
+        Assert.Equal(18, variantes.Distinct().Count());
+    }
+
+    [Fact]
+    public void Desenhar_SemCor_DeveContinuarEmTonsDeCinza()
+    {
+        using var preto = Desenhar(Titulo());
+        using var cinza = Desenhar(Titulo(cor: "#404040"));
+
+        Assert.Equal(1, preto.Channels());
+        Assert.Equal(1, cinza.Channels());
+        Assert.Equal(64, Escuro(cinza));
+    }
+
+    [Fact]
+    public void Desenhar_TextoColorido_DeveGerarMasterColorido()
+    {
+        using var imagem = Desenhar(Titulo(negrito: true, cor: "#c00000"));
+
+        // Opaco: o PNG sai em RGB.
+        Assert.Equal(3, imagem.Channels());
+        var tinta = imagem.At<Vec3b>(Vermelho(imagem).Y, Vermelho(imagem).X);
+        // OpenCV lê em BGRA.
+        Assert.Equal((0, 0, 0xC0), (tinta.Item0, tinta.Item1, tinta.Item2));
+    }
+
+    [Fact]
+    public void Desenhar_Sublinhado_DeveTracarSobOTextoEContarNasCaixas()
+    {
+        var sem = Desenhista.MedirTextos(DesenhosDeTeste.Documento(Titulo(texto: "nome")))["t"].Single();
+        var com = Desenhista.MedirTextos(DesenhosDeTeste.Documento(Titulo(texto: "nome", sublinhado: true)))["t"].Single();
+        using var imagem = Desenhar(Titulo(texto: "nome", sublinhado: true));
+
+        Assert.True(com.Base > sem.Base, $"{com} não desce além de {sem}");
+        var tinta = Tinta(imagem)!.Value;
+        Assert.InRange(tinta.Y + tinta.Height, com.Base - 2, com.Base + 1);
+        // O traço ocupa a largura da linha: a faixa do sublinhado é quase toda escura.
+        var faixa = Escuros(imagem, com.X + 2, tinta.Y + tinta.Height - 2, com.Largura - 4, 1);
+        Assert.True(faixa > (com.Largura - 4) * 0.9, $"{faixa} de {com.Largura - 4}");
+    }
+
+    [Fact]
+    public void Desenhar_SublinhadoCoberto_DeveValerParaACorDoTexto()
+    {
+        using var imagem = Desenhar(Titulo(texto: "nome", sublinhado: true, cor: "#c00000"));
+        var area = Desenhista.MedirTextos(DesenhosDeTeste.Documento(Titulo(texto: "nome", sublinhado: true)))["t"].Single();
+
+        var traco = imagem.At<Vec3b>(Tinta4(imagem).Y + Tinta4(imagem).Height - 2, area.X + (area.Largura / 2));
+
+        Assert.Equal((0, 0, 0xC0), (traco.Item0, traco.Item1, traco.Item2));
+    }
+
+    private static int Escuro(Mat cinza)
+    {
+        Cv2.MinMaxLoc(cinza, out double minimo, out _);
+        return (int)minimo;
+    }
+
+    /// <summary>Um pixel do miolo do traço: o de menor azul entre os não brancos.</summary>
+    private static Point Vermelho(Mat colorida)
+    {
+        var (linhas, colunas) = (colorida.Rows, colorida.Cols);
+        for (var y = 0; y < linhas; y++)
+        {
+            for (var x = 0; x < colunas; x++)
+            {
+                var p = colorida.At<Vec3b>(y, x);
+                if (p.Item0 == 0 && p.Item1 == 0 && p.Item2 == 0xC0)
+                {
+                    return new Point(x, y);
+                }
+            }
+        }
+
+        throw new InvalidOperationException("Sem pixel vermelho.");
+    }
+
+    private static Rect Tinta4(Mat colorida)
+    {
+        using var cinza = new Mat();
+        Cv2.CvtColor(colorida, cinza, ColorConversionCodes.BGR2GRAY);
+        return Tinta(cinza)!.Value;
+    }
 }

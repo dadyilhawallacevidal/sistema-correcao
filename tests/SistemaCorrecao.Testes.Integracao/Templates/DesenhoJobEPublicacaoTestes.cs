@@ -194,13 +194,14 @@ public sealed class DesenhoJobEPublicacaoTestes(ApiFixture api) : TesteDeDesenho
             DocumentoDesenho documento,
             PerfilDeVersao perfil,
             LogosDoDesenho logos,
-            int largura = RegrasTemplate.LarguraNormalizada)
+            int largura = RegrasTemplate.LarguraNormalizada,
+            ImagensDoDesenho? imagens = null)
             => largura == RegrasTemplate.LarguraNormalizada && Interlocked.Increment(ref _geracoes) == 1
                 ? throw new FalhaPermanenteException(Mensagem)
-                : _real.Desenhar(documento, perfil, logos, largura);
+                : _real.Desenhar(documento, perfil, logos, largura, imagens);
 
         public IReadOnlyDictionary<string, IReadOnlyList<Area>> MedirTextos(
-            DocumentoDesenho documento, LogosDoDesenho? logos = null)
-            => _real.MedirTextos(documento, logos);
+            DocumentoDesenho documento, LogosDoDesenho? logos = null, ImagensDoDesenho? imagens = null)
+            => _real.MedirTextos(documento, logos, imagens);
     }
 }

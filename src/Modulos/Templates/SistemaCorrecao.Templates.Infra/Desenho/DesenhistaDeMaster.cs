@@ -7,7 +7,8 @@ using SkiaSharp;
 namespace SistemaCorrecao.Templates.Infra.Desenho;
 
 /// <summary>
-/// O master do desenho em SkiaSharp, em tons de cinza, com as caixas do contrato <c>desenho-v1</c>. Sem estado.
+/// O master do desenho em SkiaSharp, com as caixas dos contratos <c>desenho-v1</c> e <c>desenho-v2</c>: em tons de cinza,
+/// ou colorido quando o desenho usa cor. Sem estado.
 /// </summary>
 /// <remarks>
 /// Coordenadas em pontos do master, na convenção de pixel do motor: o ponto (x, y) é o centro do pixel x, y. O anel
@@ -27,11 +28,14 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         DocumentoDesenho documento,
         PerfilDeVersao perfil,
         LogosDoDesenho logos,
-        int largura = RegrasTemplate.LarguraNormalizada)
+        int largura = RegrasTemplate.LarguraNormalizada,
+        ImagensDoDesenho? imagens = null)
     {
         var escala = (float)largura / documento.Pagina.Largura;
         var altura = (int)MathF.Round(documento.Pagina.Altura * escala);
-        using var bitmap = new SKBitmap(new SKImageInfo(largura, altura, SKColorType.Gray8, SKAlphaType.Opaque));
+        // Sem cor, o master continua exatamente o da 0.3.0.
+        var cores = documento.UsaCor() ? SKColorType.Rgba8888 : SKColorType.Gray8;
+        using var bitmap = new SKBitmap(new SKImageInfo(largura, altura, cores, SKAlphaType.Opaque));
         using var tela = new SKCanvas(bitmap);
         tela.Clear(SKColors.White);
         tela.Scale(escala);
@@ -51,7 +55,7 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
     }
 
     public IReadOnlyDictionary<string, IReadOnlyList<Area>> MedirTextos(
-        DocumentoDesenho documento, LogosDoDesenho? logos = null)
+        DocumentoDesenho documento, LogosDoDesenho? logos = null, ImagensDoDesenho? imagens = null)
     {
         Dictionary<string, IReadOnlyList<Area>> caixas = new(StringComparer.Ordinal);
         foreach (var elemento in documento.Elementos)
@@ -232,14 +236,20 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
 
     private static void Texto(SKCanvas tela, Bloco bloco, string id, List<AvisoDeLayout> avisos)
     {
-        using var fonte = Fonte(bloco.Negrito, bloco.Tamanho * PontosPorPt);
+        using var fonte = Fonte(bloco);
         var (linhas, cortado) = Compor(bloco, fonte);
-        using var tinta = new SKPaint { Color = SKColors.Black, IsAntialias = true };
+        var cor = Cor(bloco.Cor);
+        using var tinta = new SKPaint { Color = cor, IsAntialias = true };
         tela.Save();
         tela.ClipRect(Retangulo(new Caixa(bloco.Area.X, bloco.Area.Y, bloco.Area.Largura, bloco.Area.Altura)));
         foreach (var linha in linhas)
         {
             tela.DrawText(linha.Texto, linha.X, linha.LinhaDeBase, SKTextAlign.Left, fonte, tinta);
+            if (bloco.Sublinhado)
+            {
+                using var traco = new SKPaint { Color = cor, IsAntialias = true, Style = SKPaintStyle.Fill };
+                tela.DrawRect(Sublinhado(fonte, linha), traco);
+            }
         }
 
         tela.Restore();
@@ -252,13 +262,18 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
 
     private static IReadOnlyList<Area> Medir(Bloco bloco)
     {
-        using var fonte = Fonte(bloco.Negrito, bloco.Tamanho * PontosPorPt);
+        using var fonte = Fonte(bloco);
         var limite = new SKRect(bloco.Area.X, bloco.Area.Y, bloco.Area.Direita, bloco.Area.Base);
         List<Area> caixas = [];
         foreach (var linha in Compor(bloco, fonte).Linhas)
         {
             fonte.MeasureText(linha.Texto, out var glifos);
             glifos.Offset(linha.X, linha.LinhaDeBase);
+            if (bloco.Sublinhado)
+            {
+                glifos.Union(Sublinhado(fonte, linha));
+            }
+
             if (glifos.IntersectsWith(limite))
             {
                 glifos.Intersect(limite);
@@ -267,6 +282,15 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         }
 
         return caixas;
+    }
+
+    /// <summary>O traço do sublinhado, da largura da linha (na falta das medidas da fonte, 6% do corpo).</summary>
+    private static SKRect Sublinhado(SKFont fonte, Linha linha)
+    {
+        var metricas = fonte.Metrics;
+        var espessura = metricas.UnderlineThickness is > 0 and var t ? t : 0.06f * fonte.Size;
+        var topo = linha.LinhaDeBase + (metricas.UnderlinePosition is > 0 and var p ? p : espessura);
+        return new SKRect(linha.X, topo, linha.X + fonte.MeasureText(linha.Texto), topo + espessura);
     }
 
     /// <summary>Quebra por palavra e posiciona as linhas que cabem na altura.</summary>
@@ -380,8 +404,19 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         return new Area(x, y, (int)MathF.Ceiling(caixa.Right) - x, (int)MathF.Ceiling(caixa.Bottom) - y);
     }
 
-    private static SKFont Fonte(bool negrito, float tamanho)
-        => new(FontesDejaVu.Obter(negrito), tamanho) { Subpixel = true, Hinting = SKFontHinting.None };
+    private static SKFont Fonte(bool negrito, float tamanho) => Fonte(FontesDejaVu.Obter(negrito), tamanho);
+
+    private static SKFont Fonte(Bloco bloco)
+        => Fonte(FontesDejaVu.Obter(bloco.Familia, bloco.Negrito, bloco.Italico), bloco.Tamanho * PontosPorPt);
+
+    private static SKFont Fonte(SKTypeface tipo, float tamanho)
+        => new(tipo, tamanho) { Subpixel = true, Hinting = SKFontHinting.None };
+
+    private static SKColor Cor(string cor)
+    {
+        var (r, g, b) = CorDoDesenho.Canais(cor);
+        return new SKColor(r, g, b);
+    }
 
     /// <summary>Os logos decodificados de um desenho, por dono.</summary>
     private sealed class Figuras(LogosDoDesenho logos) : IDisposable
@@ -410,12 +445,25 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
 
     private sealed record Linha(string Texto, float X, float LinhaDeBase);
 
-    private sealed record Bloco(Area Area, string Texto, int Tamanho, bool Negrito, AlinhamentoDoTexto Alinhamento)
+    private sealed record Bloco(
+        Area Area,
+        string Texto,
+        int Tamanho,
+        bool Negrito,
+        AlinhamentoDoTexto Alinhamento,
+        string Familia,
+        bool Italico,
+        bool Sublinhado,
+        string Cor)
     {
         public static Bloco De(ElementoTexto t)
-            => new(new Area(t.X, t.Y, t.Largura, t.Altura), t.Texto, t.TamanhoFonte, t.Negrito, t.Alinhamento);
+            => new(
+                new Area(t.X, t.Y, t.Largura, t.Altura), t.Texto, t.TamanhoFonte, t.Negrito, t.Alinhamento,
+                t.Familia, t.Italico, t.Sublinhado, t.Cor);
 
         public static Bloco De(ElementoCaixaDeTexto t)
-            => new(new Area(t.X, t.Y, t.Largura, t.Altura), t.Texto, t.TamanhoFonte, t.Negrito, t.Alinhamento);
+            => new(
+                new Area(t.X, t.Y, t.Largura, t.Altura), t.Texto, t.TamanhoFonte, t.Negrito, t.Alinhamento,
+                t.Familia, t.Italico, t.Sublinhado, t.Cor);
     }
 }

@@ -67,7 +67,7 @@ public interface IRecuperadorDeConteudo
         byte[] master, DocumentoDesenho documentoConvertido, int vagasDeImagem, CancellationToken ct);
 }
 
-/// <summary>Master desenhado, em PNG em tons de cinza, com os avisos do desenho (<c>texto-cortado</c>).</summary>
+/// <summary>Master desenhado, em PNG (tons de cinza; colorido quando o desenho usa cor), com os avisos do desenho (<c>texto-cortado</c>).</summary>
 public sealed record MasterDesenhado(byte[] Png, int Largura, int Altura, IReadOnlyList<AvisoDeLayout> Avisos);
 
 /// <summary>Desenha o cartão do documento (o que o servidor imprime) e mede os textos.</summary>
@@ -76,19 +76,21 @@ public interface IDesenhistaDeMaster
     /// <param name="largura">
     /// Largura da imagem em pixels; a altura acompanha a proporção da página. A padrão é a do master (2480).
     /// </param>
+    /// <param name="imagens">As do repositório usadas pelo desenho; a ausente sai como caixa vazia.</param>
     MasterDesenhado Desenhar(
         DocumentoDesenho documento,
         PerfilDeVersao perfil,
         LogosDoDesenho logos,
-        int largura = RegrasTemplate.LarguraNormalizada);
+        int largura = RegrasTemplate.LarguraNormalizada,
+        ImagensDoDesenho? imagens = null);
 
     /// <summary>
-    /// Caixas de glifos, por linha, de cada <c>Texto</c> e <c>CaixaDeTexto</c>, por id do elemento; com
-    /// <paramref name="logos"/>, também a caixa ajustada de cada logo disponível (para
-    /// <c>ValidadorDeDesenho</c> e <c>ConferenciaDoDesenho</c>).
+    /// Caixas de glifos (e do sublinhado), por linha, de cada <c>Texto</c> e <c>CaixaDeTexto</c>, por id do elemento;
+    /// com <paramref name="logos"/> ou <paramref name="imagens"/>, também a caixa ajustada de cada logo ou imagem
+    /// disponível (para <c>ValidadorDeDesenho</c> e <c>ConferenciaDoDesenho</c>).
     /// </summary>
     IReadOnlyDictionary<string, IReadOnlyList<Area>> MedirTextos(
-        DocumentoDesenho documento, LogosDoDesenho? logos = null);
+        DocumentoDesenho documento, LogosDoDesenho? logos = null, ImagensDoDesenho? imagens = null);
 }
 
 /// <summary>O que o desenho precisa do motor OMR.</summary>
