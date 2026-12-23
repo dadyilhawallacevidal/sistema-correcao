@@ -105,6 +105,22 @@ describe('PaginaDesenhoComponent', () => {
     expect(alcas()).toEqual([]);
   });
 
+  it('reaches and selects the components by keyboard', async () => {
+    const { fixture, raiz } = await montar();
+    editor.selecionar(null);
+    await atualizar(fixture);
+    const componentes = [...raiz.querySelectorAll<SVGGElement>('g.elemento')];
+    expect(componentes.map((g) => g.getAttribute('tabindex'))).toEqual(['0', '0', '0', '0', '0']);
+    expect(componentes[0].getAttribute('aria-label')).toBe('QR Code');
+    const linha = componentes[2];
+    linha.focus();
+    linha.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await atualizar(fixture);
+    expect(editor.selecionadoId()).toBe('linha');
+    expect(linha.getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(linha);
+  });
+
   it('moves the element by the dragged distance, ignoring a plain click', async () => {
     const { componente } = await montar();
     let resets = 0;

@@ -124,6 +124,12 @@ export class PaginaDesenhoComponent {
     this.editor.selecionar(id);
   }
 
+  /** Sem `blur`: o foco fica no componente, para as setas e o Delete continuarem nele. */
+  protected selecionarPeloTeclado(id: string, evento: Event): void {
+    evento.preventDefault();
+    this.editor.selecionar(id);
+  }
+
   /** O CDK e as alças impedem o `blur` no mousedown: sem isto, o que se digitava se perderia. */
   private confirmarDigitacao(): void {
     (document.activeElement as HTMLElement | null)?.blur?.();

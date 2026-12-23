@@ -16,11 +16,16 @@
         <g
           class="elemento"
           cdkDrag
+          tabindex="0"
+          role="button"
+          [attr.aria-label]="d.nome"
+          [attr.aria-pressed]="editor.selecionadoId() === d.elemento.id"
           [cdkDragDisabled]="editor.somenteLeitura()"
           [class.com-problema]="destacados().has(d.elemento.id)"
           [attr.data-id]="d.elemento.id"
           [attr.data-tipo]="d.elemento.tipo"
           (pointerdown)="selecionar(d.elemento.id, $event)"
+          (keydown.enter)="selecionarPeloTeclado(d.elemento.id, $event)"
           (cdkDragStarted)="arrastando.set(d.elemento.id)"
           (cdkDragEnded)="aoSoltar(d.elemento.id, $event)"
         >

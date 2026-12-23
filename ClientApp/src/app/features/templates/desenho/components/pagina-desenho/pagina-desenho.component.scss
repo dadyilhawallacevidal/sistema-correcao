@@ -49,6 +49,11 @@
 }
 .elemento {
   cursor: move;
+  outline: none;
+}
+.elemento:focus-visible .alvo {
+  stroke: var(--editor-selecao);
+  stroke-width: 8;
 }
 .alvo {
   fill: transparent;
