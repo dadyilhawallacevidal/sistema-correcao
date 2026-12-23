@@ -26,7 +26,7 @@ audiência: revisor de pares. **Review Ownership**: artefato do revisor; marcar 
 
 ## Compatibilidade
 
-- [ ] CHK012 "Idêntico ao da 0.3.0" diz o que é comparado (pixels) e quando a referência é gerada? [Measurability, Tasks T006]
+- [ ] CHK012 "Idêntico ao da 0.3.0" diz o que é comparado (pixels) e quando a referência é gerada? [Measurability, Tasks T008]
 - [ ] CHK013 A promoção v1→v2 cobre rascunhos, fotos de versões e clientes antigos? [Coverage, Research §R7]
 
 ## Revisão 1

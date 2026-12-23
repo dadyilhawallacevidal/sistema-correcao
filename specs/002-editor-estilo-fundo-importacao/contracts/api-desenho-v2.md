@@ -12,7 +12,7 @@ Base: [api-desenho.md](../../001-editor-layout-master/contracts/api-desenho.md).
 | `GET /templates/{id}/desenho/imagens/{imagemId:guid}` | Operador | 200 `image/png`, `private` |
 | `DELETE /templates/{id}/desenho/imagens/{imagemId:guid}` | AdminCliente | 204 |
 | `POST /templates/{id}/desenho/importar-de-arquivo` | AdminCliente | 200 `DesenhoResponse` |
-| `GET /fontes/{arquivo}.ttf` (fora de `/api/v1`) | anônimo | 200 `font/ttf`; só os 24 nomes de research R2, senão 404 |
+| `GET /fontes/{arquivo}.ttf` (fora de `/api/v1`: arquivo estático, desvio registrado) | anônimo | 200 `font/ttf`; só os 24 nomes de research R2, senão 404 |
 
 `POST imagens` tem `[RequestSizeLimit(5 MB + 64 KB)]`: o arquivo é limitado a 5 MB e a margem é a do envelope
 multipart, como no envio de master.

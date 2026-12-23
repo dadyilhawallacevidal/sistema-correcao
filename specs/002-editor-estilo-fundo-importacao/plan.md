@@ -37,6 +37,7 @@ uma suíte de integração por vez); `_dados-locais/` não é lido
 | Princípio | Situação |
 |---|---|
 | I. Módulos e portas | OK: tudo em `Templates`; OCR e segmentação atrás de portas do módulo; `Comum/Fontes` segue o mecanismo existente |
+| Restrição técnica: rotas sob `/api/v1` | Desvio consciente: `/fontes` é arquivo estático do mesmo host, sem dado de cliente; registrado na spec e no guia (T041) |
 | II. Isolamento | OK: imagens sob a chave do cliente, tabela `EhDeTenant`, template resolvido por `AcessoTemplates`, 5 rotas em `RotasTemplates` com teste de outro cliente e de unidade |
 | III. Testes | OK: ver "Estratégia de testes" |
 | IV. Dados pessoais | OK: masters sintéticos; texto reconhecido não vai para log nem auditoria; temporários do OCR apagados |
@@ -87,8 +88,9 @@ tests/**                                                  # junto de cada lote
 **Editar no sistema**: semáforo e prazo de 60 s → acesso e escrita → origem `Arquivo`, desenhável, fora de uso,
 revisão → escolher a versão → versão desenhada: foto + imagens, não importado; senão: `ConversorDeLayout` (sem
 moldura/linha) e, se `MasterHash` igual, `IRecuperadorDeConteudo` → sem estrutural recuperado, moldura e linha →
-apagar recortes do desenho substituído, gravar imagens → `ConfigurarCartao` + `Reavaliar` + `Substituir` num
-único `SalvarAsync` → auditar.
+contar as vagas descontando os recortes do desenho substituído, gravar os arquivos novos → `ConfigurarCartao` +
+`Reavaliar` + `Substituir` + inserção das linhas novas e remoção das antigas num único `SalvarAsync` → só depois
+do commit apagar os arquivos antigos → auditar. `importar-de` segue a mesma regra de imagens.
 
 **Publicar**: `ExigirSemBloqueios` (alinhamento fraco; conferência bloqueante).
 
@@ -149,4 +151,6 @@ compartilham arquivos.
 
 ## Complexity Tracking
 
-Sem violações a justificar.
+Um desvio de restrição técnica da constituição, sem mudar princípio: `GET /fontes/{arquivo}.ttf` fica fora de
+`/api/v1` por ser arquivo estático do mesmo host (como o SPA). A constituição aceita desvio registrado no guia
+ou na spec.

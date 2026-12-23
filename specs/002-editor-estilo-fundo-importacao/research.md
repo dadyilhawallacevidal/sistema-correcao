@@ -15,8 +15,9 @@ desenvolvimento pelo proxy. Fontes de licença livre (Bitstream Vera/DejaVu; Lib
 **Alternativas**: copiar para `wwwroot` no Dockerfile (não vale no desenvolvimento); `@fontsource` (não cobre as
 três Liberation e pode divergir); TTF versionado (~8 MB no git).
 
-A lista de famílias do editor está em `desenho/familias-de-fonte.json`: o vitest confere o editor contra ela e um
-teste xunit confere `FamiliasDeFonte` contra o mesmo arquivo. A largura de linha no editor continua estimada; a
+A lista de famílias do editor está em `ClientApp/src/assets/familias-de-fonte.json` (L3): o vitest confere o editor
+contra ela e um teste xunit, no L4, confere `FamiliasDeFonte` lendo o mesmo arquivo. `/fontes` fica fora de
+`/api/v1` por ser arquivo estático do mesmo host (desvio consciente da restrição da constituição). A largura de linha no editor continua estimada; a
 quebra definitiva é a do servidor.
 
 ## R2. Arquivos de fonte
@@ -98,7 +99,7 @@ risco aceito (implantação única de API e SPA).
 Tabela `template_imagem` mais o arquivo `…/desenho/imagens/{imagemId:N}.png`. A contagem (20), a lista
 (dimensões, bytes) e os 30 megapixels precisam de metadados, e `IArmazenamentoArquivos` não lista.
 **Alternativas**: listagem na porta comum (muda todas as implementações); manifesto JSON (sem concorrência).
-`imagem_id` é separado de `public_id` para continuar igual ao copiar o desenho entre templates. A regravação em
+`imagem_id` é separado de `public_id` para continuar igual ao copiar o desenho entre templates (salvo colisão no destino, quando a cópia gera outro). A regravação em
 PNG ≤ 2480 limita a memória e descarta EXIF. A contagem antes de inserir admite corrida de dois envios
 simultâneos (21 imagens): aceito.
 

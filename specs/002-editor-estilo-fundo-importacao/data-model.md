@@ -15,7 +15,7 @@ Contrato em [contracts/desenho-v2.md](./contracts/desenho-v2.md).
 | `MarcaDagua` (novo) | `ImagemId`, `Opacidade` 0,15, `Escala`, `Rotacao`, `Centro?` |
 | `ElementoTexto`, `ElementoCaixaDeTexto` | `+ Familia`, `Italico`, `Sublinhado`, `Cor` |
 | `ElementoImagem` (novo) | `ImagemId`, `Largura`, `Altura`, `Opacidade` 1, `ManterProporcao` true |
-| `FamiliasDeFonte` (novo) | a lista fechada de D2 (igual a `familias-de-fonte.json` do editor) |
+| `FamiliasDeFonte` (novo) | a lista fechada de D2 (igual a `ClientApp/src/assets/familias-de-fonte.json`, conferido no L4) |
 
 Derivações: `ImagensReferenciadas()`, `UsaCor()`, `ExigeConferenciaBloqueante()` (fundo ≠ `nenhum`, marca
 d'água ou algum `ElementoImagem`).
@@ -28,14 +28,26 @@ Entidade `ImagemDeTemplate : EntidadeDeTenant`, `EhDeTenant("template_imagem")`.
 |---|---|---|---|
 | herdadas | | | `id`, `public_id`, `tenant_id`, datas |
 | `template_id` | `TemplateId` | `bigint` | `ReferenciaNoTenant<ImagemDeTemplate, Template>` |
-| `imagem_id` | `ImagemId` | `uuid` | único com `template_id`; estável ao copiar entre templates |
+| `imagem_id` | `ImagemId` | `uuid` | único com `template_id`; a cópia o mantém, salvo se já existir no destino (então gera outro) |
 | `largura`, `altura` | | `int` | 1..2480 (depois da regravação) |
 | `bytes` | `Bytes` | `bigint` | tamanho do PNG guardado |
 | `recuperada` | `Recuperada` | `boolean` | recorte criado por uma importação |
 
 Regras: no máximo 20 linhas por template (400 `limite-imagens`; contagem antes de inserir); apagar só a não
-referenciada pelo desenho salvo. Ao substituir o desenho por uma importação, as linhas `recuperada` que só o
-desenho substituído referenciava são apagadas (linha e arquivo) antes de contar as vagas.
+referenciada pelo desenho salvo.
+
+Ao substituir o desenho por uma importação (de arquivo ou `importar-de`):
+
+- **recortes substituídos** = linhas `recuperada` referenciadas pelo desenho que sai e não pelo que entra;
+- as **vagas** são `20 − (linhas do template − recortes substituídos)`;
+- as linhas dos recortes substituídos são removidas na **mesma transação** do `SalvarAsync` que grava o
+  rascunho e insere as novas; os **arquivos** só são apagados **depois do commit**. Falha ao salvar: nada é
+  apagado (arquivos novos ficam órfãos);
+- cópia ou restauração que não caiba: das imagens que chegam ficam as maiores (pixels) até completar 20; as
+  referências às demais são removidas, com aviso `limite-imagens`;
+- cópia de outro template com `imagemId` já existente no destino: gera `imagemId` novo e reescreve as
+  referências no documento copiado; a linha copiada mantém `recuperada`. Na restauração da foto de uma versão do
+  próprio template, o `imagemId` existente é a mesma imagem e é reaproveitado, sem ocupar vaga.
 
 ## Arquivos
 

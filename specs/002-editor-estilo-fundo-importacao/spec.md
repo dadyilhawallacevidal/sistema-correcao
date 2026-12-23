@@ -52,7 +52,7 @@ O administrador do cliente abre um template cujo master veio de arquivo, clica e
 1. **Given** um template Prova com origem "Enviar arquivo", layout publicado extraído do master atual e sem uso em prova, **When** o AdminCliente aciona "Editar no sistema" com "recuperar conteúdo" marcado, **Then** a origem passa a "Desenhar no sistema", o editor abre um rascunho com as bolhas a no máximo 2 pontos das do layout, os textos, imagens, linhas e retângulos recuperados, marcado como importado, com o resumo "N textos, N imagens, N linhas, N retângulos, N ignorados"; o master e o layout publicados não mudam.
 2. **Given** o mesmo template, **When** ele aciona "Editar no sistema" com "recuperar conteúdo" desmarcado, **Then** o rascunho tem só grades, flags, código, QR e campos (e a moldura e a linha de alinhamento), como na conversão da 001.
 3. **Given** um template usado em prova, sem permissão de escrita, discursivo, de questionário sem master ou sem versão com layout, **When** se tenta "Editar no sistema", **Then** o botão não é oferecido ou o pedido é recusado com mensagem, e a origem não muda.
-4. **Given** um desenho guardado de uma edição anterior, **When** ele aciona "Editar no sistema" de novo, **Then** o sistema pede confirmação de que o desenho será substituído; toda confirmação do botão diz: "a origem muda para Desenho; se o template entrar em uso antes de publicar o desenho, a versão de arquivo publicada continua valendo e o desenho fica só leitura".
+4. **Given** um desenho guardado de uma edição anterior, **When** ele aciona "Editar no sistema" de novo, **Then** o sistema pede confirmação de que o desenho será substituído; toda confirmação do botão diz: "a origem muda para Desenho; se o template entrar em uso antes de publicar o desenho, a versão de arquivo publicada continua valendo e o desenho pode ser salvo e copiado, mas não gera versão".
 5. **Given** o template convertido e a versão desenhada publicada, **When** um cartão sintético preenchido é lido, **Then** todas as respostas e flags são lidas sem divergência.
 6. **Given** o servidor sem o programa de reconhecimento de texto, **When** se importa, **Then** os textos vêm como imagens, com o aviso `ocr-indisponivel`, e a importação conclui.
 7. **Given** um template que voltou de "Desenhar no sistema" para "Enviar arquivo", com versão desenhada publicada, **When** ele aciona "Editar no sistema", **Then** o rascunho é o desenho daquela versão, não marcado como importado, reavaliado com o perfil atual (aviso `perfil-alterado` se o perfil mudou).
@@ -87,7 +87,7 @@ O usuário dá ao cartão uma cor ou imagem de fundo e uma marca d'água, sem at
 
 1. **Given** o editor sem componente selecionado, **When** o usuário escolhe fundo em cor clara, fundo em imagem ou marca d'água, **Then** o editor e a prévia os mostram atrás dos componentes, com o disco de 1,6 raio + 8 pontos sob cada bolha e a região do QR brancos.
 2. **Given** um fundo em cor escura (luminância < 0,85), **When** se salva, **Then** o rascunho é gravado com o problema `fundo-escuro` e não pode ser renderizado.
-3. **Given** o fundo composto mais escuro que se aceita (imagem preta a 0,2 com marca d'água preta a 0,25), **When** o cartão é preenchido e lido com deslocamento de ±4 pontos e rotação de 1°, **Then** as respostas e flags saem corretas, sem questão em revisão e sem "marca fora da bolha".
+3. **Given** o fundo composto mais escuro que se aceita (imagem preta a 0,2 com marca d'água preta a 0,24), **When** o cartão é preenchido e lido com deslocamento de ±4 pontos e rotação de 1°, **Then** as respostas e flags saem corretas, sem questão em revisão e sem "marca fora da bolha".
 4. **Given** um fundo composto escuro (imagem preta a 0,5 com marca d'água preta a 0,5), **When** se tenta renderizar, **Then** o problema `fundo-escuro` impede.
 5. **Given** um desenho com fundo, marca d'água ou `Imagem` cuja conferência aponta `bolha-nao-detectada` ou `centro-deslocado`, **When** se tenta publicar a versão, **Then** a publicação é recusada com `conferencia-reprovada` e a lista dos avisos; a tela mostra o motivo e desabilita "Publicar". Sem fundo, marca nem `Imagem`, esses avisos continuam sem bloquear.
 6. **Given** uma imagem de fundo ou marca d'água apagada do repositório, **When** se tenta renderizar, **Then** o problema `imagem-ausente` impede.
@@ -131,7 +131,9 @@ Ao partir de um template que só tem arquivo, o usuário recebe também os texto
 - Imagem transparente (PNG com alfa): composta sobre o que está atrás; opacidade multiplica o alfa.
 - Imagem com orientação EXIF: aplicada, como nos logos.
 - Importação com mais de 150 regiões ou que passaria de 200 componentes: excedente (as menores) ignorado, com aviso.
-- Importação com mais recortes que as vagas de imagem do template (20): ficam os maiores; os demais contam em `ignorados`, com aviso `limite-imagens`. Recortes do rascunho substituído são apagados antes de contar.
+- Importação com mais recortes que as vagas de imagem do template (20, descontados os recortes do desenho substituído): ficam os maiores; os demais contam em `ignorados`, com aviso `limite-imagens`. As linhas dos recortes substituídos saem na mesma transação que grava o rascunho; os arquivos só são apagados depois do commit (falha ao salvar: nada é apagado).
+- Cópia de desenho ou restauração de foto que passe de 20 imagens no template: das que chegam ficam as maiores até completar 20; os componentes (ou fundo, ou marca) das demais são removidos, com aviso `limite-imagens`.
+- Cópia de desenho cujo `imagemId` já existe no destino (outro template): a imagem recebe `imagemId` novo e as referências do documento copiado são reescritas.
 - Texto recuperado acima de 2000 caracteres (ou 20.000 no total) é truncado; componente fora do esquema é descartado, com aviso `conteudo-descartado`.
 - Imagem da origem ausente ao copiar um desenho: o componente (ou fundo, ou marca) é removido, com aviso `imagem-ausente`.
 - Desfazer e refazer no editor recolocando uma imagem já apagada no servidor: aparece o problema `imagem-ausente`.
@@ -142,7 +144,7 @@ Ao partir de um template que só tem arquivo, o usuário recebe também os texto
 - Reconhecimento de texto que passa do tempo limite: as regiões restantes viram imagem (sujeitas às vagas), com aviso `ocr-incompleto`.
 - Texto reconhecido com caractere em forma de círculo: a região vira imagem.
 - Falha inesperada na recuperação (imagem ilegível): a importação conclui só com a geometria e o aviso `recuperacao-falhou`.
-- Duas importações simultâneas: a segunda recebe conflito de revisão.
+- Duas importações simultâneas: a segunda recebe 503 `importacao-em-andamento`. (Revisão de desenho desatualizada continua sendo 409 `conflito`.)
 - Template passa a ser usado em prova entre "Editar no sistema" e renderizar: valem as recusas da 001.
 
 ## Requirements *(mandatory)*
@@ -169,7 +171,7 @@ Ao partir de um template que só tem arquivo, o usuário recebe também os texto
 
 **Editar cartão enviado e recuperar conteúdo**
 
-- **FR-013**: O sistema MUST oferecer "Editar no sistema" para template Prova (versões 1.0 a 1.4) com origem "Enviar arquivo", master e versão com layout: muda a origem e grava o rascunho numa só transação; falha em qualquer passo MUST deixar origem e rascunho como estavam. A confirmação MUST avisar que a origem muda para Desenho e que, se o template entrar em uso antes de publicar o desenho, a versão de arquivo publicada continua valendo e o desenho fica só leitura.
+- **FR-013**: O sistema MUST oferecer "Editar no sistema" para template Prova (versões 1.0 a 1.4) com origem "Enviar arquivo", master e versão com layout: muda a origem e grava o rascunho numa só transação; falha em qualquer passo MUST deixar origem e rascunho como estavam. A confirmação MUST avisar que a origem muda para Desenho e que, se o template entrar em uso antes de publicar o desenho, a versão de arquivo publicada continua valendo e o desenho pode ser salvo e copiado, mas não gera versão.
 - **FR-014**: "Editar no sistema" MUST exigir o mesmo da mudança de origem (AdminCliente não restrito a unidade; template fora de uso), usar por padrão a versão publicada, senão a mais recente do master atual, senão a mais recente com layout, e aceitar outra versão.
 - **FR-015**: As quantidades de flags e de código gravadas MUST NOT mudar; sem valor gravado em template nunca publicado, MUST valer as da geometria convertida.
 - **FR-016**: Quando a versão escolhida é desenhada, o sistema MUST restaurar o documento e as imagens da foto, como não importado, reavaliado com o perfil atual, com o aviso `perfil-alterado` se o perfil diferir.
@@ -256,3 +258,21 @@ Revisão independente (24 achados, 5 altos). Decisões do arquiteto, aplicadas n
 
 Consequência dos achados 4 e 7: as imagens passam a ter tabela própria (`template_imagem`) e migração, porque o
 armazenamento não lista arquivos. Substitui a decisão anterior do agente de não ter migração.
+
+## Revisão 2 (2026-12-23)
+
+Re-revisão aprovada com ressalvas.
+
+| Item | O que mudou |
+|---|---|
+| R1 | Template em uso: o desenho pode ser salvo e copiado, mas não gera versão (FR-013, US1.4, T037), como na 001 |
+| R2 | Vagas descontam os recortes substituídos; linhas saem na transação do salvar e arquivos só após o commit; cópia e restauração acima de 20 mantêm as maiores (`limite-imagens`); `imagemId` repetido no destino é trocado (data-model, plan, T023, T024) |
+| R3 | Importações simultâneas: 503 `importacao-em-andamento`; semáforo singleton no processo (T023, T025) |
+| R4 | `familias-de-fonte.json` nasce no L3 em `ClientApp/src/assets/`; o teste .NET fica no L4 (T039) |
+| R5 | Testes com marca d'água a 0,24; guia avisa que o fundo deve ser claro (US3.3, T014, T015, T041) |
+| R6 | CHK012 aponta T008 |
+
+## Desvios e decisões
+
+- `GET /fontes/{arquivo}.ttf` fica **fora de `/api/v1`** por ser arquivo estático do mesmo host, como o SPA.
+  Desvio consciente da restrição "rotas sob `/api/v1`" da constituição, documentado no guia (T041).
