@@ -128,6 +128,38 @@ describe('templates forms', () => {
     });
   });
 
+  it('TemplateForm returns a never published drawn template to the default quantities', () => {
+    const form = new TemplateForm();
+    form.carregar({ ...detalhe, origemMaster: 'Desenho', qtdFlags: 2, qtdCodigoDeficiencia: 0 });
+    const { origemMaster, qtdFlags, qtdCodigoDeficiencia: codigo } = form.controls;
+    origemMaster.setValue('Arquivo');
+    expect(form.payload).toMatchObject({ qtdFlags: null, qtdCodigoDeficiencia: null });
+    // Voltar a desenhar sem salvar recupera o gravado.
+    origemMaster.setValue('Desenho');
+    expect([qtdFlags.value, codigo.value]).toEqual([2, 0]);
+    // Trocar a versão continua voltando ao padrão dela.
+    form.controls.versaoTxt.setValue('1.3');
+    expect([qtdFlags.value, codigo.value]).toEqual([null, null]);
+    // O que foi digitado fica.
+    codigo.setValue(5);
+    codigo.markAsDirty();
+    origemMaster.setValue('Arquivo');
+    expect([qtdFlags.value, codigo.value]).toEqual([null, 5]);
+  });
+
+  it('TemplateForm keeps the quantities of a published drawn template that returns to the file', () => {
+    const form = new TemplateForm();
+    form.carregar({
+      ...detalhe,
+      origemMaster: 'Desenho',
+      qtdFlags: 2,
+      qtdCodigoDeficiencia: 0,
+      layoutPublicado: { id: 'v1', versao: 1 },
+    });
+    form.controls.origemMaster.setValue('Arquivo');
+    expect(form.payload).toMatchObject({ qtdFlags: 2, qtdCodigoDeficiencia: 0 });
+  });
+
   it('TemplateForm locks the origin only while the template is in use', () => {
     const publicado = new TemplateForm();
     publicado.carregar({ ...detalhe, layoutPublicado: { id: 'v1', versao: 1 } });
