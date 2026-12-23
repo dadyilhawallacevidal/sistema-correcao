@@ -1,0 +1,49 @@
+<section class="card" aria-label="Propriedades" (change)="aplicar()">
+  <header>
+    <h3>{{ titulo() }}</h3>
+    @if (elemento(); as e) {
+      <small>{{ tipo() }} · {{ e.id }}</small>
+    } @else {
+      <small>Valem para o cartão inteiro. Selecione um componente para editá-lo.</small>
+    }
+  </header>
+  @if (formulario().errors?.['razaoDoTraco']) {
+    <app-aviso tipo="danger">O traço deve ficar entre 6% e 25% do raio.</app-aviso>
+  }
+  <app-dynamic-form [formulario]="formulario()" [campos]="formulario().campos" [colunas]="1" />
+  @if (quadro(); as q) {
+    @for (item of q.itens.controls; track $index) {
+      <fieldset>
+        <legend>Item {{ $index + 1 }}</legend>
+        <app-dynamic-form
+          [formulario]="item"
+          [campos]="item.campos"
+          [colunas]="1"
+          [attr.data-item]="$index"
+        />
+        @if (q.podeRemover && !editor.somenteLeitura()) {
+          <button type="button" class="btn btn-sm btn-ghost" (click)="removerItem($index)">
+            Remover item
+          </button>
+        }
+      </fieldset>
+    }
+    @if (q.podeIncluir && !editor.somenteLeitura()) {
+      <button type="button" class="btn btn-sm btn-secondary" (click)="incluirItem()">
+        Incluir item
+      </button>
+    }
+  }
+  @if (elemento(); as e) {
+    @if (!editor.somenteLeitura()) {
+      <div class="row">
+        <button type="button" class="btn btn-sm btn-secondary" (click)="editor.duplicar(e.id)">
+          Duplicar
+        </button>
+        <button type="button" class="btn btn-sm btn-danger" (click)="editor.excluir(e.id)">
+          Excluir
+        </button>
+      </div>
+    }
+  }
+</section>
