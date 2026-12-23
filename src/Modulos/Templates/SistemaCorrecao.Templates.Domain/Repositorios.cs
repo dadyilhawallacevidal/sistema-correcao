@@ -62,6 +62,18 @@ public interface IDesenhoLayoutRepositorio
     void Adicionar(DesenhoLayout desenho);
 }
 
+public interface IImagemDeTemplateRepositorio
+{
+    /// <summary>As imagens do template, na ordem de chegada.</summary>
+    Task<IReadOnlyList<ImagemDeTemplate>> ListarAsync(long templateId, CancellationToken ct);
+
+    Task<ImagemDeTemplate?> ObterAsync(long templateId, Guid imagemId, CancellationToken ct);
+
+    void Adicionar(ImagemDeTemplate imagem);
+
+    void Remover(ImagemDeTemplate imagem);
+}
+
 public interface ICalibracaoRepositorio
 {
     Task<CalibracaoTemplate?> AtualAsync(long templateId, CancellationToken ct);

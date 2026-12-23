@@ -30,6 +30,7 @@ public static class RegistroTemplates
         services.AddScoped<ICalibracaoRepositorio, CalibracaoRepositorio>();
         services.AddScoped<IPosicaoRepositorio, PosicaoRepositorio>();
         services.AddScoped<IDesenhoLayoutRepositorio, DesenhoLayoutRepositorio>();
+        services.AddScoped<IImagemDeTemplateRepositorio, ImagemDeTemplateRepositorio>();
         services.AddSingleton<IDesenhistaDeMaster, DesenhistaDeMaster>();
         services.AddSingleton<IMotorDeDesenho, MotorDoDesenho>();
         services.AddScoped<ILogosDoCliente, LogosDoCliente>();

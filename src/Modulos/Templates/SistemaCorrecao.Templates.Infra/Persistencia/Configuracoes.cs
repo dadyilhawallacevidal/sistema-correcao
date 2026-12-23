@@ -92,6 +92,16 @@ internal sealed class DesenhoLayoutConfiguracao : IEntityTypeConfiguration<Desen
     }
 }
 
+internal sealed class ImagemDeTemplateConfiguracao : IEntityTypeConfiguration<ImagemDeTemplate>
+{
+    public void Configure(EntityTypeBuilder<ImagemDeTemplate> b)
+    {
+        b.EhDeTenant("template_imagem");
+        b.ReferenciaNoTenant<ImagemDeTemplate, Template>(nameof(ImagemDeTemplate.TemplateId));
+        b.HasIndex(i => new { i.TemplateId, i.ImagemId }).IsUnique();
+    }
+}
+
 internal sealed class CalibracaoTemplateConfiguracao : IEntityTypeConfiguration<CalibracaoTemplate>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
