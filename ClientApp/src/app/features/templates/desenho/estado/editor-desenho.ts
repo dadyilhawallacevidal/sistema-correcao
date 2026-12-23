@@ -11,6 +11,7 @@ import {
   arredondar,
   caixaDoElemento,
   encaixar,
+  linhasDoCodigo,
   mmParaPontos,
   totalDeQuestoes,
 } from '../utils/geometria';
@@ -43,13 +44,29 @@ const limitar = (v: number, minimo: number, maximo: number) =>
 /** Inteiro para longe do zero: uma correção de borda nunca fica aquém da borda. */
 const paraLonge = (v: number) => Math.sign(v) * Math.ceil(Math.abs(v));
 
-/** Aplica o redimensionamento a um elemento; o resultado só tem inteiros. */
+/**
+ * Passo arrastado, inteiro e entre o mínimo e o que cabe nos `vaos` até a borda da página;
+ * o que já passa da borda não é puxado de volta, só não cresce.
+ */
+function passoArrastado(
+  atual: number,
+  novo: number,
+  vaos: number,
+  espaco: number,
+  minimo: number,
+): number {
+  const maximo = Math.max(atual, Math.floor(espaco / vaos));
+  return Math.max(minimo, Math.min(maximo, arredondar(novo)));
+}
+
+/** Aplica o redimensionamento a um elemento, dentro da página; o resultado só tem inteiros. */
 function redimensionado(
   e: Elemento,
   alca: Alca,
   dx: number,
   dy: number,
   raio: number,
+  perfil: PerfilDoDesenho,
   ajustar: (v: number) => number,
 ): Elemento {
   switch (e.tipo) {
@@ -59,8 +76,11 @@ function redimensionado(
       const origem = horizontal ? e.x : e.y;
       const fim = origem + e.comprimento;
       const inicio = horizontal ? alca.includes('w') : alca.includes('n');
-      const novaOrigem = inicio ? Math.min(ajustar(origem + delta), fim - 8) : origem;
-      const comprimento = inicio ? fim - novaOrigem : Math.max(8, ajustar(fim + delta) - origem);
+      const pagina = horizontal ? LARGURA_PAGINA : ALTURA_PAGINA;
+      const novaOrigem = inicio ? limitar(ajustar(origem + delta), 0, fim - 8) : origem;
+      const comprimento = inicio
+        ? fim - novaOrigem
+        : Math.max(8, Math.min(pagina, ajustar(fim + delta)) - origem);
       return { ...e, comprimento, ...(horizontal ? { x: novaOrigem } : { y: novaOrigem }) };
     }
     case 'GradeDeQuestoes': {
@@ -68,32 +88,65 @@ function redimensionado(
       const colunas = Math.ceil(totalDeQuestoes(e) / e.questoesPorColuna);
       const linhas = Math.min(e.questoesPorColuna, totalDeQuestoes(e));
       const largura = (colunas - 1) * e.passoColuna + (e.alternativas - 1) * e.passoAlternativa;
-      const fator = largura > 0 ? Math.max(0, largura + dx) / largura : 1;
+      const maximo = Math.max(1, (LARGURA_PAGINA - raio - e.x) / largura);
+      const fator = largura > 0 ? Math.min(maximo, Math.max(0, largura + dx) / largura) : 1;
+      // No limite, arredonda para baixo: a soma dos passos não pode passar da borda.
+      const inteiro = fator === maximo ? Math.floor : arredondar;
       return {
         ...e,
-        passoAlternativa: Math.max(minimo, arredondar(e.passoAlternativa * fator)),
-        passoColuna: Math.max(minimo, arredondar(e.passoColuna * fator)),
+        passoAlternativa: Math.max(minimo, inteiro(e.passoAlternativa * fator)),
+        passoColuna: Math.max(minimo, inteiro(e.passoColuna * fator)),
         passoQuestao:
           linhas > 1
-            ? Math.max(minimo, arredondar(e.passoQuestao + dy / (linhas - 1)))
+            ? passoArrastado(
+                e.passoQuestao,
+                e.passoQuestao + dy / (linhas - 1),
+                linhas - 1,
+                ALTURA_PAGINA - raio - e.y,
+                minimo,
+              )
             : e.passoQuestao,
       };
     }
     case 'QuadroDeFlags': {
       const minimo = Math.ceil(2.3 * raio);
       const vaos = e.itens.length - 1;
+      const altura = ALTURA_PAGINA - raio - e.y;
       return {
         ...e,
-        passoY: vaos > 0 ? Math.max(minimo, arredondar(e.passoY + dy / vaos)) : e.passoY,
-        larguraRotulo: Math.max(minimo, arredondar(e.larguraRotulo + dx)),
+        passoY:
+          vaos > 0
+            ? passoArrastado(e.passoY, e.passoY + dy / vaos, vaos, altura, minimo)
+            : e.passoY,
+        larguraRotulo: passoArrastado(
+          e.larguraRotulo,
+          e.larguraRotulo + dx,
+          1,
+          LARGURA_PAGINA - 1.7 * raio - e.x,
+          minimo,
+        ),
       };
     }
     case 'CodigoDeficiencia': {
       const minimo = Math.ceil(2.3 * raio);
+      const colunas = Math.min(perfil.porLinha, perfil.letrasCodigo.length);
+      const linhas = linhasDoCodigo(e, perfil);
       return {
         ...e,
-        passoX: Math.max(minimo, arredondar(e.passoX + dx / 4)),
-        passoY: Math.max(minimo, arredondar(e.passoY + dy)),
+        passoX: passoArrastado(
+          e.passoX,
+          e.passoX + dx / 4,
+          Math.max(1, colunas - 1),
+          LARGURA_PAGINA - raio - e.x,
+          minimo,
+        ),
+        passoY: passoArrastado(
+          e.passoY,
+          e.passoY + dy,
+          Math.max(1, linhas - 1),
+          ALTURA_PAGINA - raio - e.y,
+          minimo,
+        ),
       };
     }
     default: {
@@ -101,14 +154,20 @@ function redimensionado(
       let { x, y, largura, altura } = e;
       const direita = x + largura;
       const base = y + altura;
-      if (alca.includes('e')) largura = limitar(ajustar(direita + dx) - x, minimo, maximo);
-      if (alca.includes('s')) altura = limitar(ajustar(base + dy) - y, minimo, maximo);
+      /** Maior medida que cabe entre a borda fixa do elemento e a da página. */
+      const ate = (espaco: number) => Math.max(minimo, Math.min(maximo, espaco));
+      if (alca.includes('e')) {
+        largura = limitar(ajustar(direita + dx) - x, minimo, ate(LARGURA_PAGINA - x));
+      }
+      if (alca.includes('s')) {
+        altura = limitar(ajustar(base + dy) - y, minimo, ate(ALTURA_PAGINA - y));
+      }
       if (alca.includes('w')) {
-        largura = limitar(direita - ajustar(x + dx), minimo, maximo);
+        largura = limitar(direita - ajustar(x + dx), minimo, ate(direita));
         x = direita - largura;
       }
       if (alca.includes('n')) {
-        altura = limitar(base - ajustar(y + dy), minimo, maximo);
+        altura = limitar(base - ajustar(y + dy), minimo, ate(base));
         y = base - altura;
       }
       return { ...e, x, y, largura, altura };
@@ -220,8 +279,9 @@ export class EditorDesenho {
   }
 
   redimensionar(id: string, alca: Alca, dx: number, dy: number): void {
+    const raio = this.atual().bolha.raio;
     this.trocar(id, (e) =>
-      redimensionado(e, alca, dx, dy, this.atual().bolha.raio, (v) => this.ajustar(v)),
+      redimensionado(e, alca, dx, dy, raio, this.perfil(), (v) => this.ajustar(v)),
     );
   }
 
@@ -236,7 +296,9 @@ export class EditorDesenho {
     this.atual.set({
       ...base,
       elementos: base.elementos.map((e) =>
-        e.id === id ? redimensionado(e, alca, dx, dy, raio, (v) => this.ajustar(v)) : e,
+        e.id === id
+          ? redimensionado(e, alca, dx, dy, raio, this.perfil(), (v) => this.ajustar(v))
+          : e,
       ),
     });
   }

@@ -136,6 +136,42 @@ describe('EditorDesenho', () => {
     expect((editor.documento().elementos[2] as ElementoGradeDeQuestoes).passoQuestao).toBe(53);
   });
 
+  it('does not let a handle take the element out of the page', () => {
+    const editor = editorPronto();
+    const caixa = (i: number) =>
+      caixaDoElemento(editor.documento().elementos[i], editor.documento().bolha, editor.perfil());
+    for (const encaixe of [false, true]) {
+      editor.carregar(documentoVazio());
+      editor.encaixe.set(encaixe);
+      editor.inserir(item('retangulo'), { x: 100, y: 100 });
+      editor.redimensionarNoGesto('retangulo', 'se', 9000, 9000);
+      editor.concluirGesto();
+      const { x, y } = primeiro(editor);
+      expect(caixa(0)).toEqual({ x, y, largura: 2480 - x, altura: 3508 - y });
+      editor.redimensionarNoGesto('retangulo', 'nw', -9000, -9000);
+      editor.concluirGesto();
+      expect(caixa(0)).toEqual({ x: 0, y: 0, largura: 2480, altura: 3508 });
+
+      editor.inserir(item('linha'), { x: 200, y: 2000 });
+      editor.redimensionar('linha', 'e', 9000, 0);
+      expect(caixa(1).x + caixa(1).largura).toBe(2480);
+      editor.redimensionar('linha', 'w', -9000, 0);
+      expect(caixa(1)).toMatchObject({ x: 0, largura: 2480 });
+
+      editor.inserir(item('grade'), { x: 1200, y: 1600 });
+      editor.inserir(item('flags'), { x: 200, y: 2600 });
+      for (const [i, id] of [[2, 'grade'], [3, 'flags']] as const) {
+        editor.redimensionarNoGesto(id, 'se', 9000, 9000);
+        editor.concluirGesto();
+        const { x, y, largura, altura } = caixa(i);
+        expect(x + largura, id).toBeLessThanOrEqual(2480);
+        expect(y + altura, id).toBeLessThanOrEqual(3508);
+        expect(x + largura, id).toBeGreaterThan(2460);
+        expect(y + altura, id).toBeGreaterThan(3460);
+      }
+    }
+  });
+
   it('counts a whole handle gesture as one history step', () => {
     const editor = editorPronto();
     editor.encaixe.set(false);
