@@ -70,6 +70,8 @@ export type LayoutMock = LayoutDetalhe & {
   jobId: string | null;
   /** Versões de origem `Desenho`. */
   desenho?: FotoDoDesenho;
+  /** O master do template mudou depois desta versão (o servidor compara o `MasterHash`). */
+  masterTrocado?: boolean;
 };
 
 export interface EstadoTemplates {
@@ -358,9 +360,7 @@ export function escrever(p: PedidoPiloto<unknown>): void {
 }
 
 export function doTenant(p: Pedido, id = p.ids[0]): TemplateMock {
-  const achado = p.estado.templates.find(
-    (t) => t.id === id && t.clienteId === p.ator.clienteId,
-  );
+  const achado = p.estado.templates.find((t) => t.id === id && t.clienteId === p.ator.clienteId);
   if (!achado) throw naoEncontrado();
   return achado;
 }
@@ -476,7 +476,10 @@ function configurarCartao(
   if (template.emUso && origemMaster !== (template.origemMaster ?? 'Arquivo')) {
     throw estadoInvalido('Template em uso não muda a origem do master.');
   }
-  if (origemMaster === 'Desenho' && (payload.tipo !== 'Prova' || !perfilDaVersao(payload.versaoTxt ?? null))) {
+  if (
+    origemMaster === 'Desenho' &&
+    (payload.tipo !== 'Prova' || !perfilDaVersao(payload.versaoTxt ?? null))
+  ) {
     throw invalido({
       origemMaster: ['O desenho vale para templates de prova com .txt de 1.0 a 1.4.'],
     });
@@ -549,6 +552,7 @@ function enviarMaster(p: Pedido) {
     ...normalizado,
     dataUrl: arquivo.tamanho <= LIMITE_GUARDADO ? arquivo.dataUrl : undefined,
   };
+  for (const l of layoutsDe(p, template)) l.masterTrocado = true;
   return { temMaster: true, ...normalizado };
 }
 
@@ -896,8 +900,13 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
           });
         }
         template.temMaster = true;
-        template.master = { largura: layout.largura, altura: layout.altura, desenho: layout.desenho };
+        template.master = {
+          largura: layout.largura,
+          altura: layout.altura,
+          desenho: layout.desenho,
+        };
         template.posicoes = layout.posicoes!;
+        for (const l of layoutsDe(p, template)) l.masterTrocado = l !== layout;
       }
       for (const anterior of layoutsDe(p, template)) {
         if (anterior.situacao === 'Publicada') anterior.situacao = 'Arquivada';

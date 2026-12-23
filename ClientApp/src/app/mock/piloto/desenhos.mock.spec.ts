@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, lastValueFrom } from 'rxjs';
 import { DesenhoService } from '@features/templates/desenho/services/desenho.service';
 import { EditorDesenho } from '@features/templates/desenho/estado/editor-desenho';
 import { PALETA } from '@features/templates/desenho/utils/elementos';
@@ -12,10 +12,21 @@ import { IDS_PILOTO } from './base';
 import { errosDeEsquema } from './problemas-desenho.mock';
 
 const id = IDS_PILOTO.templateDesenhado;
+/** Só a assinatura e o IHDR: é o que o mock lê do PNG. */
+function pngFalso(largura: number, altura: number): File {
+  const bytes = new Uint8Array(24);
+  bytes.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+  new DataView(bytes.buffer).setUint32(16, largura);
+  new DataView(bytes.buffer).setUint32(20, altura);
+  return new File([bytes], 'master.png', { type: 'image/png' });
+}
+
 const item = (chave: string) => PALETA.flatMap((g) => g.itens).find((i) => i.chave === chave)!;
 
 /** Só os componentes obrigatórios e o quadro de flags, como no cenário US1.3. */
-function documentoValido(perfilFlags = ['ausente', 'deficiente', 'abandono', 'transferido']): DocumentoDesenho {
+function documentoValido(
+  perfilFlags = ['ausente', 'deficiente', 'abandono', 'transferido'],
+): DocumentoDesenho {
   const editor = new EditorDesenho();
   editor.cartao.set({ qtdQuestoes: 40, qtdAlternativas: 4 });
   editor.perfil.set({ flags: perfilFlags, letrasCodigo: '', porLinha: 5 });
@@ -112,9 +123,10 @@ describe('drawing mock', () => {
     expect(layout.avisos.map((a) => a.codigo)).toContain('alinhamento-fraco');
     const [resumo] = await firstValueFrom(templates.layouts(id));
     expect(resumo.bloqueios).toEqual(['alinhamento-fraco']);
-    await expect(
-      firstValueFrom(templates.publicarLayout(id, aceito.versao)),
-    ).rejects.toMatchObject({ status: 409, error: { codigo: 'alinhamento-fraco' } });
+    expect(layout.avisos.find((a) => a.codigo === 'alinhamento-fraco')?.bloqueante).toBe(true);
+    await expect(firstValueFrom(templates.publicarLayout(id, aceito.versao))).rejects.toMatchObject(
+      { status: 409, error: { codigo: 'alinhamento-fraco' } },
+    );
     expect(await firstValueFrom(templates.detalhar(id))).toMatchObject({ temMaster: false });
   });
 
@@ -157,9 +169,13 @@ describe('drawing mock', () => {
     const layout = await firstValueFrom(templates.layout(id, aceito.versao));
     expect(layout).toMatchObject({ origem: 'Desenho', situacao: 'Rascunho', qtdQuestoes: 40 });
     expect(layout.avisos).toEqual([]);
-    expect(layout.posicoes?.map((p) => p.campo).sort()).toEqual(
-      ['Matricula', 'Nome', 'Qr', 'Turma', 'Unidade'],
-    );
+    expect(layout.posicoes?.map((p) => p.campo).sort()).toEqual([
+      'Matricula',
+      'Nome',
+      'Qr',
+      'Turma',
+      'Unidade',
+    ]);
     await firstValueFrom(templates.publicarLayout(id, aceito.versao));
     const t = await firstValueFrom(templates.detalhar(id));
     expect(t).toMatchObject({ temMaster: true, temDesenho: true });
@@ -250,7 +266,11 @@ describe('drawing mock', () => {
         origemMaster: 'Desenho',
       }),
     );
-    expect(criado).toMatchObject({ origemMaster: 'Desenho', qtdCodigoDeficiencia: 0, qtdFlags: null });
+    expect(criado).toMatchObject({
+      origemMaster: 'Desenho',
+      qtdCodigoDeficiencia: 0,
+      qtdFlags: null,
+    });
     await expect(
       firstValueFrom(
         templates.atualizar(IDS_PILOTO.template44, {
@@ -371,10 +391,7 @@ describe('drawing mock', () => {
       ...{ id: 'linha', tipo: 'Linha' as const, x: 200, y: 800 },
       ...{ comprimento: 2000, orientacao: 'horizontal' as const, espessura: 4 },
     };
-    await salvar(
-      { ...base, elementos: [...base.elementos, linha, imagemEm(imagemId)] },
-      0,
-    );
+    await salvar({ ...base, elementos: [...base.elementos, linha, imagemEm(imagemId)] }, 0);
     const aceito = await firstValueFrom(
       desenhos.renderizar(id, { revisao: 1, motivo: 'Conferir bolhas' }),
     );
@@ -385,9 +402,9 @@ describe('drawing mock', () => {
     ]);
     const [resumo] = await firstValueFrom(templates.layouts(id));
     expect(resumo.bloqueios).toEqual(['bolha-nao-detectada']);
-    await expect(
-      firstValueFrom(templates.publicarLayout(id, aceito.versao)),
-    ).rejects.toMatchObject({ status: 409, error: { codigo: 'conferencia-reprovada' } });
+    await expect(firstValueFrom(templates.publicarLayout(id, aceito.versao))).rejects.toMatchObject(
+      { status: 409, error: { codigo: 'conferencia-reprovada' } },
+    );
   });
 
   /** O template 33 da carga inicial: com master de arquivo, publicado e fora de uso. */
@@ -417,6 +434,14 @@ describe('drawing mock', () => {
     await expect(
       firstValueFrom(desenhos.importarDeArquivo(t, { revisao: 1 })),
     ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('brings only the geometry when the master changed after the version', async () => {
+    const t = await deArquivo();
+    await lastValueFrom(templates.enviarMaster(t, pngFalso(2480, 3508)));
+    const r = await firstValueFrom(desenhos.importarDeArquivo(t, { revisao: 0 }));
+    expect(r.recuperados).toBeNull();
+    expect(r.avisos?.map((a) => a.codigo)).toEqual(['master-diferente']);
   });
 
   it('brings only the geometry when asked and refuses templates in use', async () => {

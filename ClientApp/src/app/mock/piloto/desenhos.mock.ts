@@ -122,7 +122,8 @@ function promover(original: DocumentoDesenho): DocumentoDesenho {
       : e;
   });
   const { fundo, marcaDagua } = documento.pagina ?? {};
-  if (fundo?.tipo === 'cor') documento.pagina.fundo = { tipo: 'cor', cor: fundo.cor?.toLowerCase() };
+  if (fundo?.tipo === 'cor')
+    documento.pagina.fundo = { tipo: 'cor', cor: fundo.cor?.toLowerCase() };
   else if (fundo?.tipo === 'imagem') {
     const { imagemId, opacidade = 0.3 } = fundo;
     documento.pagina.fundo = { tipo: 'imagem', imagemId, opacidade };
@@ -307,6 +308,7 @@ function avisosDe(documento: DocumentoDesenho, motivo: string): AvisoDeLayout[] 
     avisos.push({
       codigo: 'alinhamento-fraco',
       mensagem: 'O cartão tem pouca estrutura para o alinhamento da leitura.',
+      bloqueante: true,
     });
   }
   for (const e of documento.elementos) {
@@ -318,10 +320,18 @@ function avisosDe(documento: DocumentoDesenho, motivo: string): AvisoDeLayout[] 
         c.y + c.altura > documento.pagina.altura - 60,
     );
     if (perto) {
-      avisos.push({ codigo: 'perto-da-margem', mensagem: 'Há tinta a menos de 5 mm da borda.', elementoId: e.id });
+      avisos.push({
+        codigo: 'perto-da-margem',
+        mensagem: 'Há tinta a menos de 5 mm da borda.',
+        elementoId: e.id,
+      });
     }
     if ((e.tipo === 'Texto' || e.tipo === 'CaixaDeTexto') && linhasDoTexto(e).cortado) {
-      avisos.push({ codigo: 'texto-cortado', mensagem: 'O texto não coube na caixa.', elementoId: e.id });
+      avisos.push({
+        codigo: 'texto-cortado',
+        mensagem: 'O texto não coube na caixa.',
+        elementoId: e.id,
+      });
     }
   }
   return avisos;
@@ -384,7 +394,15 @@ function converter(origem: TemplateMock, layout: LayoutMock): DocumentoDesenho {
     });
   }
   if (perfil.letrasCodigo) {
-    elementos.push({ id: 'codigo', tipo: 'CodigoDeficiencia', x: 1700, y: 700, passoX: 84, passoY: 85, rotulos: true });
+    elementos.push({
+      id: 'codigo',
+      tipo: 'CodigoDeficiencia',
+      x: 1700,
+      y: 700,
+      passoX: 84,
+      passoY: 85,
+      rotulos: true,
+    });
   }
   return { ...documento, bolha: { raio: primeira.raio, espessura: 3 }, elementos };
 }
@@ -407,7 +425,13 @@ interface Convertido {
 /** O conteúdo recuperado é fictício, em áreas do cartão sem bolhas. */
 function recuperar(documento: DocumentoDesenho): Convertido {
   const recorte = recorteRecuperado(400, 120);
-  const texto = (id: string, x: number, y: number, largura: number, conteudo: string): Elemento => ({
+  const texto = (
+    id: string,
+    x: number,
+    y: number,
+    largura: number,
+    conteudo: string,
+  ): Elemento => ({
     id,
     tipo: 'Texto',
     x,
@@ -468,14 +492,28 @@ function converterComConteudo(
   recuperarConteudo: boolean,
 ): Convertido {
   const geometria = converter(origem, layout);
-  if (recuperarConteudo && origem.temMaster) return recuperar(geometria);
+  // Master trocado depois da versão: o conteúdo dele não é o deste layout.
+  const trocado = recuperarConteudo && !!layout.masterTrocado;
+  if (recuperarConteudo && origem.temMaster && !trocado) return recuperar(geometria);
   return {
     documento: comEstrutura(geometria),
     recortes: [],
     recuperados: null,
-    avisos: recuperarConteudo
-      ? [{ codigo: 'master-indisponivel', mensagem: 'A origem não tem master: veio só a geometria.' }]
-      : [],
+    avisos: trocado
+      ? [
+          {
+            codigo: 'master-diferente',
+            mensagem: 'O master mudou depois da versão: veio só a geometria.',
+          },
+        ]
+      : recuperarConteudo
+        ? [
+            {
+              codigo: 'master-indisponivel',
+              mensagem: 'A origem não tem master: veio só a geometria.',
+            },
+          ]
+        : [],
   };
 }
 
@@ -521,7 +559,11 @@ function substituirImagens(
 }
 
 /** Cópia do desenho de outro template, com as imagens dele. */
-function copiarDesenho(p: Pedido, t: TemplateMock, origem: TemplateMock): Convertido & {
+function copiarDesenho(
+  p: Pedido,
+  t: TemplateMock,
+  origem: TemplateMock,
+): Convertido & {
   importado: boolean;
 } {
   const desenho = p.estado.desenhos[origem.id];
@@ -591,13 +633,20 @@ function importarDeArquivo(p: Pedido): DesenhoResponse {
     layout = versoes.find((l) => l.versao === Number(pedida));
     if (!layout) throw naoEncontrado();
   } else {
-    layout = versoes.find((l) => l.situacao === 'Publicada') ?? versoes.find(serve);
+    layout =
+      versoes.find((l) => l.situacao === 'Publicada') ??
+      versoes.find((l) => serve(l) && !l.masterTrocado) ??
+      versoes.find(serve);
   }
   if (!layout || !serve(layout)) throw estadoInvalido('Nenhuma versão com layout para converter.');
 
   const porLinha = perfilDe(t).porLinha;
   if (layout.qtdCodigoDeficiencia % porLinha !== 0) {
-    throw new MockErro(400, 'codigo-deficiencia-invalido', 'O código do cartão não cabe no cadastro.');
+    throw new MockErro(
+      400,
+      'codigo-deficiencia-invalido',
+      'O código do cartão não cabe no cadastro.',
+    );
   }
   const convertido: Convertido = layout.desenho
     ? {
@@ -607,7 +656,12 @@ function importarDeArquivo(p: Pedido): DesenhoResponse {
         avisos:
           JSON.stringify(layout.desenho.perfil) === JSON.stringify(perfilDe(t))
             ? []
-            : [{ codigo: 'perfil-alterado', mensagem: 'O perfil do template mudou desde a versão.' }],
+            : [
+                {
+                  codigo: 'perfil-alterado',
+                  mensagem: 'O perfil do template mudou desde a versão.',
+                },
+              ],
       }
     : converterComConteudo(t, layout, p.corpo?.recuperarConteudo ?? true);
 
@@ -697,10 +751,7 @@ export const desenhosMock: ModuloMock<EstadoDesenhos> = {
       const t = template(p);
       const documento = promover(p.estado.desenhos[t.id]?.documento ?? documentoVazio());
       const imagens = new Set(imagensDe(p, t).map((i) => i.imagemId));
-      return new ArquivoResposta(
-        desenharDesenho(documento, perfilDe(t), { imagens }),
-        'image/png',
-      );
+      return new ArquivoResposta(desenharDesenho(documento, perfilDe(t), { imagens }), 'image/png');
     }),
     rota('POST', /^\/templates\/([^/]+)\/desenho\/renderizar$/, (p) => renderizar(p), 202),
     rota('POST', /^\/templates\/([^/]+)\/desenho\/importar-de\/([^/]+)$/, (p) => importar(p)),

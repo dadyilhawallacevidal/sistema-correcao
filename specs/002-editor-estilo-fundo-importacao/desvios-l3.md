@@ -25,3 +25,9 @@ Os mocks ficam em `src/app/mock/piloto/`, não em `core/mock/piloto/`.
 - A tinta da `Imagem` usada no encaixe e nos contornos é a caixa toda, sem ajustar à proporção.
 - "Editar no sistema" não envia `versaoLayout`: vale o padrão do servidor (publicada, senão a mais recente).
 - `ng lint` não existe no projeto: `npm run lint` não foi rodado.
+
+## Revisão do lote
+
+- `master-diferente` no mock é uma marca na versão (`masterTrocado`), posta ao enviar outro master ou ao
+  publicar um desenho; não há comparação de hash.
+- `desenho/utils/igualdade.ts` (novo): comparação de documento que ignora a ordem das chaves.
