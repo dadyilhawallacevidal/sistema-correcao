@@ -1,4 +1,4 @@
-import { CdkDrag, CdkDragEnd } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragEnd, CdkDropList } from '@angular/cdk/drag-drop';
 import { Component, computed, inject, output } from '@angular/core';
 import { EditorDesenho } from '../../estado/editor-desenho';
 import { ItemDaPaleta, PALETA } from '../../utils/elementos';
@@ -15,7 +15,7 @@ export interface SolturaDaPaleta {
  */
 @Component({
   selector: 'app-paleta-componentes',
-  imports: [CdkDrag],
+  imports: [CdkDrag, CdkDropList],
   templateUrl: './paleta-componentes.component.html',
   styleUrl: './paleta-componentes.component.scss',
 })

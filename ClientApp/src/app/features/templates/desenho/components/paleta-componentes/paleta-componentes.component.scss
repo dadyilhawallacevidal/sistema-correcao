@@ -6,10 +6,6 @@ section {
   padding: 0.75rem;
   overflow-y: auto;
 }
-/* Sem rolagem durante o arraste, para o item não ser cortado. */
-section:has(.cdk-drag-dragging) {
-  overflow: visible;
-}
 h3 {
   font-size: var(--fs-xs);
   text-transform: uppercase;
@@ -34,9 +30,10 @@ button {
 button:disabled {
   cursor: not-allowed;
 }
-.cdk-drag-dragging {
-  position: relative;
-  z-index: 50;
+.cdk-drag-preview {
   box-shadow: var(--shadow-md);
   cursor: grabbing;
+}
+.cdk-drag-placeholder {
+  opacity: 0.4;
 }

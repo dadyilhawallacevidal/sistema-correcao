@@ -1,4 +1,6 @@
+import { CdkDrag } from '@angular/cdk/drag-drop';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { atualizar, elemento, renderizar } from '../../../../../../testing/apoio';
 import { EditorDesenho } from '../../estado/editor-desenho';
 import { PaletaComponentesComponent, SolturaDaPaleta } from './paleta-componentes.component';
@@ -38,6 +40,17 @@ describe('PaletaComponentesComponent', () => {
     editor.somenteLeitura.set(true);
     await atualizar(fixture);
     expect([...raiz.querySelectorAll('button')].every((b) => b.disabled)).toBe(true);
+  });
+
+  it('drags with a preview outside the palette, which keeps its scroll', async () => {
+    const fixture = await renderizar(PaletaComponentesComponent);
+    const arrastaveis = fixture.debugElement.queryAll(By.directive(CdkDrag));
+    expect(arrastaveis).toHaveLength(14);
+    for (const arrastavel of arrastaveis) {
+      const arraste = arrastavel.injector.get(CdkDrag);
+      expect(arraste.dropContainer?.sortingDisabled).toBe(true);
+      expect(arraste.previewContainer).toBe('global');
+    }
   });
 
   it('emits the drop point of a drag and ignores the click that ends it', async () => {

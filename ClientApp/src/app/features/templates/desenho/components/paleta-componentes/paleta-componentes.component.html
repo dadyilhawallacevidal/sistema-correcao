@@ -1,13 +1,16 @@
 <section class="card" aria-label="Componentes">
   @for (g of grupos(); track g.grupo) {
     <h3>{{ g.grupo }}</h3>
-    <ul>
+    <!-- A lista de soltura só existe para o CDK levar a pré-visualização ao `body`: assim a
+         paleta continua recortando e rolando durante o arraste. -->
+    <ul cdkDropList cdkDropListSortingDisabled cdkDropListAutoScrollDisabled>
       @for (i of g.itens; track i.item.chave) {
         <li>
           <button
             type="button"
             class="btn btn-sm btn-secondary"
             cdkDrag
+            cdkDragPreviewContainer="global"
             [cdkDragDisabled]="i.desabilitado"
             [disabled]="i.desabilitado"
             [attr.data-item]="i.item.chave"
