@@ -46,8 +46,9 @@ public sealed class DesenhoLayout : EntidadeDeTenant
 
     private void Gravar(DocumentoDesenho documento)
     {
-        Documento = documento;
-        VersaoEsquema = documento.VersaoEsquema;
+        // A gravação é sempre na versão atual, venha o documento de onde vier.
+        Documento = documento with { VersaoEsquema = DocumentoDesenho.VersaoAtual };
+        VersaoEsquema = Documento.VersaoEsquema;
         Revisao++;
     }
 
