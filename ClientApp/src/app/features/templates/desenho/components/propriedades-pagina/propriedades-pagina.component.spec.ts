@@ -69,4 +69,26 @@ describe('PropriedadesPaginaComponent', () => {
     botao(fixture.nativeElement, 'Remover marca').click();
     expect(editor.documento().pagina.marcaDagua).toBeUndefined();
   });
+
+  it('keeps history and saved state when another picture is refused', async () => {
+    editor.definirMarcaDagua({ imagemId: 'a', opacidade: 0.15, escala: 50, rotacao: 0 });
+    editor.marcarSalvo(editor.documento());
+    editor.definirFundo({ tipo: 'cor', cor: '#eeeeee' });
+    editor.desfazer();
+    const salvo = editor.documento();
+    const fixture = await renderizar(PropriedadesPaginaComponent);
+    const aplicar = vi.spyOn(fixture.componentInstance, 'aplicarMarca');
+    botao(fixture.nativeElement, 'Trocar imagem da marca').click();
+    await atualizar(fixture);
+    const campo = elemento<HTMLInputElement>(fixture, '[data-bloco=marca] input[type=file]');
+    const gif = new File(['x'], 'animacao.gif', { type: 'image/gif' });
+    Object.defineProperty(campo, 'files', { configurable: true, value: [gif] });
+    campo.dispatchEvent(new Event('change', { bubbles: true }));
+    await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('animacao.gif: tipo não aceito.');
+    expect(aplicar).not.toHaveBeenCalled();
+    expect(editor.documento()).toBe(salvo);
+    expect(editor.alterado()).toBe(false);
+    expect(editor.podeRefazer()).toBe(true);
+  });
 });

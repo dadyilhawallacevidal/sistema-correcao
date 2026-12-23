@@ -31,6 +31,7 @@ import {
   mmParaPontos,
   totalDeQuestoes,
 } from '../utils/geometria';
+import { iguais } from '../utils/igualdade';
 
 export const ZOOM_MINIMO = 25;
 export const ZOOM_MAXIMO = 200;
@@ -167,7 +168,8 @@ function redimensionado(
       return e.manterProporcao ? { ...e, ...proporcional(e, caixa, alca) } : { ...e, ...caixa };
     }
     default: {
-      const [minimo, maximo] = e.tipo === 'Qr' ? LIMITES.qr : [LIMITES.minimoDaCaixa, ALTURA_PAGINA];
+      const [minimo, maximo] =
+        e.tipo === 'Qr' ? LIMITES.qr : [LIMITES.minimoDaCaixa, ALTURA_PAGINA];
       return { ...e, ...redimensionadaLivre(e, alca, dx, dy, ajustar, minimo, maximo) };
     }
   }
@@ -216,8 +218,7 @@ function proporcional(antes: Caixa, livre: Caixa, alca: Alca): Caixa {
       ? true
       : alca === 'n' || alca === 's'
         ? false
-        : Math.abs(livre.largura / antes.largura - 1) >=
-          Math.abs(livre.altura / antes.altura - 1);
+        : Math.abs(livre.largura / antes.largura - 1) >= Math.abs(livre.altura / antes.altura - 1);
   let largura = porLargura ? livre.largura : livre.altura * razao;
   const direita = antes.x + antes.largura;
   const base = antes.y + antes.altura;
@@ -265,7 +266,7 @@ export class EditorDesenho {
   readonly textoExcedido = computed(
     () => totalDeCaracteres(this.atual().elementos) > LIMITES.maximoDeCaracteres,
   );
-  readonly alterado = computed(() => this.atual() !== this.salvo());
+  readonly alterado = computed(() => !iguais(this.atual(), this.salvo()));
   readonly podeDesfazer = computed(() => !this.somenteLeitura() && this.passado().length > 0);
   readonly podeRefazer = computed(() => !this.somenteLeitura() && this.futuro().length > 0);
 
@@ -383,7 +384,7 @@ export class EditorDesenho {
     const antes = this.antesDoGesto;
     this.antesDoGesto = null;
     if (!antes) return;
-    if (JSON.stringify(antes) === JSON.stringify(this.atual())) this.atual.set(antes);
+    if (iguais(antes, this.atual())) this.atual.set(antes);
     else this.registrar(antes);
   }
 
@@ -414,7 +415,7 @@ export class EditorDesenho {
 
   private mudarPagina<C extends 'fundo' | 'marcaDagua'>(campo: C, valor: Pagina[C] | null): void {
     const documento = this.atual();
-    if (JSON.stringify(documento.pagina[campo] ?? null) === JSON.stringify(valor)) return;
+    if (iguais(documento.pagina[campo] ?? null, valor)) return;
     const pagina = { ...documento.pagina };
     if (valor) pagina[campo] = valor;
     else delete pagina[campo];
@@ -464,7 +465,7 @@ export class EditorDesenho {
     const antes = documento.elementos.find((e) => e.id === id);
     if (!antes) return;
     const depois = mudar(antes);
-    if (JSON.stringify(antes) === JSON.stringify(depois)) return;
+    if (iguais(antes, depois)) return;
     this.aplicar(
       { ...documento, elementos: documento.elementos.map((e) => (e.id === id ? depois : e)) },
       noMesmoPasso,

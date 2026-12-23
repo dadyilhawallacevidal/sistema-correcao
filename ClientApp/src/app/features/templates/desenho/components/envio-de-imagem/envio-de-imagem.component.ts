@@ -8,6 +8,8 @@ import { ImagensDoEditor } from '../../estado/imagens-do-editor';
 /** Escolhe e envia um PNG ou JPEG; o mesmo envio serve a componente, fundo e marca d'água. */
 @Component({
   selector: 'app-envio-de-imagem',
+  // O `change` do campo de arquivo não é alteração do formulário em volta.
+  host: { '(change)': '$event.stopPropagation()' },
   imports: [AvisoComponent, UploadArquivosComponent],
   template: `
     @if (erro()) {

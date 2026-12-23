@@ -343,3 +343,19 @@ describe('EditorDesenho: images and page', () => {
     expect(editor.documento().pagina).toEqual({ largura: 2480, altura: 3508 });
   });
 });
+
+describe('EditorDesenho: the same content is no change', () => {
+  it('records nothing when only the key order differs', () => {
+    const editor = new EditorDesenho();
+    editor.carregar(documentoVazio());
+    editor.definirMarcaDagua({ imagemId: 'a', opacidade: 0.15, escala: 50, rotacao: 0 });
+    editor.definirFundo({ tipo: 'imagem', imagemId: 'a', opacidade: 0.3 });
+    editor.marcarSalvo(editor.documento());
+    editor.definirFundo({ tipo: 'cor', cor: '#eeeeee' });
+    editor.desfazer();
+    editor.definirMarcaDagua({ rotacao: 0, escala: 50, opacidade: 0.15, imagemId: 'a' });
+    editor.definirFundo({ opacidade: 0.3, imagemId: 'a', tipo: 'imagem' });
+    expect(editor.alterado()).toBe(false);
+    expect(editor.podeRefazer()).toBe(true);
+  });
+});
