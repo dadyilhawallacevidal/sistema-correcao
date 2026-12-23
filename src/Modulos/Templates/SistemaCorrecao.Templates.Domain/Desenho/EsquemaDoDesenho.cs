@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using SistemaCorrecao.Compartilhado.Dominio;
+using SistemaCorrecao.Compartilhado.Validacao;
 
 namespace SistemaCorrecao.Templates.Domain.Desenho;
 
@@ -51,7 +52,7 @@ public static partial class EsquemaDoDesenho
     private static DocumentoDesenho Completar(DocumentoDesenho documento)
         => documento.Bolha is null ? documento with { Bolha = new BolhaDoDesenho() } : documento;
 
-    [GeneratedRegex("^[A-Za-z0-9_-]{1,40}$")]
+    [GeneratedRegex(@"\A[A-Za-z0-9_-]{1,40}\z", RegexOptions.None, matchTimeoutMilliseconds: LimiteRegex.Milissegundos)]
     private static partial Regex FormatoDoId();
 
     private sealed class Leitor

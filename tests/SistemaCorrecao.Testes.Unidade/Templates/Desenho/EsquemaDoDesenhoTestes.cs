@@ -138,6 +138,7 @@ public sealed class EsquemaDoDesenhoTestes
     [InlineData(0, "tipo", "\"Circulo\"", "documento.elementos[0].tipo")]
     [InlineData(0, "id", "\"com espaço\"", "documento.elementos[0].id")]
     [InlineData(1, "id", "\"qr\"", "documento.elementos[1].id")]
+    [InlineData(0, "id", "\"qr\\n\"", "documento.elementos[0].id")]
     [InlineData(0, "x", "100.5", "documento.elementos[0].x")]
     [InlineData(0, "x", "\"100\"", "documento.elementos[0].x")]
     [InlineData(0, "largura", "299", "documento.elementos[0].largura")]
