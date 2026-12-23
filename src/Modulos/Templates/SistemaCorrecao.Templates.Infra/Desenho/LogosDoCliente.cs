@@ -18,8 +18,8 @@ public sealed class LogosDoCliente(IClienteAtual clienteAtual, IClienteService c
         try
         {
             var logo = await logos.ObterAsync(donoDaLogo, id, ct);
-            // SVG é aceito no cadastro, mas não é desenhado no servidor.
-            return logo.TipoConteudo is "image/png" or "image/jpeg"
+            // SVG é aceito no cadastro, mas não é desenhado no servidor; imagem ilegível ou grande demais também não.
+            return logo.TipoConteudo is "image/png" or "image/jpeg" && LogoHelper.Dimensoes(logo.Conteudo) is not null
                 ? new ImagemDeLogo(logo.Conteudo, logo.TipoConteudo)
                 : null;
         }

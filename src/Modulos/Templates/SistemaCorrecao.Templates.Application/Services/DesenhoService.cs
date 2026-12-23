@@ -221,7 +221,7 @@ public sealed class DesenhoService(
             .Where(l => logos.De(l.Dono) is null)
             .Select(l => new ProblemaDeDesenho(
                 CodigosDeProblema.LogoIndisponivel,
-                "Não há logo em PNG ou JPEG para este componente: envie o logo ou remova o componente.",
+                "Não há logo em PNG ou JPEG de até 4000 × 4000 pixels para este componente: envie o logo ou remova o componente.",
                 l.Id)));
         return problemas;
     }

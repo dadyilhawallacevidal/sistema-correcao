@@ -3,6 +3,7 @@ using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Domain;
 using SistemaCorrecao.Templates.Domain.Desenho;
 using SistemaCorrecao.Templates.Infra.Desenho;
+using SistemaCorrecao.Testes.Unidade.Apoio;
 using SkiaSharp;
 using Xunit;
 
@@ -256,6 +257,59 @@ public sealed class DesenhistaDeMasterTestes
         using var imagem = Desenhar(DesenhosDeTeste.Documento(logo), new LogosDoDesenho(Empresa: Logo(10, 10, SKColors.Red)));
 
         Assert.InRange(Pixel(imagem, 1050, 1050), 30, 100);
+    }
+
+    /// <summary>JPEG de celular: 200 × 100 gravado deitado, com a orientação 6 (girar 90° no sentido horário).</summary>
+    [Fact]
+    public void Logo_segue_a_orientacao_do_exif()
+    {
+        using var bitmap = new SKBitmap(200, 100);
+        using (var tela = new SKCanvas(bitmap))
+        {
+            tela.Clear(SKColors.White);
+            using var preto = new SKPaint { Color = SKColors.Black };
+            tela.DrawRect(new SKRect(0, 0, 100, 100), preto);
+        }
+
+        using var dados = bitmap.Encode(SKEncodedImageFormat.Jpeg, 100);
+        var jpeg = ComOrientacao(dados.ToArray(), 6);
+        var logo = new ElementoLogo("lg", 1000, 1000, 400, 400, DonoDoLogo.Cliente);
+        var logos = new LogosDoDesenho(Cliente: new ImagemDeLogo(jpeg, "image/jpeg"));
+
+        using var imagem = Desenhar(DesenhosDeTeste.Documento(logo), logos);
+
+        Assert.Equal([new Area(1100, 1000, 200, 400)], Desenhista.MedirTextos(DesenhosDeTeste.Documento(logo), logos)["lg"]);
+        // A metade preta, que estava à esquerda, vai para cima.
+        Assert.InRange(Pixel(imagem, 1200, 1100), 0, 40);
+        Assert.InRange(Pixel(imagem, 1200, 1300), 220, 255);
+        Assert.Equal(255, Pixel(imagem, 1050, 1100));
+    }
+
+    [Fact]
+    public void Logo_grande_demais_nao_e_decodificado()
+    {
+        var logo = new ElementoLogo("lg", 1000, 1000, 300, 200, DonoDoLogo.Cliente);
+        var logos = new LogosDoDesenho(Cliente: new ImagemDeLogo(Imagens.Png(LogoHelper.LadoMaximo + 1, 1), "image/png"));
+
+        using var imagem = Desenhar(DesenhosDeTeste.Documento(logo), logos);
+
+        // Vale como logo ausente: só a caixa.
+        Assert.Equal(new Rect(1000, 1000, 300, 200), Tinta(imagem));
+        Assert.Equal(255, Pixel(imagem, 1150, 1100));
+        Assert.False(Desenhista.MedirTextos(DesenhosDeTeste.Documento(logo), logos).ContainsKey("lg"));
+    }
+
+    /// <summary>Insere, logo depois do início do JPEG, um EXIF só com a orientação.</summary>
+    private static byte[] ComOrientacao(byte[] jpeg, byte orientacao)
+    {
+        byte[] exif =
+        [
+            0xFF, 0xE1, 0x00, 0x22, (byte)'E', (byte)'x', (byte)'i', (byte)'f', 0, 0,
+            (byte)'I', (byte)'I', 0x2A, 0, 8, 0, 0, 0,
+            1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, orientacao, 0, 0, 0,
+            0, 0, 0, 0,
+        ];
+        return [.. jpeg[..2], .. exif, .. jpeg[2..]];
     }
 
     [Fact]

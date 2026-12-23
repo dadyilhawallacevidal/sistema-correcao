@@ -4,6 +4,7 @@ using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Contratos;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Templates.Domain.Desenho;
+using SistemaCorrecao.Testes.Unidade.Apoio;
 using SistemaCorrecao.Templates.Infra.Desenho;
 using SistemaCorrecao.Tenancy.Contracts;
 using Xunit;
@@ -34,14 +35,27 @@ public sealed class LogosDoClienteTestes
     [InlineData("image/jpeg")]
     public async Task Entrega_o_logo_do_cliente_e_o_da_empresa_dele(string tipo)
     {
-        _logos.ObterAsync(DonoDaLogo.Cliente, Falsos.Cliente, Ct).Returns(new LogoArquivo([1], tipo, "a"));
-        _logos.ObterAsync(DonoDaLogo.Empresa, Empresa, Ct).Returns(new LogoArquivo([2], tipo, "b"));
+        var (doCliente, daEmpresa) = (Imagens.Png(2, 2), Imagens.Png(3, 3));
+        _logos.ObterAsync(DonoDaLogo.Cliente, Falsos.Cliente, Ct).Returns(new LogoArquivo(doCliente, tipo, "a"));
+        _logos.ObterAsync(DonoDaLogo.Empresa, Empresa, Ct).Returns(new LogoArquivo(daEmpresa, tipo, "b"));
 
         var cliente = await Porta.ObterAsync(DonoDoLogo.Cliente, Ct);
         var empresa = await Porta.ObterAsync(DonoDoLogo.Empresa, Ct);
 
-        Assert.Equal((1, tipo), ((int)cliente!.Conteudo[0], cliente.Tipo));
-        Assert.Equal((2, tipo), ((int)empresa!.Conteudo[0], empresa.Tipo));
+        Assert.Equal((doCliente, tipo), (cliente!.Conteudo, cliente.Tipo));
+        Assert.Equal((daEmpresa, tipo), (empresa!.Conteudo, empresa.Tipo));
+    }
+
+    [Fact]
+    public async Task Imagem_ilegivel_ou_grande_demais_e_indisponivel()
+    {
+        _logos.ObterAsync(DonoDaLogo.Cliente, Falsos.Cliente, Ct)
+            .Returns(new LogoArquivo([1, 2, 3], "image/png", "a"));
+        _logos.ObterAsync(DonoDaLogo.Empresa, Empresa, Ct)
+            .Returns(new LogoArquivo(Imagens.Png(LogoHelper.LadoMaximo + 1, 1), "image/png", "b"));
+
+        Assert.Null(await Porta.ObterAsync(DonoDoLogo.Cliente, Ct));
+        Assert.Null(await Porta.ObterAsync(DonoDoLogo.Empresa, Ct));
     }
 
     [Fact]

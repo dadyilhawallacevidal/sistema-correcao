@@ -37,9 +37,11 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         tela.Scale(escala);
 
         List<AvisoDeLayout> avisos = [];
+        // Cada logo é decodificado uma vez, por mais componentes que o usem.
+        using var figuras = new Figuras(logos);
         foreach (var elemento in documento.Elementos)
         {
-            Desenhar(tela, elemento, documento.Bolha, perfil, logos, avisos);
+            Desenhar(tela, elemento, documento.Bolha, perfil, figuras, avisos);
         }
 
         tela.Flush();
@@ -62,15 +64,9 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
                 case ElementoCaixaDeTexto t:
                     caixas[t.Id] = Medir(Bloco.De(t));
                     break;
-                case ElementoLogo logo when logos?.De(logo.Dono) is { } imagem:
-                    using (var bitmap = SKBitmap.Decode(imagem.Conteudo))
-                    {
-                        if (bitmap is not null)
-                        {
-                            caixas[logo.Id] = [Envolver(Ajustar(logo, bitmap))];
-                        }
-                    }
-
+                case ElementoLogo logo when logos?.De(logo.Dono) is { } imagem
+                    && LogoHelper.Dimensoes(imagem.Conteudo) is { } tamanho:
+                    caixas[logo.Id] = [Envolver(Ajustar(logo, tamanho))];
                     break;
             }
         }
@@ -83,7 +79,7 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         ElementoDoDesenho elemento,
         BolhaDoDesenho bolha,
         PerfilDeVersao perfil,
-        LogosDoDesenho logos,
+        Figuras figuras,
         List<AvisoDeLayout> avisos)
     {
         switch (elemento)
@@ -111,7 +107,7 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
                 Preencher(tela, new Caixa(l.X, l.Y, l.Largura, l.Altura), SKColors.Black);
                 break;
             case ElementoLogo logo:
-                Logo(tela, logo, logos.De(logo.Dono));
+                Logo(tela, logo, figuras.De(logo.Dono));
                 break;
             case ElementoGradeDeQuestoes grade:
                 Grade(tela, grade, bolha);
@@ -336,25 +332,25 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         }
     }
 
-    private static void Logo(SKCanvas tela, ElementoLogo logo, ImagemDeLogo? imagem)
+    private static void Logo(SKCanvas tela, ElementoLogo logo, SKImage? figura)
     {
-        using var bitmap = imagem is null ? null : SKBitmap.Decode(imagem.Conteudo);
-        if (bitmap is null)
+        if (figura is null)
         {
             // Sem logo (só na prévia do rascunho; renderizar o recusa): caixa vazia.
             Contorno(tela, new Area(logo.X, logo.Y, logo.Largura, logo.Altura), 2, Cinza);
             return;
         }
 
-        using var figura = SKImage.FromBitmap(bitmap);
-        tela.DrawImage(figura, Ajustar(logo, bitmap), new SKSamplingOptions(SKCubicResampler.Mitchell));
+        tela.DrawImage(
+            figura, Ajustar(logo, new SKSizeI(figura.Width, figura.Height)),
+            new SKSamplingOptions(SKCubicResampler.Mitchell));
     }
 
     /// <summary>O logo inteiro, sem distorção, centrado na caixa do elemento.</summary>
-    private static SKRect Ajustar(ElementoLogo logo, SKBitmap bitmap)
+    private static SKRect Ajustar(ElementoLogo logo, SKSizeI imagem)
     {
-        var escala = Math.Min((float)logo.Largura / bitmap.Width, (float)logo.Altura / bitmap.Height);
-        var (largura, altura) = (bitmap.Width * escala, bitmap.Height * escala);
+        var escala = Math.Min((float)logo.Largura / imagem.Width, (float)logo.Altura / imagem.Height);
+        var (largura, altura) = (imagem.Width * escala, imagem.Height * escala);
         var x = logo.X + ((logo.Largura - largura) / 2);
         var y = logo.Y + ((logo.Altura - altura) / 2);
         return new SKRect(x, y, x + largura, y + altura);
@@ -386,6 +382,31 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
 
     private static SKFont Fonte(bool negrito, float tamanho)
         => new(FontesDejaVu.Obter(negrito), tamanho) { Subpixel = true, Hinting = SKFontHinting.None };
+
+    /// <summary>Os logos decodificados de um desenho, por dono.</summary>
+    private sealed class Figuras(LogosDoDesenho logos) : IDisposable
+    {
+        private readonly Dictionary<DonoDoLogo, SKImage?> _figuras = [];
+
+        public SKImage? De(DonoDoLogo dono)
+        {
+            if (!_figuras.TryGetValue(dono, out var figura))
+            {
+                using var bitmap = logos.De(dono) is { } logo ? LogoHelper.Decodificar(logo.Conteudo) : null;
+                _figuras[dono] = figura = bitmap is null ? null : SKImage.FromBitmap(bitmap);
+            }
+
+            return figura;
+        }
+
+        public void Dispose()
+        {
+            foreach (var figura in _figuras.Values)
+            {
+                figura?.Dispose();
+            }
+        }
+    }
 
     private sealed record Linha(string Texto, float X, float LinhaDeBase);
 
