@@ -286,10 +286,13 @@ describe('templates pages', () => {
     preencher('nome', 'Cartão do 5º ano');
     preencher('codigoQr', '63');
     preencher('qtdQuestoes', '40');
+    expect(textoDe(fixture)).toContain('Vazio = padrão da versão (10).');
     const origem = elemento<HTMLSelectElement>(fixture, '#campo-origemMaster');
     origem.selectedIndex = 1;
     origem.dispatchEvent(new Event('change'));
     await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('em linhas de 5. Vazio = 0.');
+    expect(textoDe(fixture)).not.toContain('padrão da versão (10)');
     expect(elemento<HTMLInputElement>(fixture, '#campo-qtdCodigoDeficiencia').value).toBe('0');
     botao(fixture.nativeElement, 'Salvar').click();
     await assentador(fixture)();

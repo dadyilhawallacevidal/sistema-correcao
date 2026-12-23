@@ -62,8 +62,13 @@ export class TemplateFormComponent implements OnInit {
   private readonly versao = toSignal(this.form.controls.versaoTxt.valueChanges, {
     initialValue: null,
   });
+  private readonly origem = toSignal(this.form.controls.origemMaster.valueChanges, {
+    initialValue: 'Arquivo',
+  });
   protected readonly campos = computed<CampoConfig[]>(() => {
     const perfil = perfilDaVersao(this.versao());
+    // O cartão desenhado nasce sem código de deficiência; o enviado como arquivo segue a versão.
+    const codigoVazio = this.origem() === 'Desenho' ? '0' : `padrão da versão (${perfil?.letras})`;
     return [
       { nome: 'nome', rotulo: 'Nome', inteira: true },
       { nome: 'tipo', rotulo: 'Tipo', tipo: 'select', opcoes: TIPOS },
@@ -110,7 +115,7 @@ export class TemplateFormComponent implements OnInit {
         rotulo: 'Letras do código de deficiência',
         tipo: 'number',
         ajuda: perfil
-          ? `0 a 12, em linhas de ${perfil.porLinha}. Vazio = padrão da versão (${perfil.letras}).`
+          ? `0 a 12, em linhas de ${perfil.porLinha}. Vazio = ${codigoVazio}.`
           : 'Esta versão do .txt não usa.',
       },
     ];
