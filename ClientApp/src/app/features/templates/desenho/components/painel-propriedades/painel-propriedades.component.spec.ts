@@ -113,4 +113,15 @@ describe('PainelPropriedadesComponent', () => {
     expect(elemento<HTMLInputElement>(fixture, '#campo-x').disabled).toBe(true);
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('button')).toHaveLength(0);
   });
+
+  it('changes the style and the color of a text', async () => {
+    editor.inserir(item('texto'));
+    const fixture = await montar();
+    elemento<HTMLInputElement>(fixture, '#campo-italico').click();
+    await atualizar(fixture);
+    const seletor = elemento<HTMLInputElement>(fixture, '[data-teste=cor]');
+    digitar(seletor, '#336699');
+    await atualizar(fixture);
+    expect(editor.documento().elementos[0]).toMatchObject({ italico: true, cor: '#336699' });
+  });
 });

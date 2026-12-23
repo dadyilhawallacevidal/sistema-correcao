@@ -55,6 +55,14 @@ export class PainelPropriedadesComponent {
     else this.editor.atualizarBolha(form.alteracoes());
   }
 
+  /** Controle de cor do texto selecionado, para o seletor do navegador. */
+  protected readonly cor = computed(() => this.formulario().controls['cor'] ?? null);
+
+  /** O `change` sobe até o `section`, que aplica. */
+  protected escolherCor(evento: Event): void {
+    this.cor()?.setValue((evento.target as HTMLInputElement).value);
+  }
+
   protected incluirItem(): void {
     const id = this.elemento()?.id;
     const usados = this.editor

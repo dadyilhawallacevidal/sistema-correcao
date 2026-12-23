@@ -12,7 +12,13 @@ import {
 } from '@angular/forms';
 import { CampoConfig, Opcao } from '@shared/models/campo.model';
 import { Bolha, Elemento, PerfilDoDesenho, TipoElemento } from '../../models/desenho.model';
-import { LIMITES, NOME_DO_CAMPO, NOME_DO_DONO, rotuloDaFlag } from '../utils/elementos';
+import {
+  FAMILIAS,
+  LIMITES,
+  NOME_DO_CAMPO,
+  NOME_DO_DONO,
+  rotuloDaFlag,
+} from '../utils/elementos';
 import { mmParaPontos, pontosParaMm } from '../utils/geometria';
 
 export type Valor = string | number | boolean | null;
@@ -20,7 +26,8 @@ export type Valor = string | number | boolean | null;
 interface Definicao {
   nome: string;
   rotulo: string;
-  tipo: 'medida' | 'inteiro' | 'texto' | 'area' | 'escolha' | 'logico';
+  /** `percentual`: fração no documento (0,15), inteiro na tela (15). */
+  tipo: 'medida' | 'inteiro' | 'percentual' | 'texto' | 'area' | 'cor' | 'escolha' | 'logico';
   /** Limites na unidade do documento (pontos, pt ou unidade). */
   limites?: readonly [number, number?];
   opcoes?: Opcao[];
@@ -28,6 +35,10 @@ interface Definicao {
   ajuda?: string;
   maximoDeCaracteres?: number;
 }
+
+export const COR = /^#[0-9a-fA-F]{6}$/;
+
+export const paraPercentual = (fracao: number): number => Math.round(fracao * 100);
 
 const inteiro: ValidatorFn = (c) =>
   c.value === null || Number.isInteger(c.value) ? null : { inteiro: true };
@@ -37,6 +48,8 @@ function validadores(d: Definicao): ValidatorFn[] {
   if (!d.opcional && d.tipo !== 'logico') v.push(Validators.required);
   if (d.tipo === 'inteiro') v.push(inteiro);
   if (d.maximoDeCaracteres) v.push(Validators.maxLength(d.maximoDeCaracteres));
+  if (d.tipo === 'cor') v.push(Validators.pattern(COR));
+  if (d.tipo === 'percentual') v.push(inteiro);
   if (d.limites) {
     const [minimo, maximo] = d.limites.map((l) =>
       d.tipo === 'medida' && l !== undefined ? pontosParaMm(l) : l,
@@ -68,6 +81,12 @@ const escolha = (nome: string, rotulo: string, opcoes: Opcao[]): Definicao => ({
   opcoes,
 });
 
+const percentual = (nome: string, rotulo: string, limites: readonly [number, number]): Definicao => ({
+  nome,
+  rotulo: `${rotulo} (%)`,
+  tipo: 'percentual',
+  limites,
+});
 const opcoesDe = (o: Record<string, string>): Opcao[] =>
   Object.entries(o).map(([valor, rotulo]) => ({ valor, rotulo }));
 
@@ -88,9 +107,11 @@ export class PropriedadesForm extends FormGroup<Record<string, AbstractControl>>
         definicoes.map((d) => {
           const bruto = valores[d.nome];
           const valor =
-            d.tipo === 'medida' && typeof bruto === 'number'
+            typeof bruto === 'number' && d.tipo === 'medida'
               ? pontosParaMm(bruto)
-              : ((bruto ?? null) as Valor);
+              : typeof bruto === 'number' && d.tipo === 'percentual'
+                ? paraPercentual(bruto)
+                : ((bruto ?? null) as Valor);
           return [d.nome, new FormControl<Valor>(valor, validadores(d))];
         }),
       ),
@@ -101,7 +122,7 @@ export class PropriedadesForm extends FormGroup<Record<string, AbstractControl>>
       nome: d.nome,
       rotulo: d.rotulo,
       tipo:
-        d.tipo === 'medida' || d.tipo === 'inteiro'
+        d.tipo === 'medida' || d.tipo === 'inteiro' || d.tipo === 'percentual'
           ? 'number'
           : d.tipo === 'escolha'
             ? 'select'
@@ -128,6 +149,11 @@ export class PropriedadesForm extends FormGroup<Record<string, AbstractControl>>
           const igual = typeof original === 'number' && pontosParaMm(original) === valor;
           return [d.nome, igual ? original : mmParaPontos(valor)];
         }
+        if (d.tipo === 'percentual' && typeof valor === 'number') {
+          const igual = typeof original === 'number' && paraPercentual(original) === valor;
+          return [d.nome, igual ? original : valor / 100];
+        }
+        if (d.tipo === 'cor' && typeof valor === 'string') return [d.nome, valor.toLowerCase()];
         return [d.nome, valor ?? (d.opcional ? undefined : valor)];
       }),
     );
@@ -306,8 +332,16 @@ function definicoesDe(tipo: TipoElemento): Definicao[] {
             ]
           : []),
         texto(tipo === 'CaixaDeTexto'),
+        escolha(
+          'familia',
+          'Fonte',
+          FAMILIAS.map((f) => ({ valor: f, rotulo: f })),
+        ),
         fonte(LIMITES.fonteDoTexto),
         logico('negrito', 'Negrito'),
+        logico('italico', 'Itálico'),
+        logico('sublinhado', 'Sublinhado'),
+        { nome: 'cor', rotulo: 'Cor do texto (#rrggbb)', tipo: 'cor' },
         escolha('alinhamento', 'Alinhamento', ALINHAMENTOS),
       ];
     case 'Linha':
@@ -318,6 +352,12 @@ function definicoesDe(tipo: TipoElemento): Definicao[] {
           { valor: 'vertical', rotulo: 'Vertical' },
         ]),
         medida('espessura', 'Espessura', { limites: LIMITES.espessuraDoTraco }),
+      ];
+    case 'Imagem':
+      return [
+        ...CAIXA,
+        percentual('opacidade', 'Opacidade', [5, 100]),
+        logico('manterProporcao', 'Manter a proporção'),
       ];
     case 'Logo':
       return [escolha('dono', 'Logo', opcoesDe(NOME_DO_DONO)), ...CAIXA];
