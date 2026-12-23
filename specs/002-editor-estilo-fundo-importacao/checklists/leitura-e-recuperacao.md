@@ -28,3 +28,12 @@ audiência: revisor de pares. **Review Ownership**: artefato do revisor; marcar 
 
 - [ ] CHK012 "Idêntico ao da 0.3.0" diz o que é comparado (pixels) e quando a referência é gerada? [Measurability, Tasks T006]
 - [ ] CHK013 A promoção v1→v2 cobre rascunhos, fotos de versões e clientes antigos? [Coverage, Research §R7]
+
+## Revisão 1
+
+- [ ] CHK014 A regra de bloqueio diz para quais documentos e quais avisos vale, e onde o campo é decidido? [Clarity, Spec §FR-026]
+- [ ] CHK015 A medida do escurecimento composto define a conversão para cinza, o percentil e o limite? [Measurability, Contrato desenho-v2]
+- [ ] CHK016 Os limites de imagens têm erro ou problema próprio e teste do pior caso? [Coverage, Spec §FR-028]
+- [ ] CHK017 Prazo, concorrência e limpeza da importação têm teste? [Coverage, Spec §FR-021, §FR-031]
+
+CHK004 e CHK005 foram respondidos pela Revisão 1 (FR-027 e FR-026); a marcação é do revisor.

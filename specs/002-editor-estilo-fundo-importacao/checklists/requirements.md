@@ -3,12 +3,12 @@
 **Purpose**: validar a spec antes do plano
 **Created**: 2026-12-23
 **Feature**: [spec.md](../spec.md)
-**Estado auditado**: spec.md da mesma data e commit deste arquivo (validação do próprio autor, não de revisor)
+**Estado auditado**: spec.md com a Revisão 1, do mesmo commit deste arquivo (validação do próprio autor, não de revisor)
 
 ## Content Quality
 
 - [x] Focada em valor para o usuário
-- [ ] Sem detalhes de implementação — desvio aceito: D5, D7 e FR-024 citam formatos, limites, imagem Docker e OCR porque são decisões do arquiteto a registrar
+- [ ] Sem detalhes de implementação — desvio aceito: D5, D7, FR-024 e os requisitos da Revisão 1 citam formatos, limites, rotas, imagem Docker e OCR porque são decisões do arquiteto a registrar
 - [x] Todas as seções obrigatórias preenchidas
 
 ## Requirement Completeness

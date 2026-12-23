@@ -4,21 +4,20 @@ Autoria: decisões D1–D9 são do arquiteto; R1–R14 são do agente, sobre o c
 
 ## R1. Famílias de fonte no editor Angular
 
-**Decisão**: o Dockerfile copia os TTF instalados na imagem final para `wwwroot/fontes/`; o Angular declara
-`@font-face` com `font-family` `SC DejaVu Sans` etc., `src: url('/fontes/<arquivo>.ttf'), local('<nome>')`,
-nas quatro variantes. O SVG do editor usa esses nomes.
+**Decisão** (Revisão 1): a API serve `GET /fontes/{arquivo}.ttf` a partir dos mesmos arquivos que o desenhista
+usa (localizador comum, lista fechada de 24 nomes), como arquivos estáticos anônimos, antes do roteamento; o
+`styles.scss` declara `@font-face` `SC <família>` com `url('/fontes/<arquivo>.ttf')` nas quatro variantes; o
+`proxy.conf.json` encaminha `/fontes` no `ng serve`.
 
-**Por quê**: são os mesmos arquivos que o servidor desenha (FR-003), sem CDN, sem binário no repositório.
-Em `ng serve` sem a API servindo `wwwroot`, `local()` usa a fonte do sistema; na falta dela, o fallback
-genérico (`sans-serif`, `serif`, `monospace`) e a prévia do servidor continua sendo a referência.
+**Por quê**: mesmos arquivos (FR-003), sem rede externa, sem binário no repositório, e funciona em
+desenvolvimento pelo proxy. Fontes de licença livre (Bitstream Vera/DejaVu; Liberation SIL OFL 1.1).
 
-**Alternativas**: `@fontsource/dejavu-*` (não há o mesmo pacote para as três Liberation e os arquivos podem
-divergir); TTF versionado em `ClientApp/public` (~8 MB binários no git); rota da API servindo fontes
-(`@font-face` não envia o token sem código extra). A pasta `fontes/` é arquivo estático público: fontes de
-licença livre (Bitstream Vera/DejaVu; Liberation SIL OFL 1.1), sem dado do cliente.
+**Alternativas**: copiar para `wwwroot` no Dockerfile (não vale no desenvolvimento); `@fontsource` (não cobre as
+três Liberation e pode divergir); TTF versionado (~8 MB no git).
 
-A largura de linha no editor continua estimada (`larguraEstimada`), com fator próprio para as famílias
-monoespaçadas e para negrito; a quebra definitiva é a do servidor.
+A lista de famílias do editor está em `desenho/familias-de-fonte.json`: o vitest confere o editor contra ela e um
+teste xunit confere `FamiliasDeFonte` contra o mesmo arquivo. A largura de linha no editor continua estimada; a
+quebra definitiva é a do servidor.
 
 ## R2. Arquivos de fonte
 
@@ -60,23 +59,24 @@ com licença permissiva, justificada aqui.
 Base `aspnet:10.0` local: 341 MB; imagem 0.3.0: 806 MB. Tamanhos instalados publicados para o noble:
 `libtesseract5` 3,2 MB, leptonica 2,7 MB, `tesseract-ocr-por` 2,0 MB, `tesseract-ocr-eng` 4,0 MB,
 `fonts-liberation` 4,3 MB, `fonts-dejavu-extra` 6,7 MB. `tesseract-ocr` ainda traz `tesseract-ocr-osd`
-(~10 MB, não medido aqui). Estimativa: 35 a 45 MB descompactados (~5%), mais a cópia das fontes em `wwwroot`
-(~10 MB). Limite SC-007: 80 MB; a medição real é um passo do `quickstart.md`.
+(~10 MB, não medido aqui). Estimativa: 35 a 45 MB descompactados (~5%); as fontes são servidas de onde
+estão, sem cópia. Limite SC-007: 80 MB; a medição real é um passo do `quickstart.md`.
 
-## R5. Limpeza branca sob as bolhas, `CaixasDeTinta` e conferência
+## R5. Limpeza branca, escurecimento composto e conferência
 
-- A limpeza é pintada **antes** dos componentes: não apaga nada que o usuário desenhou; quem protege as
-  bolhas dos componentes continua sendo `folga-da-bolha` (1,6 raio), o mesmo raio do disco. Fundo e marca
-  d'água não são tinta para `CaixasDeTinta`, portanto não entram em `folga-da-bolha`, `fora-da-pagina`,
-  `regiao-do-qr` nem `perto-da-margem`, e não contam como estrutura para `alinhamento-fraco`.
-- O raio 1,6R coincide com `OpcoesLeitura.AnelRaioExterno`: nem o disco medido (0,70R) nem o anel de marca
-  fora da bolha (1,0R..1,6R) veem o fundo. O disco é `IsAntialias = true`, centro `(x+½, y+½)`, como o anel.
-- `LimiarBranco` 0,45 e `NivelTintaSolida` 128 são absolutos: preto a 0,5 de opacidade dá cinza 127, que o
-  motor conta como tinta. Fora do disco isso não entra na medida; o teste SC-004 usa esse pior caso.
-- Numa digitalização deslocada em poucos pontos, o anel pode pegar fundo; a comparação do anel é relativa
-  entre alternativas. Coberto pelos testes com deslocamento.
-- `ConferenciaDoDesenho`: fundo e marca d'água podem gerar anéis detectados (`anel-nao-previsto`, só aviso).
-  `Imagem` entra, como `Logo`, nas áreas excluídas da conferência. Severidades dos avisos não mudam.
+- A limpeza é pintada **antes** dos componentes: não apaga o que o usuário desenhou; quem protege as bolhas dos
+  componentes é `folga-da-bolha` (1,6R). O disco tem raio **1,6R + 8 pontos** (≈ 0,7 mm de folga de registro).
+  `OpcoesLeitura.AnelRaioExterno` é 1,6R: com o alinhamento deslocado em alguns pontos, o anel de marca fora da
+  bolha continua dentro do branco.
+- Fundo e marca d'água não são tinta para `CaixasDeTinta` nem estrutura para `alinhamento-fraco`.
+- `LimiarBranco` 0,45 e `NivelTintaSolida` 128 são absolutos, e os limites individuais não bastam: camadas se
+  compõem. Por isso o percentil 5 do cinza da camada composta tem de ser ≥ 153. Consequência: imagem preta a
+  0,5 sozinha (cinza 127) é recusada; o máximo de 0,5 vale para imagens claras o bastante. Áreas escuras que
+  somem menos de 5% da página passam; a conferência cobre o que afetar as bolhas.
+- **Conferência** (corrigido na Revisão 1): com fundo, marca d'água ou `Imagem`, `bolha-nao-detectada` e
+  `centro-deslocado` **bloqueiam** a publicação (`AvisoDeLayout.Bloqueante`, decidido em
+  `ConferenciaDoDesenho`); sem nenhum deles, continuam só avisos, como na 001. `anel-nao-previsto` (a marca
+  pode gerar anéis) continua aviso. `Imagem` fica fora da conferência de anéis, como o logo.
 - A referência de alinhamento (`ref.png`) sai do próprio master, então inclui o fundo.
 
 ## R6. Master colorido só quando preciso
@@ -88,55 +88,65 @@ desenha o PNG como está.
 ## R7. Promoção v1 → v2
 
 Sem migração de dados: o `jsonb` gravado em v1 é promovido na leitura (`EsquemaDoDesenho.Desserializar`),
-com os padrões nos campos ausentes, e regravado em v2 na próxima gravação (`versao_esquema` = 2). Fotos
+com os padrões nos campos ausentes (campos v2 presentes são honrados), e regravado em v2 na próxima gravação (`versao_esquema` = 2). Fotos
 `desenho.json` de versões publicadas continuam em v1 no armazenamento e são lidas pelo mesmo caminho.
 `PUT` aceita 1 ou 2; a resposta é sempre 2. O SPA 0.3.0 em cache que reenviar um documento perderia campos v2:
 risco aceito (implantação única de API e SPA).
 
-## R8. Armazenamento das imagens sem tabela nova
+## R8. Imagens: tabela própria e arquivo em PNG
 
-`clientes/{c}/templates/{t}/desenho/imagens/{imagemId:N}.{png|jpg}`; `imagemId` é um GUID do servidor; a
-leitura tenta as duas extensões (como os logos); largura e altura saem do conteúdo. Não há migração, contagem
-nem listagem: nenhum requisito pede. Órfãos ficam, como os demais arquivos hoje. Alternativa (tabela
-`template_imagem`) recusada pela constituição VII. Isolamento: a chave inclui o cliente e o template é
-resolvido pelo `AcessoTemplates` antes.
+Tabela `template_imagem` mais o arquivo `…/desenho/imagens/{imagemId:N}.png`. A contagem (20), a lista
+(dimensões, bytes) e os 30 megapixels precisam de metadados, e `IArmazenamentoArquivos` não lista.
+**Alternativas**: listagem na porta comum (muda todas as implementações); manifesto JSON (sem concorrência).
+`imagem_id` é separado de `public_id` para continuar igual ao copiar o desenho entre templates. A regravação em
+PNG ≤ 2480 limita a memória e descarta EXIF. A contagem antes de inserir admite corrida de dois envios
+simultâneos (21 imagens): aceito.
 
 ## R9. Recuperação do conteúdo com OpenCV
 
-Sobre o master normalizado (2480 de largura), em cinza:
+Só quando `layout.MasterHash == template.MasterHash`. Sobre o master normalizado (2480 de largura), segmenta-se
+em **cinza** e recorta-se do master **colorido**:
 
-1. máscara branca: discos de 1,6R em cada bolha; caixa de cada grupo (grade-coluna, quadro, código) expandida
-   por 1 passo, e à esquerda por `max(passo, 5R)` (o número da questão vai até `cx − 4,9R`); caixas de rótulo
-   de flag até `larguraRotulo`; região do QR;
+1. máscara branca: discos de 1,6R em cada bolha; a região do QR; e **só a tinta que o documento convertido
+   imprime**: faixa à esquerda das colunas com `numeracao` (`max(passo, 5R)`: o número vai até `cx − 4,9R`),
+   faixa acima com `cabecalhoDeLetras`, caixas de rótulo de flag não vazio. O que o conversor desligou fica no
+   master e é recuperado;
 2. binarização (Otsu);
 3. retângulos: contornos de quatro vértices não preenchidos, lados ≥ 40 px, traço ≤ 40 → `Retangulo`; só a
-   borda sai da imagem, e o que estiver dentro é segmentado nas etapas seguintes (caixas de instruções);
-4. linhas: abertura morfológica horizontal e vertical; razão ≥ 20:1, espessura ≤ 40 → `Linha`; saem da imagem;
-5. dilatação horizontal (≈ 1 espaço de palavra) e componentes conexos; descarta ruído < 12 × 12 px;
-6. por região, OCR; `Texto` se a confiança média das palavras ≥ 80 e não houver caractere circular, senão
-   `Imagem` com o recorte (PNG, da imagem mascarada);
-7. descarta o que violaria `folga-da-bolha`, `regiao-do-qr` ou `fora-da-pagina`; ordena por área e corta em
-   `min(150, 200 − componentes da geometria)`.
+   borda sai, e o interior segue para as etapas seguintes;
+4. linhas: abertura morfológica; razão ≥ 20:1, espessura ≤ 40 → `Linha`;
+5. dilatação horizontal e componentes conexos; descarta ruído < 12 × 12 px;
+6. por região, OCR; `Texto` se a confiança média ≥ 80 e sem caractere circular, senão `Imagem` com o recorte;
+7. descarta o que violaria `folga-da-bolha`, `regiao-do-qr` ou `fora-da-pagina`; ordena por área; corta em
+   `min(150, 200 − componentes da geometria)` e os recortes nas vagas de imagem;
+8. o documento final passa por `EsquemaDoDesenho.Ler` (texto truncado a 2000 e 20.000 no total; o que não passa
+   é descartado, `conteudo-descartado`).
 
 Fonte estimada: `tamanhoFonte = round(altura_da_linha_px / (300/72) / 0,93)`, limitada a 6..72 e reduzida até a
-linha medida caber; a caixa do `Texto` é a região inflada pela margem interna (24 pontos), sem sair da página.
+linha medida caber; a caixa do `Texto` é a região inflada pela margem interna, sem sair da página.
 
-## R10. Síncrono, sem job
+## R10. Síncrono, com prazo e um por vez
 
-A importação é síncrona (contrato de D6: devolve o rascunho), com orçamento de 45 s, abaixo do tempo limite de
-60 s do proxy. Um job exigiria estado intermediário no desenho e tela de acompanhamento; fica para depois se o
-SC-006 falhar.
+A importação continua síncrona (devolve o rascunho). Prazo total de 60 s por `CancellationToken` ligado ao da
+requisição; dentro dele, 45 s para o OCR (sobra vira imagem, `ocr-incompleto`) e 50 s para a recuperação
+(estourou: só a geometria, `recuperacao-falhou`); estouro na gravação cancela a transação e nada muda. Um
+semáforo do processo admite uma importação com recuperação por vez (503 `importacao-em-andamento`); com uma
+só instância da API isso basta. No cancelamento o `tesseract` é morto com a árvore
+(`Kill(entireProcessTree: true)`) e os temporários apagados em `finally`. Texto reconhecido e `stderr` não vão
+para log nem para erro. O proxy tem 60 s: o prazo é o teto, o esperado é ficar abaixo de 45 s.
 
 ## R11. "Editar no sistema" e o ciclo da 001
 
-Usa `ConfigurarCartao(Desenho, …)` passando as quantidades atuais (senão o template nunca publicado ganharia 0
-letras de código) e `DesenhoLayout.Substituir` no mesmo `SalvarAsync`. Os arquivos de imagem são gravados antes;
-falha na gravação deixa só órfãos. Nada do master, das posições ou das versões muda.
+`ConfigurarCartao(Desenho, …)` com as quantidades atuais (senão o template nunca publicado ganharia 0 letras de
+código), `Reavaliar` nos rascunhos de layout como o `PUT`, e `DesenhoLayout.Substituir`, num só `SalvarAsync`.
+Arquivos de imagem são gravados antes; falha deixa só órfãos. Master, posições e versão publicada não mudam. Se o
+template entrar em uso antes de publicar o desenho, a publicada de arquivo continua valendo e o desenho fica só
+leitura (avisado na confirmação).
 
 ## R12. Upload
 
-`LerUploadAsync` + `LimitesDeUpload("arquivo", 5 MB, 5 MB + 64 KB, 1)`, como o master. Tipo pelo conteúdo
-(assinatura PNG ou JPEG), dimensões e EXIF por `LogoHelper.Dimensoes`/`Decodificar` (lado ≤ 4000).
+`LerUploadAsync` + `LimitesDeUpload("arquivo", 5 MB, 5 MB + 64 KB, 1)` e `[RequestSizeLimit]` igual ao total.
+Tipo pela assinatura (só PNG e JPEG); dimensões, EXIF e decodificação por `LogoHelper` (lado ≤ 4000).
 
 ## R13. Testes sem o binário
 
