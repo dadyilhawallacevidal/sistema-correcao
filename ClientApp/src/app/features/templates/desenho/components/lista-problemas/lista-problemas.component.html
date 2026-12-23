@@ -1,0 +1,38 @@
+@for (dono of logosEmFalta(); track dono) {
+  <app-aviso tipo="warning">
+    O logo {{ dono }} não está disponível em PNG ou JPEG: o cartão não é gerado enquanto o logo não
+    for enviado no cadastro ou o componente não for removido.
+  </app-aviso>
+}
+<section class="card" aria-label="Problemas do desenho">
+  <header>
+    <h3>Problemas ({{ itens().length }})</h3>
+    @if (editor.alterado()) {
+      <small>Há alterações não salvas: salve para conferir de novo.</small>
+    } @else if (!salvo()) {
+      <small>Salve o rascunho para conferir o desenho.</small>
+    }
+  </header>
+  @if (itens().length) {
+    <ul>
+      @for (p of itens(); track $index) {
+        <li>
+          @if (p.alvo; as alvo) {
+            <button
+              type="button"
+              [class.ativo]="editor.selecionadoId() === alvo"
+              (click)="selecionar.emit(alvo)"
+            >
+              <strong>{{ p.nome }}</strong> {{ p.mensagem }}
+            </button>
+          } @else {
+            <span>{{ p.mensagem }}</span>
+          }
+          <code>{{ p.codigo }}</code>
+        </li>
+      }
+    </ul>
+  } @else if (salvo() && !editor.alterado()) {
+    <p class="muted">Nenhum problema: o cartão pode ser gerado.</p>
+  }
+</section>
