@@ -135,6 +135,49 @@ public sealed class ConferenciaDoDesenhoTestes
     }
 
     [Theory]
+    [InlineData("caixa sem borda e sem texto")]
+    [InlineData("texto em branco")]
+    [InlineData("retângulo sem traço")]
+    [InlineData("linha sem traço")]
+    public void Elemento_que_nao_gera_tinta_nao_silencia_o_alinhamento_fraco(string caso)
+    {
+        ElementoDoDesenho elemento = caso switch
+        {
+            "caixa sem borda e sem texto" => new ElementoCaixaDeTexto("e", 300, 700, 600, 100, 0, string.Empty, 10),
+            "texto em branco" => new ElementoTexto("e", 300, 700, 600, 100, " \n ", 10),
+            "retângulo sem traço" => new ElementoRetangulo("e", 300, 700, 600, 100, 0),
+            _ => new ElementoLinha("e", 300, 700, 300, OrientacaoDaLinha.Horizontal, 0),
+        };
+
+        var avisos = Conferir(DesenhosDeTeste.Padrao(DesenhosDeTeste.Codigo(), elemento));
+
+        Assert.Equal("alinhamento-fraco", Assert.Single(avisos).Codigo);
+    }
+
+    [Theory]
+    [InlineData("caixa só com borda")]
+    [InlineData("caixa só com texto")]
+    [InlineData("retângulo cinza")]
+    [InlineData("linha")]
+    [InlineData("logo")]
+    public void Elemento_que_gera_tinta_silencia_o_alinhamento_fraco(string caso)
+    {
+        ElementoDoDesenho elemento = caso switch
+        {
+            "caixa só com borda" => new ElementoCaixaDeTexto("e", 1600, 700, 600, 100, 3, string.Empty, 10),
+            "caixa só com texto" => new ElementoCaixaDeTexto("e", 1600, 700, 600, 100, 0, "Turma", 10),
+            "retângulo cinza" => new ElementoRetangulo(
+                "e", 1600, 700, 600, 100, 0, PreenchimentoDoRetangulo.Cinza),
+            "linha" => new ElementoLinha("e", 1600, 700, 300, OrientacaoDaLinha.Horizontal, 4),
+            _ => new ElementoLogo("e", 1600, 700, 300, 300, DonoDoLogo.Cliente),
+        };
+
+        var avisos = Conferir(DesenhosDeTeste.Padrao(DesenhosDeTeste.Codigo(), elemento));
+
+        Assert.DoesNotContain(avisos, a => a.Codigo == "alinhamento-fraco");
+    }
+
+    [Theory]
     [InlineData(60, false)]
     [InlineData(59, true)]
     public void Tinta_perto_da_margem(int x, bool aviso)
