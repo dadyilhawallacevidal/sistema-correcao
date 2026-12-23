@@ -27,6 +27,7 @@ import { PainelPropriedadesComponent } from '../../components/painel-propriedade
 import { PaletaComponentesComponent, SolturaDaPaleta } from '../../components/paleta-componentes';
 import { PartirDeTemplateComponent } from '../../components/partir-de-template';
 import { PreviaDesenhoComponent } from '../../components/previa-desenho';
+import { documentoDeDesenhoNovo } from '../../estado/desenho-novo';
 import { EditorDesenho } from '../../estado/editor-desenho';
 import { DesenhoService } from '../../services/desenho.service';
 import { nomeDoElemento } from '../../utils/elementos';
@@ -146,7 +147,11 @@ export class EditorDesenhoComponent {
         this.editor.cartao.set(template);
         this.editor.perfil.set(desenho.perfil);
         this.editor.somenteLeitura.set(!!this.motivoDeLeitura());
-        this.editor.carregar(desenho.documento);
+        // Desenho que ainda não existe já começa com a identificação e a estrutura de alinhamento.
+        const novo = desenho.revisao === 0 && !desenho.documento.elementos.length;
+        this.editor.carregar(
+          novo && !this.motivoDeLeitura() ? documentoDeDesenhoNovo() : desenho.documento,
+        );
         if (template.origemMaster === 'Desenho') this.retomar();
       },
       error: (erro) => this.erroAoCarregar.set(lerProblema(erro).title),
@@ -249,7 +254,7 @@ export class EditorDesenhoComponent {
   }
 
   protected async verPrevia(): Promise<void> {
-    if (this.editor.alterado() && !this.editor.somenteLeitura()) {
+    if (this.porSalvar() && !this.editor.somenteLeitura()) {
       const ok = await this.dialogos.confirmar(
         'Prévia do servidor',
         'A prévia mostra o rascunho salvo. Salvar as alterações antes?',
@@ -295,6 +300,11 @@ export class EditorDesenhoComponent {
     if (ok) this.carregar();
   }
 
+  /** Há alteração, ou o desenho ainda não foi gravado. */
+  private porSalvar(): boolean {
+    return this.editor.alterado() || this.dados()?.revisao === 0;
+  }
+
   /** Chamado pelo `canDeactivate` da rota. */
   podeSair(): boolean | Promise<boolean> {
     return (
@@ -321,7 +331,7 @@ export class EditorDesenhoComponent {
       evento.preventDefault();
       // O valor ainda no campo entra no documento antes de salvar.
       (campo as HTMLElement | null)?.blur();
-      if (this.editor.alterado()) void this.salvar();
+      if (this.porSalvar()) void this.salvar();
       return;
     }
     if (campo) return;
