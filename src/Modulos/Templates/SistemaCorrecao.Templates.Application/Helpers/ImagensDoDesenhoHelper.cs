@@ -3,11 +3,6 @@ using SistemaCorrecao.Templates.Application.Portas;
 
 namespace SistemaCorrecao.Templates.Application.Helpers;
 
-/// <summary>Uma imagem copiada de outro lugar para o repositório de um template.</summary>
-/// <param name="Original">O <c>imagemId</c> que o documento copiado usa.</param>
-/// <param name="ImagemId">O do destino; difere do original quando ele já existia lá.</param>
-public sealed record ImagemCopiada(Guid Original, Guid ImagemId, int Largura, int Altura, long Bytes);
-
 /// <summary>Os arquivos das imagens do desenho (data-model da 002). As linhas da tabela são do chamador.</summary>
 public static class ImagensDoDesenhoHelper
 {
@@ -44,26 +39,6 @@ public static class ImagensDoDesenhoHelper
         return imagens;
     }
 
-    /// <summary>
-    /// Cópia do desenho de outro template: mantém o <c>imagemId</c>, salvo quando ele já existe no destino
-    /// (<paramref name="ocupados"/>), e então gera outro, que o chamador reescreve no documento copiado.
-    /// </summary>
-    public static async Task<IReadOnlyList<ImagemCopiada>> CopiarEntreTemplatesAsync(
-        IArmazenamentoArquivos armazenamento, Guid cliente, Guid origem, Guid destino, IEnumerable<Guid> imagemIds,
-        IReadOnlySet<Guid> ocupados, CancellationToken ct)
-        => await CopiarAsync(
-            armazenamento, cliente, destino,
-            await LerDoTemplateAsync(armazenamento, cliente, origem, imagemIds, ct), ocupados, ct);
-
-    /// <summary>Restauração da foto de uma versão do próprio template: o <c>imagemId</c> é a mesma imagem.</summary>
-    public static async Task<IReadOnlyList<ImagemCopiada>> CopiarDaVersaoAsync(
-        IArmazenamentoArquivos armazenamento, Guid cliente, Guid template, int versao, IEnumerable<Guid> imagemIds,
-        CancellationToken ct)
-        => await CopiarAsync(
-            armazenamento, cliente, template,
-            await LerDaVersaoAsync(armazenamento, cliente, template, versao, imagemIds, ct),
-            new HashSet<Guid>(), ct);
-
     /// <summary>Apaga do repositório do template; as fotos das versões ficam.</summary>
     public static async Task ApagarAsync(
         IArmazenamentoArquivos armazenamento, Guid cliente, Guid template, IEnumerable<Guid> imagemIds,
@@ -89,20 +64,5 @@ public static class ImagensDoDesenhoHelper
         }
 
         return new ImagensDoDesenho(imagens);
-    }
-
-    private static async Task<IReadOnlyList<ImagemCopiada>> CopiarAsync(
-        IArmazenamentoArquivos armazenamento, Guid cliente, Guid destino, ImagensDoDesenho imagens,
-        IReadOnlySet<Guid> ocupados, CancellationToken ct)
-    {
-        List<ImagemCopiada> copiadas = [];
-        foreach (var (original, imagem) in imagens.PorId)
-        {
-            var id = ocupados.Contains(original) ? Guid.NewGuid() : original;
-            await GravarAsync(armazenamento, cliente, destino, id, imagem.Conteudo, ct);
-            copiadas.Add(new ImagemCopiada(original, id, imagem.Largura, imagem.Altura, imagem.Conteudo.Length));
-        }
-
-        return copiadas;
     }
 }

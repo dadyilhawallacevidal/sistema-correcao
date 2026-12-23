@@ -54,6 +54,10 @@ public interface IDesenhoService
     /// <summary>Copia o desenho do template de origem ou converte o layout publicado dele.</summary>
     Task<DesenhoResponse> ImportarAsync(
         Guid templateId, Guid origemTemplateId, ImportarDesenhoRequest request, CancellationToken ct);
+
+    /// <summary>Leva ao editor o cartão enviado como arquivo: o template passa à origem <c>Desenho</c>.</summary>
+    Task<DesenhoResponse> ImportarDeArquivoAsync(
+        Guid templateId, ImportarDeArquivoRequest request, CancellationToken ct);
 }
 
 public interface ICalibracaoService

@@ -69,6 +69,9 @@ public sealed record AvisoDeImportacao(string Codigo, string Mensagem)
     public static AvisoDeImportacao RecuperacaoFalhou { get; } = new(
         "recuperacao-falhou", "Não foi possível recuperar o conteúdo do cartão: veio só a geometria.");
 
+    public static AvisoDeImportacao MasterIndisponivel { get; } = new(
+        "master-indisponivel", "O template de origem não tem master: o conteúdo não foi recuperado.");
+
     public static AvisoDeImportacao MasterDiferente { get; } = new(
         "master-diferente", "O master atual não é o desta versão: o conteúdo não foi recuperado.");
 

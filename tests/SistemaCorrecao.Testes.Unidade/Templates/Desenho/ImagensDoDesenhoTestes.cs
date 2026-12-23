@@ -9,7 +9,6 @@ public sealed class ImagensDoDesenhoTestes
 {
     private static readonly Guid Cliente = Falsos.Cliente;
     private static readonly Guid Origem = Guid.Parse("22222222-2222-2222-2222-222222222222");
-    private static readonly Guid Destino = Guid.Parse("33333333-3333-3333-3333-333333333333");
     private static readonly Guid Um = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid Dois = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     private static readonly CancellationToken Ct = CancellationToken.None;
@@ -55,49 +54,5 @@ public sealed class ImagensDoDesenhoTestes
         await ImagensDoDesenhoHelper.ApagarAsync(_arquivos, Cliente, Origem, [Um], Ct);
         var daVersao = await ImagensDoDesenhoHelper.LerDaVersaoAsync(_arquivos, Cliente, Origem, 3, [Um], Ct);
         Assert.NotNull(daVersao.De(Um));
-    }
-
-    [Fact]
-    public async Task CopiarEntreTemplatesAsync_SemColisao_DeveManterOImagemId()
-    {
-        await Gravar(Origem, Um, 4, 2);
-
-        var copiadas = await ImagensDoDesenhoHelper.CopiarEntreTemplatesAsync(
-            _arquivos, Cliente, Origem, Destino, [Um, Dois], new HashSet<Guid>(), Ct);
-
-        var copiada = Assert.Single(copiadas);
-        Assert.Equal((Um, Um, 4, 2), (copiada.Original, copiada.ImagemId, copiada.Largura, copiada.Altura));
-        Assert.Equal(Imagens.Png(4, 2).Length, copiada.Bytes);
-        Assert.Contains($"clientes/{Cliente}/templates/{Destino}/desenho/imagens/{Um:N}.png", _arquivos.Gravados.Keys);
-    }
-
-    [Fact]
-    public async Task CopiarEntreTemplatesAsync_ComImagemIdJaNoDestino_DeveGerarOutro()
-    {
-        await Gravar(Origem, Um, 4, 2);
-        await Gravar(Destino, Um, 8, 8);
-
-        var copiada = Assert.Single(await ImagensDoDesenhoHelper.CopiarEntreTemplatesAsync(
-            _arquivos, Cliente, Origem, Destino, [Um], new HashSet<Guid> { Um }, Ct));
-
-        Assert.Equal(Um, copiada.Original);
-        Assert.NotEqual(Um, copiada.ImagemId);
-        var destino = await ImagensDoDesenhoHelper.LerDoTemplateAsync(_arquivos, Cliente, Destino, [Um, copiada.ImagemId], Ct);
-        Assert.Equal(8, destino.De(Um)!.Largura);
-        Assert.Equal(4, destino.De(copiada.ImagemId)!.Largura);
-    }
-
-    [Fact]
-    public async Task CopiarDaVersaoAsync_DeveRecolocarNoRepositorioDoTemplate()
-    {
-        await Gravar(Origem, Um, 4, 2);
-        await ImagensDoDesenhoHelper.CopiarParaAVersaoAsync(_arquivos, Cliente, Origem, 1, [Um], Ct);
-        await ImagensDoDesenhoHelper.ApagarAsync(_arquivos, Cliente, Origem, [Um], Ct);
-
-        var copiada = Assert.Single(
-            await ImagensDoDesenhoHelper.CopiarDaVersaoAsync(_arquivos, Cliente, Origem, 1, [Um], Ct));
-
-        Assert.Equal(Um, copiada.ImagemId);
-        Assert.NotNull((await ImagensDoDesenhoHelper.LerDoTemplateAsync(_arquivos, Cliente, Origem, [Um], Ct)).De(Um));
     }
 }

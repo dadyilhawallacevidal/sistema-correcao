@@ -33,7 +33,9 @@ public sealed class DesenhoService(
     IMotorDeDesenho motor,
     ILogosDoCliente logosDoCliente,
     IFilaJobs fila,
-    IUnidadeDeTrabalho unidadeDeTrabalho) : IDesenhoService
+    IUnidadeDeTrabalho unidadeDeTrabalho,
+    IImagemDeTemplateRepositorio imagensDoTemplate,
+    ImportacaoDeDesenho importacao) : IDesenhoService
 {
     private const int LarguraDaPrevia = 1240;
 
@@ -124,13 +126,73 @@ public sealed class DesenhoService(
         var origem = origemTemplateId == templateId ? template : await acesso.ObterAsync(origemTemplateId, ct);
         RegrasDoDesenhoHelper.ExigirDesenhavel(origem);
 
-        var (documento, importado) = await DaOrigemAsync(origem, ct);
-        var novo = desenho.Revisao == 0;
-        desenho.Substituir(documento, importado, origem.Id, request.Revisao.Value);
-        await GravarAsync(desenho, novo, ct);
-        await acesso.AuditarAsync(TiposAuditoria.Alteracao, $"template {template.CodigoQr}: desenho importado", ct);
+        ImportacaoMontada montada;
+        using var total = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        IDisposable? vez = null;
+        try
+        {
+            if (await desenhos.ObterAsync(origem.Id, ct) is { } copiado)
+            {
+                montada = await CopiarAsync(template, origem, copiado, total.Token);
+            }
+            else
+            {
+                var recuperar = request.RecuperarConteudo != false;
+                vez = recuperar ? importacao.Reservar() : null;
+                total.CancelAfter(importacao.Prazos.Total);
+                if (await layouts.PublicadaAsync(origem.Id, total.Token) is not { ArquivoLayout: not null } publicada)
+                {
+                    throw Erro.EstadoInvalido("O template de origem não tem desenho nem layout publicado.");
+                }
 
-        return await DetalharAsync(template, desenho, ct);
+                montada = await ConverterAsync(template, desenho, origem, publicada, recuperar, total.Token);
+            }
+
+            await SubstituirAsync(template, desenho, montada, origem.Id, request.Revisao.Value, total.Token);
+        }
+        finally
+        {
+            vez?.Dispose();
+        }
+
+        await acesso.AuditarAsync(TiposAuditoria.Alteracao, $"template {template.CodigoQr}: desenho importado", ct);
+        return (await DetalharAsync(template, desenho, ct)).ComImportacao(montada.Contagem, montada.Avisos);
+    }
+
+    public async Task<DesenhoResponse> ImportarDeArquivoAsync(
+        Guid templateId, ImportarDeArquivoRequest request, CancellationToken ct)
+    {
+        var template = await acesso.ObterAsync(templateId, ct);
+        acesso.ExigirEscrita();
+        template.ExigirOrigem(OrigemDoMaster.Arquivo);
+        RegrasDoDesenhoHelper.ExigirDesenhavel(template);
+        if (await avaliacoes.TemplateEmUsoAsync(template.Id, ct))
+        {
+            throw Erro.EstadoInvalido("Template em uso não troca a origem do master.");
+        }
+
+        if (!template.TemMaster)
+        {
+            throw Erro.EstadoInvalido("Este template ainda não tem master.", "Envie o master antes de levá-lo ao editor.");
+        }
+
+        var desenho = await DesenhoDeAsync(template, ct);
+        desenho.ExigirRevisao(request.Revisao!.Value);
+        var recuperar = request.RecuperarConteudo != false;
+        using var vez = recuperar ? importacao.Reservar() : null;
+        using var total = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        total.CancelAfter(importacao.Prazos.Total);
+        var layout = await VersaoParaImportarAsync(template, request.VersaoLayout, total.Token);
+
+        var montada = layout.Origem == OrigemLayout.Desenho
+            ? await RestaurarAsync(template, layout, total.Token)
+            : await ConverterAsync(template, desenho, template, layout, recuperar, total.Token);
+        await SubstituirAsync(template, desenho, montada, null, request.Revisao.Value, total.Token);
+        await acesso.AuditarAsync(
+            TiposAuditoria.Alteracao,
+            $"template {template.CodigoQr}: cartão de arquivo levado ao editor, layout {layout.Versao}", ct);
+
+        return (await DetalharAsync(template, desenho, ct)).ComImportacao(montada.Contagem, montada.Avisos);
     }
 
     private static void ExigirSemProblemas(IReadOnlyList<ProblemaDeDesenho> problemas)
@@ -185,46 +247,253 @@ public sealed class DesenhoService(
         }
     }
 
-    /// <summary>Copia o desenho da origem; sem desenho, converte o layout publicado dela.</summary>
-    private async Task<(DocumentoDesenho Documento, bool Importado)> DaOrigemAsync(Template origem, CancellationToken ct)
+    /// <summary>
+    /// Cópia do desenho de outro template, com as imagens dele. A que já existe no destino ganha outro id; a que sumiu
+    /// da origem sai do desenho, com aviso.
+    /// </summary>
+    private async Task<ImportacaoMontada> CopiarAsync(
+        Template template, Template origem, DesenhoLayout copiado, CancellationToken ct)
     {
-        if (await desenhos.ObterAsync(origem.Id, ct) is { } desenho)
+        var documento = copiado.Documento;
+        var usadas = documento.ImagensReferenciadas();
+        if (origem.Id == template.Id || usadas.Count == 0)
         {
-            return (desenho.Documento, desenho.Importado);
+            return new ImportacaoMontada(documento, copiado.Importado, [], null, []);
         }
 
-        if (await layouts.PublicadaAsync(origem.Id, ct) is not { ArquivoLayout: { } arquivo })
-        {
-            throw Erro.EstadoInvalido("O template de origem não tem desenho nem layout publicado.");
-        }
+        var cliente = await acesso.ClienteAsync(ct);
+        var lidas = await ImagensDoDesenhoHelper.LerDoTemplateAsync(armazenamento, cliente, origem.PublicId, usadas, ct);
+        var ausentes = usadas.Where(id => lidas.De(id) is null).ToHashSet();
+        var recuperadas = (await imagensDoTemplate.ListarAsync(origem.Id, ct))
+            .Where(i => i.Recuperada).Select(i => i.ImagemId).ToHashSet();
+        var ocupadas = (await imagensDoTemplate.ListarAsync(template.Id, ct)).Select(i => i.ImagemId).ToHashSet();
+        var trocas = lidas.PorId.Keys.Where(ocupadas.Contains).ToDictionary(id => id, _ => Guid.NewGuid());
 
-        var json = await armazenamento.LerBytesAsync(arquivo, ct) ?? throw Erro.NaoEncontrado();
-        var gravadas = await posicoes.ListarAsync(origem.Id, ct);
-        return (Converter(Encoding.UTF8.GetString(json), [.. gravadas.Select(p => p.Valor)]), true);
+        return new ImportacaoMontada(
+            ImagensDoDocumentoHelper.Trocar(ImagensDoDocumentoHelper.Remover(documento, ausentes), trocas),
+            copiado.Importado,
+            [
+                .. lidas.PorId.Select(p => new ImagemNova(
+                    trocas.GetValueOrDefault(p.Key, p.Key), p.Value, recuperadas.Contains(p.Key))),
+            ],
+            null,
+            ausentes.Count > 0 ? [AvisoDeImportacao.ImagemAusente] : []);
     }
 
-    /// <summary>O layout é um arquivo: o que dele não virar um desenho válido é recusado, não gravado.</summary>
-    private DocumentoDesenho Converter(string layoutJson, IReadOnlyList<Posicao> gravadas)
+    /// <summary>A versão pedida ou, sem pedido, a de <see cref="MasterDaVersaoHelper"/>.</summary>
+    private async Task<VersaoLayout> VersaoParaImportarAsync(Template template, int? versao, CancellationToken ct)
+    {
+        var layout = versao is { } pedida
+            ? await acesso.ObterLayoutAsync(template, pedida, ct)
+            : MasterDaVersaoHelper.Escolher(
+                await layouts.PublicadaAsync(template.Id, ct), await layouts.ListarAsync(template.Id, ct),
+                template.MasterHash);
+
+        return layout is { TemGeometria: true }
+            ? layout
+            : throw Erro.EstadoInvalido("Não há versão de layout que possa ir para o editor.", "Extraia o layout primeiro.");
+    }
+
+    /// <summary>A versão que já foi desenhada volta como estava: o documento e as imagens da foto dela.</summary>
+    private async Task<ImportacaoMontada> RestaurarAsync(Template template, VersaoLayout layout, CancellationToken ct)
+    {
+        var cliente = await acesso.ClienteAsync(ct);
+        var documento = await DesenhoDaVersaoHelper.LerAsync(armazenamento, cliente, template.PublicId, layout.Versao, ct)
+            ?? throw Erro.EstadoInvalido("O desenho desta versão não foi encontrado.");
+        await TrocarParaDesenhoAsync(template, layout, ct);
+
+        List<AvisoDeImportacao> avisos = [];
+        var foto = await DesenhoDaVersaoHelper.LerPerfilAsync(armazenamento, cliente, template.PublicId, layout.Versao, ct);
+        var atual = template.PerfilEfetivo();
+        if (foto is not null
+            && (!foto.Flags.SequenceEqual(atual.Flags, StringComparer.Ordinal) || foto.LetrasCodigo != atual.LetrasCodigo))
+        {
+            avisos.Add(AvisoDeImportacao.PerfilAlterado);
+        }
+
+        var usadas = documento.ImagensReferenciadas();
+        var lidas = await ImagensDoDesenhoHelper.LerDaVersaoAsync(
+            armazenamento, cliente, template.PublicId, layout.Versao, usadas, ct);
+        var ausentes = usadas.Where(id => lidas.De(id) is null).ToHashSet();
+        if (ausentes.Count > 0)
+        {
+            avisos.Add(AvisoDeImportacao.ImagemAusente);
+        }
+
+        return new ImportacaoMontada(
+            ImagensDoDocumentoHelper.Remover(documento, ausentes), false,
+            [.. lidas.PorId.Select(p => new ImagemNova(p.Key, p.Value, false))], null, avisos);
+    }
+
+    /// <summary>
+    /// Converte a geometria do layout e, se pedido e o master for o dele, recupera o conteúdo; sem nada recuperado,
+    /// acrescenta a moldura e a linha.
+    /// </summary>
+    /// <param name="template">O destino.</param>
+    /// <param name="origem">O dono do layout e do master.</param>
+    private async Task<ImportacaoMontada> ConverterAsync(
+        Template template, DesenhoLayout desenho, Template origem, VersaoLayout layout, bool recuperar,
+        CancellationToken ct)
+    {
+        var json = await armazenamento.LerBytesAsync(layout.ArquivoLayout!, ct) ?? throw Erro.NaoEncontrado();
+        var geometria = LerGeometria(Encoding.UTF8.GetString(json));
+        var gravadas = await posicoes.ListarAsync(origem.Id, ct);
+        var convertido = Converter(geometria, [.. gravadas.Select(p => p.Valor)]);
+        if (template.Id == origem.Id && template.OrigemMaster == OrigemDoMaster.Arquivo)
+        {
+            await TrocarParaDesenhoAsync(template, layout, ct);
+        }
+
+        List<AvisoDeImportacao> avisos = [];
+        ConteudoRecuperado? conteudo = null;
+        if (recuperar)
+        {
+            if (origem.ArquivoMaster is null)
+            {
+                avisos.Add(AvisoDeImportacao.MasterIndisponivel);
+            }
+            else if (layout.MasterHash != origem.MasterHash)
+            {
+                avisos.Add(AvisoDeImportacao.MasterDiferente);
+            }
+            else
+            {
+                var vagas = await importacao.VagasAsync(template, desenho.Documento, ct);
+                if (await armazenamento.LerBytesAsync(origem.ArquivoMaster, ct) is { } master)
+                {
+                    conteudo = await importacao.RecuperarAsync(master, convertido, geometria, vagas, ct);
+                }
+
+                if (conteudo is null)
+                {
+                    avisos.Add(AvisoDeImportacao.RecuperacaoFalhou);
+                }
+            }
+        }
+
+        if (conteudo is { Elementos.Count: > 0 })
+        {
+            avisos.AddRange(conteudo.Avisos);
+            return new ImportacaoMontada(
+                convertido with { Elementos = [.. convertido.Elementos, .. conteudo.Elementos] },
+                true,
+                [.. conteudo.Recortes.Select(r => new ImagemNova(r.ImagemId, r.Imagem, true))],
+                conteudo.Contagem,
+                avisos);
+        }
+
+        avisos.AddRange(conteudo?.Avisos ?? []);
+        return new ImportacaoMontada(
+            convertido with
+            {
+                Elementos =
+                [
+                    .. convertido.Elementos,
+                    .. ConversorDeLayout.EstruturaDeAlinhamento(geometria, convertido.Bolha.Raio),
+                ],
+            },
+            true, [], conteudo?.Contagem, avisos);
+    }
+
+    /// <summary>
+    /// O template passa a desenhar o cartão, com as quantidades do cadastro ou, se ele nunca publicou e não as diz, as
+    /// do layout. Só é gravado junto com o desenho.
+    /// </summary>
+    private async Task TrocarParaDesenhoAsync(Template template, VersaoLayout layout, CancellationToken ct)
+    {
+        var porLinha = PerfilDeVersao.Da(template.VersaoTxtEfetiva).PorLinha;
+        if (layout.QtdCodigoDeficiencia % porLinha != 0 || layout.QtdCodigoDeficiencia > PerfilDeVersao.CodigoMaximo)
+        {
+            throw Erro.CodigoDeficienciaInvalido(
+                $"O layout tem {layout.QtdCodigoDeficiencia} letras; a versão do txt usa {porLinha} por linha.");
+        }
+
+        var nunca = template.PrimeiraPublicacaoEm is null;
+        template.ConfigurarCartao(
+            OrigemDoMaster.Desenho,
+            nunca ? template.QtdFlags ?? layout.QtdFlags : null,
+            nunca ? template.QtdCodigoDeficiencia ?? layout.QtdCodigoDeficiencia : null,
+            emUso: false);
+        foreach (var versao in await layouts.ListarAsync(template.Id, ct))
+        {
+            if (versao.Situacao == SituacaoLayout.Rascunho)
+            {
+                versao.Reavaliar(template);
+            }
+        }
+    }
+
+    /// <summary>Uma só gravação: o desenho, o template e as linhas de imagem; os arquivos saem depois dela.</summary>
+    private async Task SubstituirAsync(
+        Template template, DesenhoLayout desenho, ImportacaoMontada montada, long? origemId, int revisao,
+        CancellationToken ct)
+    {
+        var plano = await importacao.PrepararAsync(template, desenho.Documento, montada.Documento, montada.Imagens, ct);
+        try
+        {
+            var novo = desenho.Revisao == 0;
+            desenho.Substituir(plano.Documento, montada.Importado, origemId, revisao);
+            await GravarAsync(desenho, novo, ct);
+        }
+        catch
+        {
+            await importacao.ApagarAsync(template, plano.Gravadas);
+            throw;
+        }
+
+        await importacao.ApagarAsync(template, plano.Substituidas);
+        if (plano.Recusadas > 0)
+        {
+            montada.Avisos.Add(AvisoDeImportacao.LimiteImagens);
+            if (montada.Contagem is { } contagem)
+            {
+                montada.Contagem = contagem with
+                {
+                    Imagens = Math.Max(0, contagem.Imagens - plano.Recusadas),
+                    Ignorados = contagem.Ignorados + plano.Recusadas,
+                };
+            }
+        }
+    }
+
+    private GeometriaGerada LerGeometria(string layoutJson)
     {
         try
         {
-            var convertido = ConversorDeLayout.Converter(motor.LerGeometria(layoutJson), gravadas);
+            return motor.LerGeometria(layoutJson);
+        }
+        catch (Exception erro) when (EhLayoutInutilizavel(erro))
+        {
+            throw LayoutSemDesenho();
+        }
+    }
+
+    /// <summary>O layout é um arquivo: o que dele não virar um desenho válido é recusado, não gravado.</summary>
+    private static DocumentoDesenho Converter(GeometriaGerada geometria, IReadOnlyList<Posicao> gravadas)
+    {
+        try
+        {
+            var convertido = ConversorDeLayout.Converter(geometria, gravadas, estrutura: false);
             using var gravavel = JsonDocument.Parse(EsquemaDoDesenho.Serializar(convertido));
             if (EsquemaDoDesenho.Ler(gravavel.RootElement).Documento is { } documento)
             {
                 return documento;
             }
         }
-        // Conversão pura sobre o conteúdo do arquivo: qualquer falha dela é um layout inutilizável.
-        catch (Exception erro) when (erro is InvalidDataException or JsonException or ArgumentException
-            or InvalidOperationException or NullReferenceException or KeyNotFoundException or OverflowException)
+        catch (Exception erro) when (EhLayoutInutilizavel(erro))
         {
         }
 
-        throw Erro.EstadoInvalido(
-            "O layout publicado do template de origem não pode virar desenho.",
-            "Desenhe o cartão deste template do zero.");
+        throw LayoutSemDesenho();
     }
+
+    /// <summary>Conversão pura sobre o conteúdo do arquivo: qualquer falha dela é um layout inutilizável.</summary>
+    private static bool EhLayoutInutilizavel(Exception erro)
+        => erro is InvalidDataException or JsonException or ArgumentException or InvalidOperationException
+            or NullReferenceException or KeyNotFoundException or OverflowException;
+
+    private static ErroAplicacaoException LayoutSemDesenho()
+        => Erro.EstadoInvalido("O layout não pode virar desenho.", "Desenhe o cartão deste template do zero.");
 
     private async Task<DesenhoResponse> DetalharAsync(Template template, DesenhoLayout desenho, CancellationToken ct)
     {
@@ -309,5 +578,21 @@ public sealed class DesenhoService(
             await unidadeDeTrabalho.SalvarAsync(CancellationToken.None);
             throw;
         }
+    }
+
+    /// <summary>O desenho que uma importação vai gravar, com as imagens que ele traz e o que avisar.</summary>
+    private sealed class ImportacaoMontada(
+        DocumentoDesenho documento, bool importado, IReadOnlyList<ImagemNova> imagens, ContagemRecuperada? contagem,
+        List<AvisoDeImportacao> avisos)
+    {
+        public DocumentoDesenho Documento => documento;
+
+        public bool Importado => importado;
+
+        public IReadOnlyList<ImagemNova> Imagens => imagens;
+
+        public ContagemRecuperada? Contagem { get; set; } = contagem;
+
+        public List<AvisoDeImportacao> Avisos => avisos;
     }
 }
