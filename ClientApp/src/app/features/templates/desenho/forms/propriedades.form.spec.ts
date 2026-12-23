@@ -110,4 +110,32 @@ describe('propriedades forms', () => {
     form.patchValue({ raio: 4, espessura: 0.25 });
     expect(form.controls['raio'].valid).toBe(false);
   });
+
+  it('edits family, style and color of a text, keeping the color lowercase', () => {
+    const form = formularioDoElemento(novo('texto'), perfil);
+    form.patchValue({ familia: 'Liberation Serif', italico: true, sublinhado: true, cor: '#FF8800' });
+    expect(form.valid).toBe(true);
+    expect(form.alteracoes()).toMatchObject({
+      familia: 'Liberation Serif',
+      italico: true,
+      sublinhado: true,
+      cor: '#ff8800',
+    });
+    form.patchValue({ cor: 'vermelho' });
+    expect(form.controls['cor'].valid).toBe(false);
+  });
+
+  it('shows the opacity of an image as a percentage', () => {
+    const imagem: Elemento = {
+      ...{ id: 'imagem', tipo: 'Imagem', x: 100, y: 100, largura: 400, altura: 200 },
+      ...{ imagemId: 'i1', opacidade: 0.35, manterProporcao: true },
+    };
+    const form = formularioDoElemento(imagem, perfil);
+    expect(form.controls['opacidade'].value).toBe(35);
+    expect(JSON.parse(JSON.stringify({ ...imagem, ...form.alteracoes() }))).toEqual(imagem);
+    form.patchValue({ opacidade: 80, manterProporcao: false });
+    expect(form.alteracoes()).toMatchObject({ opacidade: 0.8, manterProporcao: false });
+    form.patchValue({ opacidade: 4 });
+    expect(form.controls['opacidade'].valid).toBe(false);
+  });
 });

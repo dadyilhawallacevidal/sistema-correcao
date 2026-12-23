@@ -13,13 +13,17 @@
       @if (d.divergencias.length) {
         <app-aviso tipo="danger">{{ d.divergencias.join(' ') }}</app-aviso>
       }
-      @if (bloqueio()) {
+      @for (a of bloqueios(); track $index) {
         <app-aviso tipo="danger">
-          Esta versão não pode ser publicada: o alinhamento da leitura é fraco. Inclua no desenho
-          uma moldura, uma linha ou um texto e renderize de novo.
+          @if (a.codigo === 'alinhamento-fraco') {
+            Esta versão não pode ser publicada: o alinhamento da leitura é fraco. Inclua no desenho
+            uma moldura, uma linha ou um texto e renderize de novo.
+          } @else {
+            Esta versão não pode ser publicada: {{ a.mensagem }}
+          }
         </app-aviso>
       }
-      @for (a of d.avisos; track $index) {
+      @for (a of ressalvas(); track $index) {
         <app-aviso tipo="warning">{{ a.mensagem }}</app-aviso>
       }
       @if (d.situacao === 'Extraindo') {

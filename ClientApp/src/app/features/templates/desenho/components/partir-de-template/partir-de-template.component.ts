@@ -33,6 +33,8 @@ export class PartirDeTemplateComponent implements OnInit {
   protected readonly erro = signal('');
   protected readonly erroAoListar = signal('');
   protected readonly enviando = signal(false);
+  /** Vale quando a origem recebe o master por arquivo. */
+  protected readonly recuperar = signal(true);
 
   ngOnInit(): void {
     this.listar();
@@ -66,7 +68,7 @@ export class PartirDeTemplateComponent implements OnInit {
       .importarDe(
         this.templateId(),
         origem.id,
-        { revisao: this.revisao() },
+        { revisao: this.revisao(), recuperarConteudo: this.recuperar() },
         new HttpContext().set(SEM_TOAST, true),
       )
       .subscribe({

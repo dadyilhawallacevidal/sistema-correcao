@@ -10,7 +10,9 @@ import {
   ProblemaDesenho,
 } from '@features/templates/models/desenho.model';
 import {
+  FAMILIAS,
   LIMITES,
+  imagensReferenciadas,
   nomeDoElemento,
   totalDeCaracteres,
 } from '@features/templates/desenho/utils/elementos';
@@ -22,9 +24,14 @@ import {
   caixaDoElemento,
   caixasDeTinta,
   distanciaAteCaixa,
+  luminancia,
   questoesDaGrade,
   sobrepoem,
 } from '@features/templates/desenho/utils/geometria';
+
+const COR = /^#[0-9a-fA-F]{6}$/;
+/** Pixels das imagens distintas de um documento. */
+const LIMITE_DE_PIXELS = 30_000_000;
 
 const CIRCULARES = /[●○◯⚪⚫◉◎◍⊙⦿⭕❍]/u;
 
@@ -45,7 +52,37 @@ export function errosDeEsquema(documento: DocumentoDesenho): Record<string, stri
   if (!documento || !Array.isArray(documento.elementos) || !documento.bolha) {
     return { documento: ['Documento inválido.'] };
   }
-  exigir('documento.versaoEsquema', documento.versaoEsquema === 1, 'Use a versão 1.');
+  const versao: number = documento.versaoEsquema;
+  exigir('documento.versaoEsquema', versao === 1 || versao === 2, 'Use a versão 1 ou 2.');
+  const decimal = (caminho: string, v: unknown, minimo: number, maximo: number) =>
+    exigir(
+      caminho,
+      typeof v === 'number' && v >= minimo && v <= maximo && Math.round(v * 100) / 100 === v,
+      `Use de ${minimo} a ${maximo}, com até duas casas.`,
+    );
+  const fundo = documento.pagina?.fundo;
+  if (fundo && fundo.tipo !== 'nenhum') {
+    exigir('documento.pagina.fundo.tipo', ['cor', 'imagem'].includes(fundo.tipo), 'Tipo inválido.');
+    if (fundo.tipo === 'cor') {
+      exigir('documento.pagina.fundo.cor', COR.test(fundo.cor ?? ''), 'Use uma cor #rrggbb.');
+    }
+    if (fundo.tipo === 'imagem') {
+      exigir('documento.pagina.fundo.imagemId', !!fundo.imagemId, 'Escolha a imagem.');
+      decimal('documento.pagina.fundo.opacidade', fundo.opacidade, 0, 0.5);
+    }
+  }
+  const marca = documento.pagina?.marcaDagua;
+  if (marca) {
+    const c = 'documento.pagina.marcaDagua';
+    exigir(`${c}.imagemId`, !!marca.imagemId, 'Escolha a imagem.');
+    decimal(`${c}.opacidade`, marca.opacidade, 0.05, 0.5);
+    inteiro(`${c}.escala`, marca.escala, 10, 100);
+    inteiro(`${c}.rotacao`, marca.rotacao, -90, 90);
+    if (marca.centro) {
+      inteiro(`${c}.centro.x`, marca.centro.x, 0, LARGURA_PAGINA);
+      inteiro(`${c}.centro.y`, marca.centro.y, 0, ALTURA_PAGINA);
+    }
+  }
   exigir(
     'documento.pagina',
     documento.pagina?.largura === LARGURA_PAGINA && documento.pagina?.altura === ALTURA_PAGINA,
@@ -97,6 +134,17 @@ export function errosDeEsquema(documento: DocumentoDesenho): Record<string, stri
           inteiro(c('espessura'), e.espessura, ...LIMITES.espessuraDaBorda);
         }
         texto('texto', e.texto, e.tipo === 'Texto' ? 1 : 0, LIMITES.texto);
+        exigir(c('familia'), FAMILIAS.includes(e.familia ?? 'DejaVu Sans'), 'Família desconhecida.');
+        exigir(c('cor'), COR.test(e.cor ?? '#000000'), 'Use uma cor #rrggbb.');
+        for (const campo of ['negrito', 'italico', 'sublinhado'] as const) {
+          exigir(c(campo), typeof e[campo] === 'boolean', 'Use verdadeiro ou falso.');
+        }
+        break;
+      case 'Imagem':
+        inteiro(c('largura'), e.largura, 1, 10_000);
+        inteiro(c('altura'), e.altura, 1, 10_000);
+        exigir(c('imagemId'), !!e.imagemId, 'Escolha a imagem.');
+        decimal(c('opacidade'), e.opacidade, 0.05, 1);
         break;
       case 'Linha':
         inteiro(c('comprimento'), e.comprimento, LIMITES.minimoDaCaixa);
@@ -159,6 +207,7 @@ export function problemasDoDesenho(
   cadastro: CadastroDoDesenho,
   perfil: PerfilDoDesenho,
   logos: LogosDisponiveis,
+  imagens: readonly { imagemId: string; largura: number; altura: number }[] = [],
 ): ProblemaDesenho[] {
   const problemas: ProblemaDesenho[] = [];
   const apontar = (codigo: string, mensagem: string, elementoId: string | null = null) => {
@@ -218,6 +267,26 @@ export function problemasDoDesenho(
   }
   if (codigo && letras % perfil.porLinha !== 0) {
     apontar('linha-de-codigo-incompleta', 'A última linha do código fica incompleta.', codigo.id);
+  }
+
+  // Só a cor é conferida: o mock não mede os pixels da camada composta.
+  const { fundo, marcaDagua } = documento.pagina;
+  if (fundo?.tipo === 'cor' && luminancia(fundo.cor ?? '#ffffff') < 0.85) {
+    apontar('fundo-escuro', 'O fundo é escuro demais para a leitura.');
+  }
+  const existentes = new Map(imagens.map((i) => [i.imagemId, i]));
+  const ausente = 'A imagem não existe mais neste template.';
+  for (const e of de('Imagem')) {
+    if (!existentes.has(e.imagemId)) apontar('imagem-ausente', ausente, e.id);
+  }
+  const daPagina = [fundo?.tipo === 'imagem' ? fundo.imagemId : null, marcaDagua?.imagemId];
+  if (daPagina.some((id) => id && !existentes.has(id))) apontar('imagem-ausente', ausente);
+  const pixels = imagensReferenciadas(documento).reduce((soma, id) => {
+    const i = existentes.get(id);
+    return soma + (i ? i.largura * i.altura : 0);
+  }, 0);
+  if (pixels > LIMITE_DE_PIXELS) {
+    apontar('imagens-excessivas', 'As imagens do cartão passam de 30 megapixels.');
   }
 
   for (const logo of de('Logo')) {

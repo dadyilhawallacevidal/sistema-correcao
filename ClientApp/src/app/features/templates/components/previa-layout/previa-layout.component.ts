@@ -2,7 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { AvisoComponent } from '@shared/components/aviso';
 import { Marcacao, VisualizadorImagemComponent } from '@shared/components/visualizador-imagem';
 import { LayoutDetalhe, Posicao } from '../../models/templates.model';
-import { impedePublicar } from '../../utils/avisos';
+import { bloqueia } from '../../utils/avisos';
 import { ROTULO_ORIGEM } from '../../utils/rotulos';
 
 const ROTULO_CAMPO = {
@@ -56,10 +56,16 @@ export class PreviaLayoutComponent {
   readonly posicoes = input<Posicao[]>([]);
 
   protected readonly origens = ROTULO_ORIGEM;
-  protected readonly bloqueio = computed(() => {
+  /** Os avisos que impedem publicar este rascunho. */
+  protected readonly bloqueios = computed(() => {
     const d = this.detalhe();
-    return !!d && d.situacao === 'Rascunho' && impedePublicar(d.avisos);
+    return d?.situacao === 'Rascunho' ? d.avisos.filter(bloqueia) : [];
   });
+
+  /** Os demais: o que já aparece como bloqueio não se repete. */
+  protected readonly ressalvas = computed(
+    () => this.detalhe()?.avisos.filter((a) => !this.bloqueios().includes(a)) ?? [],
+  );
 
   protected readonly marcacoes = computed<Marcacao[]>(() => {
     const d = this.detalhe();

@@ -18,6 +18,7 @@
   [conflito]="conflito()"
   [erros]="erros()"
   [versaoGerada]="versaoGerada()"
+  [importacao]="importacao()"
   (tentarNovamente)="carregar()"
   (recarregar)="recarregar()"
   (verVersao)="verVersao($event)"
@@ -64,7 +65,7 @@
   <app-painel-propriedades />
   <app-lista-problemas
     class="inteira"
-    [problemas]="dados()!.problemas"
+    [problemas]="problemas()"
     [logos]="dados()!.logos"
     [salvo]="dados()!.revisao > 0"
     (selecionar)="editor.selecionar($event)"

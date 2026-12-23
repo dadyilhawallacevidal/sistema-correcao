@@ -25,4 +25,18 @@
       }
     </ul>
   }
+  <h3>Imagens</h3>
+  <button
+    type="button"
+    class="btn btn-sm btn-secondary"
+    data-item="imagem"
+    [attr.aria-expanded]="comImagens()"
+    [disabled]="editor.somenteLeitura()"
+    (click)="comImagens.set(!comImagens())"
+  >
+    Imagem…
+  </button>
+  @if (comImagens() && !editor.somenteLeitura()) {
+    <app-imagens-do-template acao="Inserir" (escolhida)="inserirImagem($event)" />
+  }
 </section>

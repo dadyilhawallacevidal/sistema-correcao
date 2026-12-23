@@ -9,6 +9,7 @@ import {
   caixaDaLinha,
   linhasDoTexto,
   letrasDoCabecalho,
+  luminancia,
   numerosDaGrade,
   rotulosDeFlags,
 } from '@features/templates/desenho/utils/geometria';
@@ -17,7 +18,10 @@ import { Tela } from './png.mock';
 export function desenharDesenho(
   documento: DocumentoDesenho,
   perfil: PerfilDoDesenho,
-  { destacar = false } = {},
+  {
+    destacar = false,
+    imagens,
+  }: { destacar?: boolean; imagens?: ReadonlySet<string> } = {},
 ): Uint8Array<ArrayBuffer> {
   const tela = new Tela(documento.pagina.largura / 2, documento.pagina.altura / 2);
   const m = (v: number) => v / 2;
@@ -32,6 +36,25 @@ export function desenharDesenho(
   };
   const barra = (c: Caixa) => caixa({ ...c, y: c.y + c.altura * 0.25, altura: c.altura * 0.5 }, 90);
   const { raio, espessura } = documento.bolha;
+
+  // Sem `imagens`, todas existem (foto de uma versão).
+  const existe = (id: string) => imagens?.has(id) ?? true;
+  const { fundo, marcaDagua, largura: larguraDaPagina, altura: alturaDaPagina } = documento.pagina;
+  const pagina = { x: 0, y: 0, largura: larguraDaPagina, altura: alturaDaPagina };
+  if (fundo?.tipo === 'cor') caixa(pagina, Math.round(255 * luminancia(fundo.cor ?? '#ffffff') ** 0.45));
+  if (fundo?.tipo === 'imagem' && existe(fundo.imagemId!)) caixa(pagina, 235);
+  if (marcaDagua && existe(marcaDagua.imagemId)) {
+    const lado = (larguraDaPagina * marcaDagua.escala) / 100;
+    const { x, y } = marcaDagua.centro ?? { x: larguraDaPagina / 2, y: alturaDaPagina / 2 };
+    caixa({ x: x - lado / 2, y: y - lado / 2, largura: lado, altura: lado }, 225);
+  }
+  if ((fundo && fundo.tipo !== 'nenhum') || marcaDagua) {
+    for (const b of documento.elementos.flatMap((e) => bolhasDoElemento(e, perfil))) {
+      const r = 1.6 * raio + 8;
+      tela.anel(m(b.x), m(b.y), m(r), Math.ceil(m(r)), 255);
+    }
+    for (const e of documento.elementos) if (e.tipo === 'Qr') caixa(e, 255);
+  }
 
   for (const e of documento.elementos) {
     switch (e.tipo) {
@@ -59,7 +82,13 @@ export function desenharDesenho(
       case 'Logo':
         caixa(e, 190);
         break;
-      default:
+      case 'Imagem':
+        if (existe(e.imagemId)) caixa(e, 170);
+        else contorno(e, 3, 150);
+        break;
+      case 'GradeDeQuestoes':
+      case 'QuadroDeFlags':
+      case 'CodigoDeficiencia':
         for (const b of bolhasDoElemento(e, perfil)) {
           tela.anel(m(b.x), m(b.y), m(raio), Math.max(1, m(espessura)), destacar ? 0 : 40);
         }

@@ -1,5 +1,14 @@
 import { HttpContext } from '@angular/common/http';
-import { Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { SEM_TOAST } from '@core/interceptors/contexto';
@@ -17,6 +26,11 @@ import {
   LayoutDetalhe,
   TemplateDetalhe,
 } from '../../../models/templates.model';
+import {
+  ImportacaoRecente,
+  ResumoDaImportacao,
+  resumoDaImportacao,
+} from '../../../services/importacao-recente';
 import { TemplatesService } from '../../../services/templates.service';
 import { usarPodeEditar } from '../../../utils/permissao';
 import { AvisosEditorComponent } from '../../components/avisos-editor';
@@ -29,6 +43,7 @@ import { PartirDeTemplateComponent } from '../../components/partir-de-template';
 import { PreviaDesenhoComponent } from '../../components/previa-desenho';
 import { documentoDeDesenhoNovo } from '../../estado/desenho-novo';
 import { EditorDesenho } from '../../estado/editor-desenho';
+import { ImagensDoEditor } from '../../estado/imagens-do-editor';
 import { DesenhoService } from '../../services/desenho.service';
 import { nomeDoElemento } from '../../utils/elementos';
 
@@ -61,7 +76,7 @@ const SETAS: Record<string, [number, number]> = {
     PartirDeTemplateComponent,
     PreviaDesenhoComponent,
   ],
-  providers: [EditorDesenho],
+  providers: [EditorDesenho, ImagensDoEditor],
   templateUrl: './editor-desenho.component.html',
   styleUrl: './editor-desenho.component.scss',
   host: {
@@ -74,10 +89,12 @@ export class EditorDesenhoComponent {
 
   private readonly templates = inject(TemplatesService);
   private readonly desenhos = inject(DesenhoService);
+  private readonly importacoes = inject(ImportacaoRecente);
   private readonly jobs = inject(JobService);
   private readonly dialogos = inject(DialogoService);
   private readonly toast = inject(ToastService);
   protected readonly editor = inject(EditorDesenho);
+  private readonly imagens = inject(ImagensDoEditor);
   private readonly pagina = viewChild(PaginaDesenhoComponent);
   private readonly podeEscrever = usarPodeEditar();
   /** Geração pedida nesta tela; `null` quando o job foi retomado depois de recarregar. */
@@ -94,6 +111,7 @@ export class EditorDesenhoComponent {
   protected readonly versaoGerada = signal<LayoutDetalhe | null>(null);
   protected readonly previa = signal<Previa | null>(null);
   protected readonly partindo = signal(false);
+  protected readonly importacao = signal<ResumoDaImportacao | null>(null);
   protected readonly podeReprocessar = this.podeEscrever;
 
   protected readonly descricao = computed(() => {
@@ -114,8 +132,31 @@ export class EditorDesenhoComponent {
       ? ''
       : 'Somente leitura: só o administrador do cliente, sem escopo de unidade, altera o desenho.';
   });
+  /**
+   * Os do rascunho salvo mais as referências que desfazer e refazer trouxeram de volta a uma
+   * imagem já apagada: o servidor só as veria depois de salvar.
+   */
+  protected readonly problemas = computed(() => {
+    const salvos = this.dados()?.problemas ?? [];
+    const { elementos, pagina } = this.editor.documento();
+    const { fundo, marcaDagua } = pagina;
+    const referencias = [
+      ...elementos.flatMap((e) => (e.tipo === 'Imagem' ? [{ id: e.imagemId, de: e.id }] : [])),
+      ...(fundo?.tipo === 'imagem' ? [{ id: fundo.imagemId!, de: null }] : []),
+      ...(marcaDagua ? [{ id: marcaDagua.imagemId, de: null }] : []),
+    ];
+    const locais = referencias
+      .filter((r) => this.imagens.ausente(r.id))
+      .map((r) => ({
+        codigo: 'imagem-ausente',
+        mensagem: 'A imagem não existe mais neste template.',
+        elementoId: r.de as string | null,
+      }))
+      .filter((l) => !salvos.some((p) => p.codigo === l.codigo && p.elementoId === l.elementoId));
+    return [...salvos, ...locais];
+  });
   protected readonly destacados = computed(
-    () => new Set((this.dados()?.problemas ?? []).flatMap((p) => p.elementoId ?? [])),
+    () => new Set(this.problemas().flatMap((p) => p.elementoId ?? [])),
   );
 
   constructor() {
@@ -133,6 +174,7 @@ export class EditorDesenhoComponent {
     this.limparAvisos();
     this.previa.set(null);
     this.partindo.set(false);
+    this.importacao.set(this.importacoes.retirar(id));
     this.jobId.set(null);
     this.aceito = null;
     this.gerando.set(false);
@@ -152,6 +194,7 @@ export class EditorDesenhoComponent {
         this.editor.carregar(
           novo && !this.motivoDeLeitura() ? documentoDeDesenhoNovo() : desenho.documento,
         );
+        this.imagens.carregar(id);
         if (template.origemMaster === 'Desenho') this.retomar();
       },
       error: (erro) => this.erroAoCarregar.set(lerProblema(erro).title),
@@ -191,6 +234,8 @@ export class EditorDesenhoComponent {
       );
       this.dados.set(salvo);
       this.editor.marcarSalvo(documento);
+      // "Em uso" vem do desenho salvo.
+      this.imagens.recarregar();
       this.toast.sucesso('Rascunho salvo.');
       return true;
     } catch (erro) {
@@ -218,11 +263,7 @@ export class EditorDesenhoComponent {
     this.gerando.set(true);
     try {
       const aceito = await firstValueFrom(
-        this.desenhos.renderizar(
-          this.id(),
-          { revisao: this.dados()!.revisao, motivo },
-          semToast(),
-        ),
+        this.desenhos.renderizar(this.id(), { revisao: this.dados()!.revisao, motivo }, semToast()),
       );
       this.aceito = aceito;
       this.jobId.set(aceito.jobId);
@@ -287,6 +328,8 @@ export class EditorDesenhoComponent {
     this.dados.set(resposta);
     this.editor.perfil.set(resposta.perfil);
     this.editor.substituir(resposta.documento);
+    this.importacao.set(resumoDaImportacao(resposta));
+    this.imagens.carregar(this.id());
     this.toast.sucesso('Desenho copiado. Confira os problemas antes de renderizar.');
   }
 

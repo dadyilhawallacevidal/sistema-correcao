@@ -124,6 +124,18 @@ describe('EditorDesenhoComponent', () => {
     expect(editor.documento().elementos).toEqual([]);
   });
 
+  it('reports a deleted picture that redo brings back', async () => {
+    await abrir();
+    await assentar();
+    editor.definirFundo({ tipo: 'imagem', imagemId: 'apagada', opacidade: 0.3 });
+    editor.desfazer();
+    await atualizar(fixture);
+    expect(textoDe(fixture)).not.toContain('A imagem não existe mais');
+    editor.refazer();
+    await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('A imagem não existe mais neste template.');
+  });
+
   it('saves the draft and finds the components again when reopened', async () => {
     await abrir();
     const antes = editor.documento().elementos.length;

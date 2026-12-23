@@ -12,6 +12,52 @@
       aria-label="Página do cartão"
     >
       <rect class="fundo" x="0" y="0" width="2480" height="3508" />
+      <g class="camada" aria-hidden="true">
+        @if (camada().cor; as cor) {
+          <rect data-camada="cor" x="0" y="0" width="2480" height="3508" [style.fill]="cor" />
+        }
+        @if (camada().fundo; as f) {
+          @if (f.href) {
+            <image
+              data-camada="fundo"
+              x="0"
+              y="0"
+              width="2480"
+              height="3508"
+              preserveAspectRatio="xMidYMid slice"
+              [attr.href]="f.href"
+              [attr.opacity]="f.opacidade"
+            />
+          }
+        }
+        @if (camada().marca; as m) {
+          @if (m.href) {
+            <image
+              data-camada="marca"
+              preserveAspectRatio="none"
+              [attr.href]="m.href"
+              [attr.x]="m.x"
+              [attr.y]="m.y"
+              [attr.width]="m.largura"
+              [attr.height]="m.altura"
+              [attr.opacity]="m.opacidade"
+              [attr.transform]="m.giro"
+            />
+          }
+        }
+        @for (d of camada().discos; track $index) {
+          <circle class="limpeza" [attr.cx]="d.x" [attr.cy]="d.y" [attr.r]="d.raio" />
+        }
+        @for (r of camada().regioes; track $index) {
+          <rect
+            class="limpeza"
+            [attr.x]="r.x"
+            [attr.y]="r.y"
+            [attr.width]="r.largura"
+            [attr.height]="r.altura"
+          />
+        }
+      </g>
       @for (d of elementos(); track d.elemento.id) {
         <g
           class="elemento"
@@ -38,6 +84,36 @@
             [attr.width]="d.caixa.largura"
             [attr.height]="d.caixa.altura"
           />
+          @for (i of d.imagens; track $index) {
+            @if (urls()[i.imagemId]; as href) {
+              <image
+                [attr.href]="href"
+                [attr.x]="i.x"
+                [attr.y]="i.y"
+                [attr.width]="i.largura"
+                [attr.height]="i.altura"
+                [attr.opacity]="i.opacidade"
+                [attr.preserveAspectRatio]="i.proporcao"
+              />
+            } @else {
+              <rect
+                class="logo"
+                [attr.x]="i.x"
+                [attr.y]="i.y"
+                [attr.width]="i.largura"
+                [attr.height]="i.altura"
+              />
+              <text
+                class="guia"
+                text-anchor="middle"
+                font-size="40"
+                [attr.x]="i.x + i.largura / 2"
+                [attr.y]="i.y + i.altura / 2"
+              >
+                Imagem
+              </text>
+            }
+          }
           @for (r of d.retangulos; track $index) {
             <rect
               [attr.class]="r.classe"
@@ -64,6 +140,10 @@
               [attr.font-size]="t.corpo"
               [attr.text-anchor]="t.ancora"
               [attr.font-weight]="t.negrito ? 700 : 400"
+              [attr.font-style]="t.italico ? 'italic' : null"
+              [attr.text-decoration]="t.sublinhado ? 'underline' : null"
+              [style.font-family]="t.familia"
+              [style.fill]="t.cor"
             >
               {{ t.texto }}
             </text>

@@ -9,8 +9,17 @@
     }
     <p class="muted">
       Com desenho, ele é copiado; sem desenho, o layout publicado é convertido (marcado como
-      "importado", sem textos nem logos).
+      "importado").
     </p>
+    <label class="recuperar">
+      <input
+        type="checkbox"
+        data-teste="recuperar"
+        [checked]="recuperar()"
+        (change)="recuperar.set($any($event.target).checked)"
+      />
+      Recuperar textos e imagens do cartão (quando o master é um arquivo)
+    </label>
     @if (erroAoListar()) {
       <app-aviso tipo="danger">
         {{ erroAoListar() }}

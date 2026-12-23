@@ -1,3 +1,4 @@
+import { DocumentoDesenho } from '../../models/desenho.model';
 import {
   Bolha,
   ElementoGradeDeQuestoes,
@@ -9,6 +10,7 @@ import {
   bolhasDoElemento,
   caixaDoElemento,
   caixasDeTinta,
+  LARGURA_DO_CARACTERE,
   encaixar,
   letrasDoCabecalho,
   linhasDoTexto,
@@ -19,7 +21,11 @@ import {
   quebrarTexto,
   rotulosDeFlags,
   totalDeQuestoes,
+  limpeza,
+  caixaDaMarca,
 } from './geometria';
+import familias from '../../../../../assets/familias-de-fonte.json';
+import { ESTILO_PADRAO, FAMILIAS } from './elementos';
 
 const bolha: Bolha = { raio: 23, espessura: 3 };
 const perfil: PerfilDoDesenho = {
@@ -168,5 +174,99 @@ describe('geometria', () => {
     expect(c.x).toBeCloseTo(306 - 4.9 * 23);
     expect(c.x + c.largura).toBe(306 + 561 + 3 * 84 + 23);
     expect(c.y + c.altura).toBe(2074 + 19 * 85 + 23);
+  });
+});
+
+describe('text style', () => {
+  const texto = (extra: Record<string, unknown> = {}) => ({
+    ...{ id: 't', tipo: 'Texto' as const, x: 100, y: 100, largura: 800, altura: 300 },
+    ...{ texto: 'Cartão de respostas', tamanhoFonte: 12, alinhamento: 'esquerda' as const },
+    ...ESTILO_PADRAO,
+    ...extra,
+  });
+
+  it('offers exactly the closed list of families shared with the server', () => {
+    expect(FAMILIAS).toEqual(familias);
+    expect(Object.keys(LARGURA_DO_CARACTERE)).toEqual(familias);
+    expect(FAMILIAS).toHaveLength(6);
+  });
+
+  it('estimates the width by family and weight', () => {
+    const larguraDe = (extra: Record<string, unknown>) =>
+      linhasDoTexto(texto(extra)).linhas[0].caixa.largura;
+    expect(larguraDe({ familia: 'Liberation Serif' })).toBeLessThan(larguraDe({}));
+    expect(larguraDe({ negrito: true })).toBeGreaterThan(larguraDe({}));
+  });
+
+  it('counts the underline as ink and ignores almost white text', () => {
+    const altura = (extra: Record<string, unknown>) =>
+      caixasDeTinta(texto(extra), bolha)[0].altura;
+    expect(altura({ sublinhado: true })).toBeGreaterThan(altura({}));
+    expect(caixasDeTinta(texto({ cor: '#fafafa' }), bolha)).toEqual([]);
+    const caixa = { ...texto({ cor: '#ffffff' }), tipo: 'CaixaDeTexto' as const, espessura: 3 };
+    expect(caixasDeTinta(caixa, bolha).map((t) => t.tipo)).toEqual(Array(4).fill('borda'));
+  });
+});
+
+describe('image and page layer', () => {
+  const perfil = { flags: [], letrasCodigo: '', porLinha: 5 };
+  const imagem = {
+    id: 'img',
+    tipo: 'Imagem' as const,
+    x: 10,
+    y: 20,
+    largura: 400,
+    altura: 200,
+    imagemId: 'a',
+    opacidade: 1,
+    manterProporcao: true,
+  };
+  const bolha = { raio: 23, espessura: 3 };
+
+  it('treats the image as ink and a box, never as bubbles', () => {
+    expect(bolhasDoElemento(imagem, perfil)).toEqual([]);
+    expect(caixasDeTinta(imagem, bolha).map((t) => t.tipo)).toEqual(['imagem']);
+    expect(caixaDoElemento(imagem, bolha, perfil)).toEqual({
+      x: 10,
+      y: 20,
+      largura: 400,
+      altura: 200,
+    });
+  });
+
+  it('cleans under bubbles and the QR only with a background or a watermark', () => {
+    const documento: DocumentoDesenho = {
+      versaoEsquema: 2,
+      pagina: { largura: 2480, altura: 3508 },
+      bolha,
+      elementos: [
+        {
+          id: 'f',
+          tipo: 'QuadroDeFlags' as const,
+          x: 200,
+          y: 900,
+          passoY: 70,
+          larguraRotulo: 300,
+          itens: [{ nome: 'faltou', rotulo: 'Faltou' }],
+        },
+        { id: 'qr', tipo: 'Qr' as const, x: 100, y: 100, largura: 250, altura: 250 },
+      ],
+    };
+    expect(limpeza(documento, perfil)).toEqual({ discos: [], regioes: [] });
+    const comCor = {
+      ...documento,
+      pagina: { ...documento.pagina, fundo: { tipo: 'cor' as const, cor: '#eeeeee' } },
+    };
+    expect(limpeza(comCor, perfil)).toEqual({
+      discos: [{ x: 200, y: 900, raio: 1.6 * 23 + 8 }],
+      regioes: [{ x: 100, y: 100, largura: 250, altura: 250 }],
+    });
+  });
+
+  it('sizes the watermark by the page width, centred by default', () => {
+    const marca = { imagemId: 'a', opacidade: 0.15, escala: 50, rotacao: 0 };
+    expect(caixaDaMarca(marca, { largura: 2480, altura: 3508 }, { largura: 200, altura: 100 })).toEqual(
+      { x: 620, y: 1444, largura: 1240, altura: 620 },
+    );
   });
 });

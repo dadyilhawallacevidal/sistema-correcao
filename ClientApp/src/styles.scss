@@ -1,4 +1,53 @@
+@use 'sass:list';
+
 /* Tokens do esboço (docs/esboco-frontend/assets/estilo.css). */
+/*
+ * Fontes do cartão: os mesmos arquivos que o servidor usa para desenhar o master, entregues por
+ * ele em `/fontes` (no `ng serve`, pelo proxy). Sem rede externa e sem arquivo no repositório.
+ */
+$fontes-do-cartao: (
+  'DejaVu Sans': ('DejaVuSans', 'DejaVuSans-Bold', 'DejaVuSans-Oblique', 'DejaVuSans-BoldOblique'),
+  'DejaVu Serif': ('DejaVuSerif', 'DejaVuSerif-Bold', 'DejaVuSerif-Italic', 'DejaVuSerif-BoldItalic'),
+  'DejaVu Sans Mono': (
+    'DejaVuSansMono',
+    'DejaVuSansMono-Bold',
+    'DejaVuSansMono-Oblique',
+    'DejaVuSansMono-BoldOblique',
+  ),
+  'Liberation Sans': (
+    'LiberationSans-Regular',
+    'LiberationSans-Bold',
+    'LiberationSans-Italic',
+    'LiberationSans-BoldItalic',
+  ),
+  'Liberation Serif': (
+    'LiberationSerif-Regular',
+    'LiberationSerif-Bold',
+    'LiberationSerif-Italic',
+    'LiberationSerif-BoldItalic',
+  ),
+  'Liberation Mono': (
+    'LiberationMono-Regular',
+    'LiberationMono-Bold',
+    'LiberationMono-Italic',
+    'LiberationMono-BoldItalic',
+  ),
+);
+// Na ordem das listas: regular, negrito, itálico, negrito itálico.
+$variantes: (400 normal, 700 normal, 400 italic, 700 italic);
+
+@each $familia, $arquivos in $fontes-do-cartao {
+  @for $i from 1 through 4 {
+    @font-face {
+      font-family: 'SC #{$familia}';
+      font-weight: list.nth(list.nth($variantes, $i), 1);
+      font-style: list.nth(list.nth($variantes, $i), 2);
+      font-display: swap;
+      src: url('/fontes/#{list.nth($arquivos, $i)}.ttf') format('truetype');
+    }
+  }
+}
+
 :root {
   --font-ui: 'Poppins', 'Segoe UI', system-ui, sans-serif;
   --font-body: 'Inter', 'Segoe UI', system-ui, sans-serif;

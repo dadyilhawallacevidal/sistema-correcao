@@ -1,7 +1,9 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AvisoComponent } from '@shared/components/aviso';
 import { LayoutDetalhe } from '../../../models/templates.model';
+import { ResumoDaImportacao } from '../../../services/importacao-recente';
+import { bloqueia } from '../../../utils/avisos';
 import { EditorDesenho } from '../../estado/editor-desenho';
 
 /**
@@ -22,9 +24,12 @@ export class AvisosEditorComponent {
   readonly conflito = input(false);
   readonly erros = input<string[]>([]);
   readonly versaoGerada = input<LayoutDetalhe | null>(null);
+  /** O que a última cópia ou importação trouxe. */
+  readonly importacao = input<ResumoDaImportacao | null>(null);
   readonly tentarNovamente = output<void>();
   readonly recarregar = output<void>();
   readonly verVersao = output<LayoutDetalhe>();
 
   protected readonly editor = inject(EditorDesenho);
+  protected readonly bloqueios = computed(() => this.versaoGerada()?.avisos.filter(bloqueia) ?? []);
 }

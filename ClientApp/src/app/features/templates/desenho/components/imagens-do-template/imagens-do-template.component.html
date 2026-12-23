@@ -1,0 +1,48 @@
+<div aria-label="Imagens do template" role="group">
+  @if (!editor.somenteLeitura()) {
+    <app-envio-de-imagem (enviada)="escolhida.emit($event)" />
+  }
+  @if (erro() || imagens.erro()) {
+    <app-aviso tipo="danger">{{ erro() || imagens.erro() }}</app-aviso>
+  }
+  <ul>
+    @for (i of itens(); track i.imagem.imagemId) {
+      <li [attr.data-imagem]="i.imagem.imagemId">
+        @if (i.url) {
+          <img [src]="i.url" alt="" />
+        }
+        <small>
+          {{ i.descricao }}
+          @if (i.emUso) {
+            · em uso
+          }
+        </small>
+        <span class="acoes">
+          <button
+            type="button"
+            class="btn btn-sm btn-secondary"
+            [disabled]="editor.somenteLeitura()"
+            (click)="escolhida.emit(i.imagem)"
+          >
+            {{ acao() }}
+          </button>
+          @if (!editor.somenteLeitura()) {
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost"
+              [disabled]="i.emUso"
+              [attr.title]="i.emUso ? 'Usada no desenho: remova-a antes de apagar.' : null"
+              (click)="apagar(i.imagem.imagemId)"
+            >
+              Apagar
+            </button>
+          }
+        </span>
+      </li>
+    } @empty {
+      <li>
+        <small>{{ imagens.lista() ? 'Nenhuma imagem enviada.' : 'Carregando…' }}</small>
+      </li>
+    }
+  </ul>
+</div>
