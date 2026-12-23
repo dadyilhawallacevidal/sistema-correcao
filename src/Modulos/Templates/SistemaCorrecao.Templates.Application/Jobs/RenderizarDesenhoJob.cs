@@ -76,7 +76,10 @@ public sealed class RenderizarDesenhoJob(
         var documento = await DesenhoDaVersaoHelper.LerAsync(armazenamento, cliente, template.PublicId, layout.Versao, ct)
             ?? throw new FalhaPermanenteException("A cópia do desenho desta versão não foi encontrada.");
         var logos = await LogosAsync(documento, cliente, template.PublicId, layout.Versao, ct);
-        var perfil = template.PerfilEfetivo();
+        // O perfil que passou nas regras ao renderizar, não o do cadastro de agora: se ele mudou, a publicação recusa.
+        var perfil = await DesenhoDaVersaoHelper.LerPerfilAsync(
+            armazenamento, cliente, template.PublicId, layout.Versao, ct)
+            ?? throw new FalhaPermanenteException("A cópia do desenho desta versão não foi encontrada.");
         await contexto.DefinirTotalAsync(Passos, ct);
 
         var master = desenhista.Desenhar(documento, perfil, logos);

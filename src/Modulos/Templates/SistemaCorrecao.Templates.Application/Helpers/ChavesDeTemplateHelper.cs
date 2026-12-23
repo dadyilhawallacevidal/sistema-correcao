@@ -17,6 +17,9 @@ public static class ChavesDeTemplateHelper
     /// <summary>Foto do desenho usada na geração (torna o job repetível).</summary>
     public static string Desenho(Guid cliente, Guid template, int versao) => DaVersao(cliente, template, versao, "desenho.json");
 
+    /// <summary>Foto do perfil validado ao renderizar: o cadastro pode mudar antes de o job rodar.</summary>
+    public static string Perfil(Guid cliente, Guid template, int versao) => DaVersao(cliente, template, versao, "perfil.json");
+
     public static string MasterDaVersao(Guid cliente, Guid template, int versao)
         => DaVersao(cliente, template, versao, "master.png");
 
