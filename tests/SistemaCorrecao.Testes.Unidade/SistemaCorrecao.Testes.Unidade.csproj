@@ -12,6 +12,13 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="NSubstitute" />
   </ItemGroup>
+  <!-- Runtime nativo do OpenCV do motor OMR (testes que desenham e leem cartões), como na Api. -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <PackageReference Include="OpenCvSharp4.official.runtime.linux-x64" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <PackageReference Include="OpenCvSharp4.runtime.win" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Modulos\Identidade\SistemaCorrecao.Identidade.Application\SistemaCorrecao.Identidade.Application.csproj" />
     <ProjectReference Include="..\..\src\Modulos\Identidade\SistemaCorrecao.Identidade.Infra\SistemaCorrecao.Identidade.Infra.csproj" />

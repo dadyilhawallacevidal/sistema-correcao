@@ -3,8 +3,14 @@
     <RootNamespace>SistemaCorrecao.Templates.Infra</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../../Comum/Fontes/FontesDejaVu.cs" Link="Fontes/FontesDejaVu.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="SkiaSharp" />
     <ProjectReference Include="../SistemaCorrecao.Templates.Application/SistemaCorrecao.Templates.Application.csproj" />
+    <!-- Logos do cliente e da empresa para o desenho do master. -->
+    <ProjectReference Include="../../Tenancy/SistemaCorrecao.Tenancy.Contracts/SistemaCorrecao.Tenancy.Contracts.csproj" />
     <ProjectReference Include="../../../SistemaCorrecao.Infra.Dados/SistemaCorrecao.Infra.Dados.csproj" />
     <ProjectReference Include="../../../SistemaCorrecao.Compartilhado.Web/SistemaCorrecao.Compartilhado.Web.csproj" />
     <ProjectReference Include="../../../../externos/omr-engine/src/OmrEngine/OmrEngine.csproj" />

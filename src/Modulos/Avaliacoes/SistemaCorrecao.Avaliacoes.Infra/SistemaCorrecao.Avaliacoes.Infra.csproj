@@ -3,6 +3,9 @@
     <RootNamespace>SistemaCorrecao.Avaliacoes.Infra</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../../Comum/Fontes/FontesDejaVu.cs" Link="Fontes/FontesDejaVu.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="ZXing.Net" />
