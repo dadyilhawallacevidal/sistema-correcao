@@ -11,6 +11,7 @@ using SistemaCorrecao.Templates.Application.Services;
 using SistemaCorrecao.Templates.Application.Validators;
 using SistemaCorrecao.Templates.Contracts;
 using SistemaCorrecao.Templates.Domain;
+using SistemaCorrecao.Templates.Infra.Desenho;
 using SistemaCorrecao.Templates.Infra.Motor;
 using SistemaCorrecao.Templates.Infra.Persistencia;
 
@@ -28,6 +29,10 @@ public static class RegistroTemplates
         services.AddScoped<IVersaoLayoutRepositorio, VersaoLayoutRepositorio>();
         services.AddScoped<ICalibracaoRepositorio, CalibracaoRepositorio>();
         services.AddScoped<IPosicaoRepositorio, PosicaoRepositorio>();
+        services.AddScoped<IDesenhoLayoutRepositorio, DesenhoLayoutRepositorio>();
+        services.AddSingleton<IDesenhistaDeMaster, DesenhistaDeMaster>();
+        services.AddSingleton<IMotorDeDesenho, MotorDoDesenho>();
+        services.AddScoped<ILogosDoCliente, LogosDoCliente>();
         services.AddSingleton<IMotorDeLayout, MotorDeLayout>();
         services.AddSingleton<IOrigemDosMasters, OrigemDosMasters>();
 
@@ -36,15 +41,21 @@ public static class RegistroTemplates
         services.AddScoped<ILayoutService, LayoutService>();
         services.AddScoped<ICalibracaoService, CalibracaoService>();
         services.AddScoped<IPosicaoService, PosicaoService>();
+        services.AddScoped<IDesenhoService, DesenhoService>();
         services.AddScoped<ICargaInicialService, CargaInicialService>();
         services.AddScoped<IConsultaTemplates, ConsultaTemplates>();
         services.AdicionarJob<ExtrairLayoutParametros, ExtrairLayoutJob>(TipoJob.ExtrairLayout, Perfil.AdminCliente);
+        services.AdicionarJob<RenderizarDesenhoParametros, RenderizarDesenhoJob>(
+            TipoJob.RenderizarDesenho, Perfil.AdminCliente);
 
         services.AddSingleton<IValidator<FiltroTemplatesRequest>, FiltroTemplatesRequestValidator>();
         services.AddSingleton<IValidator<SalvarTemplateRequest>, SalvarTemplateRequestValidator>();
         services.AddSingleton<IValidator<ExtrairLayoutRequest>, ExtrairLayoutRequestValidator>();
         services.AddSingleton<IValidator<SalvarCalibracaoRequest>, SalvarCalibracaoRequestValidator>();
         services.AddSingleton<IValidator<SalvarPosicoesRequest>, SalvarPosicoesRequestValidator>();
+        services.AddSingleton<IValidator<SalvarDesenhoRequest>, SalvarDesenhoRequestValidator>();
+        services.AddSingleton<IValidator<RenderizarDesenhoRequest>, RenderizarDesenhoRequestValidator>();
+        services.AddSingleton<IValidator<ImportarDesenhoRequest>, ImportarDesenhoRequestValidator>();
 
         return services;
     }

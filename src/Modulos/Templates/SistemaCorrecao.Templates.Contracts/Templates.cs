@@ -21,7 +21,10 @@ public sealed record SalvarTemplateRequest(
     string? Nome,
     int? QtdQuestoes,
     int? QtdAlternativas,
-    string? VersaoTxt);
+    string? VersaoTxt,
+    string? OrigemMaster = null,
+    int? QtdFlags = null,
+    int? QtdCodigoDeficiencia = null);
 
 public sealed record TemplateResumoResponse(
     Guid Id,
@@ -35,7 +38,11 @@ public sealed record TemplateResumoResponse(
     bool TemMaster,
     int? VersaoLayoutPublicada,
     DateTime CriadoEm,
-    DateTime AtualizadoEm);
+    DateTime AtualizadoEm,
+    string OrigemMaster,
+    bool TemDesenho,
+    int? QtdFlags,
+    int? QtdCodigoDeficiencia);
 
 public sealed record LayoutPublicadoResponse(Guid Id, int Versao);
 
@@ -54,7 +61,11 @@ public sealed record TemplateResponse(
     int CalibracaoVersao,
     IReadOnlyList<PosicaoResponse> Posicoes,
     DateTime CriadoEm,
-    DateTime AtualizadoEm);
+    DateTime AtualizadoEm,
+    string OrigemMaster,
+    bool TemDesenho,
+    int? QtdFlags,
+    int? QtdCodigoDeficiencia);
 
 public sealed record SituacaoTemplateResponse(Guid Id, SituacaoTemplate Situacao);
 

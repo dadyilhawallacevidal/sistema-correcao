@@ -24,6 +24,7 @@ public sealed class PosicaoService(
     {
         var template = await acesso.ObterAsync(templateId, ct);
         acesso.ExigirEscrita();
+        template.ExigirOrigem(OrigemDoMaster.Arquivo);
         var referencia = await layouts.DeReferenciaAsync(template.Id, ct);
         var informadas = request.Posicoes!.Select(p => p.ToDomain()).ToList();
 

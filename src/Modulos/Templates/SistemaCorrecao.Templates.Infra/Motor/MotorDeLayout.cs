@@ -26,6 +26,18 @@ public sealed class MotorDeLayout : IMotorDeLayout
             opcoes = opcoes with { MinimoAlternativas = pedido.MinimoAlternativas };
         }
 
+        // A versão do txt dá só os nomes: as quantidades cadastradas mandam (flags e código de deficiência).
+        var perfil = PerfilDeVersao.PerfilEfetivo(pedido.VersaoTxt, pedido.QtdFlags, pedido.QtdCodigoDeficiencia);
+        if (pedido.QtdFlags is not null)
+        {
+            opcoes = opcoes with { NomesFlags = perfil.Flags };
+        }
+
+        if (pedido.QtdCodigoDeficiencia is not null)
+        {
+            opcoes = opcoes with { LetrasCodigoDeficiencia = perfil.LetrasCodigo };
+        }
+
         opcoes = opcoes with { MinimoAlternativas = Math.Min(opcoes.MinimoAlternativas, pedido.QtdAlternativas) };
         if (pedido.MinimoLinhasPorColuna > 0)
         {

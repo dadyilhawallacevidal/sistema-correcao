@@ -224,9 +224,12 @@ public sealed class VersaoLayout : EntidadeDeTenant
         Consistente = true;
     }
 
-    /// <summary>Rascunho cuja geometria não é a do master atual do template.</summary>
+    /// <summary>
+    /// Rascunho cuja geometria não é a do master atual do template. O desenhado nunca é: ele leva o próprio master, que
+    /// só passa a ser o do template na publicação.
+    /// </summary>
     public bool SuperadoPeloMaster(Template template)
-        => Situacao == SituacaoLayout.Rascunho && MasterHash != template.MasterHash;
+        => Situacao == SituacaoLayout.Rascunho && Origem != OrigemLayout.Desenho && MasterHash != template.MasterHash;
 
     /// <summary>A trava da única publicada de um template ativo é da aplicação (depende do template).</summary>
     public void Arquivar()

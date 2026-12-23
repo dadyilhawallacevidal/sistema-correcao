@@ -51,7 +51,8 @@ public sealed class DesenhoLayout : EntidadeDeTenant
         Revisao++;
     }
 
-    private void ExigirRevisao(int revisaoEsperada)
+    /// <summary>409 <c>conflito</c> quando o desenho mudou desde a leitura (0 = ainda não há desenho).</summary>
+    public void ExigirRevisao(int revisaoEsperada)
     {
         if (revisaoEsperada != Revisao)
         {
