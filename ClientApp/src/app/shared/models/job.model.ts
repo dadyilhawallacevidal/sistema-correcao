@@ -12,7 +12,8 @@ export type TipoJob =
   | 'GerarListaPresenca'
   | 'ProcessarLote'
   | 'LerCartao'
-  | 'CorrigirSimulado';
+  | 'CorrigirSimulado'
+  | 'RenderizarDesenho';
 
 export const NOME_JOB: Record<TipoJob, string> = {
   ValidarImportacao: 'Validação da importação',
@@ -23,6 +24,7 @@ export const NOME_JOB: Record<TipoJob, string> = {
   ProcessarLote: 'Processamento do lote',
   LerCartao: 'Leitura de cartão',
   CorrigirSimulado: 'Correção do simulado',
+  RenderizarDesenho: 'Geração do cartão desenhado',
 };
 
 export interface ReferenciaJob {

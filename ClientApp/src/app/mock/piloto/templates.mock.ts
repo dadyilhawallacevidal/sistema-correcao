@@ -310,6 +310,14 @@ const CONJUNTO_DO_CLIENTE: Record<string, ConjuntoCargaInicial> = {
   [IDS.meriti]: 'sjm',
 };
 
+/** Cadastro de um template com master enviado por arquivo. */
+const SEM_DESENHO = {
+  origemMaster: 'Arquivo',
+  temDesenho: false,
+  qtdFlags: null,
+  qtdCodigoDeficiencia: null,
+} as const;
+
 const posicoesPadrao = (qr: Regiao): Posicao[] => [
   { campo: 'Qr', ...qr },
   { campo: 'Nome', x: 700, y: 180, largura: 1600, altura: 70, tamanhoFonte: 11 },
@@ -336,11 +344,15 @@ const layoutNovo = (
   divergencias: [],
   qr: { ...QR_PADRAO },
   publicadoEm: null,
+  avisos: [],
+  importado: false,
+  posicoes: null,
   ...dados,
 });
 
 function semear(): EstadoTemplates {
   const objetiva44: TemplateMock = {
+    ...SEM_DESENHO,
     clienteId: TENANT_PILOTO,
     id: IDS_PILOTO.template44,
     tipo: 'Prova',
@@ -363,6 +375,7 @@ function semear(): EstadoTemplates {
     templates: [
       objetiva44,
       {
+        ...SEM_DESENHO,
         clienteId: TENANT_PILOTO,
         id: '0193f5a0-0000-7000-a000-000000002002',
         tipo: 'Prova',
@@ -655,6 +668,7 @@ function cargaInicial(p: Pedido) {
     const temMaster = !semMaster.includes(m.codigoQr);
     const layoutId = novoId();
     const template: TemplateMock = {
+      ...SEM_DESENHO,
       ...m,
       clienteId: p.ator.clienteId,
       id: novoId(),
@@ -751,6 +765,7 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
         escrever(p);
         const payload = validarTemplate(p, p.corpo, null);
         const template: TemplateMock = {
+          ...SEM_DESENHO,
           ...payload,
           versaoTxt: payload.versaoTxt ?? null,
           clienteId: p.ator.clienteId,

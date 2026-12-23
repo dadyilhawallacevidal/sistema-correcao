@@ -3,6 +3,7 @@ import { SituacaoLayout, SituacaoTemplate } from '@shared/models/estados.model';
 import { JobAceito } from '@shared/models/job.model';
 import { ParametrosListagem } from '@shared/models/pagina.model';
 import { TemplateRef } from '@shared/models/referencias.model';
+import { AvisoDeLayout } from './desenho.model';
 
 export type { SituacaoLayout, SituacaoTemplate };
 
@@ -20,8 +21,19 @@ export const VERSOES_TXT: VersaoTxt[] = [
   'questionario-1.0',
 ];
 
+export type OrigemMaster = 'Arquivo' | 'Desenho';
+
+/** Campos do editor de layout em `GET /templates` e `GET /templates/{id}`. */
+export interface CartaoDoTemplate {
+  origemMaster: OrigemMaster;
+  temDesenho: boolean;
+  /** Sem valor = padrão da versão do .txt. */
+  qtdFlags: number | null;
+  qtdCodigoDeficiencia: number | null;
+}
+
 /** Linha de `GET /templates`. */
-export interface Template extends TemplateRef {
+export interface Template extends TemplateRef, CartaoDoTemplate {
   tipo: TipoTemplate;
   versaoTxt: VersaoTxt | null;
   temMaster: boolean;
@@ -44,7 +56,7 @@ export interface Posicao {
 }
 
 /** `GET /templates/{id}`. */
-export interface TemplateDetalhe extends TemplateRef {
+export interface TemplateDetalhe extends TemplateRef, CartaoDoTemplate {
   tipo: TipoTemplate;
   versaoTxt: VersaoTxt | null;
   temMaster: boolean;
@@ -64,6 +76,12 @@ export interface TemplatePayload {
   qtdQuestoes: number;
   qtdAlternativas: number;
   versaoTxt?: VersaoTxt | null;
+  /** Omitido no `POST` = `Arquivo`; no `PUT` = mantém. */
+  origemMaster?: OrigemMaster;
+  /** 0..8. */
+  qtdFlags?: number | null;
+  /** 0..12, múltiplo do número por linha da versão. */
+  qtdCodigoDeficiencia?: number | null;
 }
 
 export interface FiltroTemplates extends ParametrosListagem {
@@ -86,7 +104,7 @@ export interface MasterEnviado {
 
 /* ---------- layout ---------- */
 
-export type OrigemLayout = 'Extracao' | 'CargaInicial';
+export type OrigemLayout = 'Extracao' | 'CargaInicial' | 'Desenho';
 
 export interface Regiao {
   x: number;
@@ -138,6 +156,10 @@ export interface LayoutDetalhe {
   divergencias: string[];
   qr: Regiao;
   publicadoEm: string | null;
+  avisos: AvisoDeLayout[];
+  importado: boolean;
+  /** As da versão desenhada; `null` nas demais. */
+  posicoes: Posicao[] | null;
 }
 
 /** Largura, em pixels, do PNG de `.../previa`. */
