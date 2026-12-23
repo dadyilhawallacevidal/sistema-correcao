@@ -32,7 +32,9 @@ Citações no formato `caminho:símbolo`, conferidas por busca no código (`sist
 - **Decision**: mesmas fontes DejaVu dos PDFs. `FontesDejaVu`
   (`src/Modulos/Avaliacoes/SistemaCorrecao.Avaliacoes.Infra/Documentos/FontesDejaVu.cs:FontesDejaVu`) é
   interna ao Avaliacoes: o arquivo passa para `src/Comum/Fontes/FontesDejaVu.cs` e os dois projetos `Infra`
-  o incluem por `<Compile Include=... Link=...>`, sem projeto novo nem cópia.
+  o incluem por `<Compile Include=... Link=...>`, sem projeto novo nem cópia. A mudança de pasta muda o
+  namespace (`using` novo em `GeradorDeDocumentosPdf`); `src/Comum/` é pasta nova, fora do padrão do guia, e
+  o desvio é registrado nele.
 - **Alternatives**: copiar o arquivo (duplicação, contra o princípio I); referência
   `Templates.Infra → Avaliacoes.Infra` (proibida); projeto novo só para isso (mais estrutura que o problema).
 
@@ -55,14 +57,22 @@ Citações no formato `caminho:símbolo`, conferidas por busca no código (`sist
 
 ## R5. Quando o master desenhado vira o master do template
 
-- **Fato**: a impressão usa o **master atual** do template com a geometria do layout **fixado na prova**
-  (`T/Application/Services/ConsultaTemplates.cs:ModeloDeCartaoAsync`;
-  `src/Modulos/Avaliacoes/SistemaCorrecao.Avaliacoes.Application/Jobs/GerarDocumentosJob.cs:CarregarModeloAsync`).
+- **Fato**: a impressão pede o modelo a `T/Application/Services/ConsultaTemplates.cs:ModeloDeCartaoAsync`,
+  que hoje devolve o **master atual** do template com a geometria do layout **fixado na prova**
+  (`src/Modulos/Avaliacoes/SistemaCorrecao.Avaliacoes.Application/Jobs/GerarDocumentosJob.cs:CarregarModeloAsync`).
+  Essa porta é implementada em `Templates.Application`: dá para escolher o master por versão sem mudar
+  `Avaliacoes`.
 - **Decision**: renderizar grava arquivos por versão; o master do template só muda na publicação, na mesma
-  transação de posições e layout, e só com o template fora de uso.
+  transação de posições e layout, e só com o template fora de uso. Para layout publicado de origem
+  `Desenho`, `ModeloDeCartaoAsync` devolve o `layouts/v{n}/master.png` gravado na versão e as posições
+  derivadas do `desenho.json` da versão; as demais origens continuam como hoje.
 - **Alternatives**: trocar o master ao renderizar (imprimiria o desenho novo com a geometria antiga até a
-  publicação — princípio VI); guardar chave de master por versão e mudar a impressão para usá-la (mudança em
-  `Avaliacoes` sem necessidade no escopo).
+  publicação — princípio VI); usar sempre o master atual do template (voltar a origem para `Arquivo` e subir
+  outro master faria a versão desenhada publicada imprimir outra folha).
+- **Risco registrado**: depois de voltar para `Arquivo`, um master novo enviado (e posições gravadas à mão)
+  não muda a impressão enquanto o layout publicado for o desenhado; só passa a valer quando um layout
+  extraído do novo master for publicado. É diferente do comportamento de um layout extraído, em que a troca
+  do master vale na hora.
 - **Consequência**: `T/Domain/VersaoLayout.cs:Publicar` continua exigindo `MasterHash == template.MasterHash`;
   o serviço chama `T/Domain/Template.cs:DefinirMaster` antes, com o arquivo da versão.
 
@@ -94,7 +104,8 @@ Citações no formato `caminho:símbolo`, conferidas por busca no código (`sist
   desserializador do módulo liga `AllowOutOfOrderMetadataProperties`; a API recebe o documento como
   `JsonElement` e o módulo o interpreta com as próprias opções, sem mudar as opções JSON globais
   (`src/SistemaCorrecao.Api/Program.cs`).
-- **Unidade**: pontos do master (o mesmo espaço de `layout.json` e das posições); mm é só na tela.
+- **Unidade**: pontos do master (o mesmo espaço de `layout.json` e das posições), sempre inteiros, com uma
+  regra única de arredondamento (contrato); mm é só na tela.
 - **Raio e traço únicos por cartão**: os 18 layouts embutidos de prova usam um raio só, e
   `TemplateLayout.RaioBolha` é único.
 - **Alternatives**: uma tabela por tipo de elemento (sem consulta que precise disso); SVG como formato
@@ -103,20 +114,25 @@ Citações no formato `caminho:símbolo`, conferidas por busca no código (`sist
 ## R9. Converter um `TemplateLayout` em desenho
 
 - **Decision** (`ConversorDeLayout`, domínio, puro):
-  1. `bolha.raio` = `RaioBolha` (limitado a 14..45), `espessura` = 3;
+  1. `bolha.raio` = `RaioBolha` arredondado e limitado a 14..44, `espessura` = 3; geometria de outra largura
+     de master é escalada para 2480 antes;
   2. questões em ordem de número; cada sequência com a mesma quantidade de alternativas, mesmo X inicial e
      passo vertical constante (desvio ≤ 2 pontos pelo ajuste linear) vira um segmento de coluna;
   3. segmentos de mesma quantidade de linhas (o último pode ter menos), mesmo Y inicial, mesmo passo e
      espaçamento de coluna constante viram uma grade de várias colunas, com numeração consecutiva;
-  4. os passos são a reta de mínimos quadrados dos centros, com uma casa decimal; se algum centro
-     reconstruído ficar a mais de 2 pontos do original, a grade é dividida (até grade 1 × 1 no pior caso);
+  4. os passos são a reta de mínimos quadrados dos centros, arredondada para inteiro, com a origem no meio
+     do intervalo dos resíduos; se algum centro reconstruído ficar a mais de 2 pontos do original, a grade é
+     dividida (até grade 1 × 1 no pior caso);
   5. flags: um quadro por sequência de passo constante, na ordem de Y, com os nomes do layout e rótulo
      derivado do nome e `larguraRotulo` reduzida quando 500 invadiria a folga de uma bolha; código: um
-     elemento com `porLinha` do perfil;
-  6. `Qr` = região do layout (ampliada a 300 se menor); `CampoAluno` = posições gravadas do template de
-     origem, completadas por `T/Domain/Posicoes.cs:Completar`.
+     elemento (o `porLinha` vem do perfil, não do documento);
+  6. `Qr` = **região do QR do layout publicado** (no espaço 2480, limitada a 300..1200), e não a posição
+     gravada do QR; as posições gravadas do template de origem, completadas por
+     `T/Domain/Posicoes.cs:Completar`, valem só para os `CampoAluno`.
 - **Rationale**: nos layouts embutidos o passo entre linhas alterna 84/85 e o passo entre colunas varia até
-  2 pontos; a reta ajustada reconstrói dentro de 2 pontos, e a divisão garante o limite nos demais casos.
+  2 pontos. Simulação sobre os 18 layouts de prova: com passos e origens inteiros o erro máximo por coluna
+  é 1,5 ponto e a menor distância entre centros é 2,36R; números, rótulos (500 de largura) e campos do aluno
+  nas posições padrão não invadem a folga de 1,6R. A divisão garante o limite nos demais casos.
 - **Alternatives**: um elemento por bolha (desenho impossível de editar); exigir grade exata (recusaria os
   próprios cartões em uso).
 
@@ -128,7 +144,10 @@ Citações no formato `caminho:símbolo`, conferidas por busca no código (`sist
   tem (`T/Domain/VersaoLayout.cs:VersaoLayout`). Os campos precisam ser criados.
 - **Decision**: `QtdFlags` e `QtdCodigoDeficiencia` opcionais no template; perfil padrão por versão no
   domínio, comparado ao motor por teste (mesmo padrão de
-  `tests/SistemaCorrecao.Testes.Unidade/Templates/PadroesDoMotorTestes.cs:PadroesDoMotorTestes`).
+  `tests/SistemaCorrecao.Testes.Unidade/Templates/PadroesDoMotorTestes.cs:PadroesDoMotorTestes`). Templates
+  existentes (versões 1.0 a 1.4) recebem na migração as quantidades do perfil da versão.
+- **Padrão do cartão desenhado**: template criado com origem `Desenho` sem quantidade de código informada
+  grava 0 (o desenho mínimo não tem o componente); as flags seguem o perfil da versão.
 - **Nomes das flags importam**: `src/Modulos/Resultados/SistemaCorrecao.Resultados.Application/Services/CorretorDeCartao.cs:FlagsQueImpedem`
   decide quem não é corrigido pelo nome; por isso o nome vem da versão e só o rótulo é livre.
 
@@ -136,14 +155,21 @@ Citações no formato `caminho:símbolo`, conferidas por busca no código (`sist
 
 - A leitura mede o miolo a 0,70 R (`E/Imaging/OpcoesLeitura.cs:FatorRaioMedicao`) e procura marca fora da
   bolha até 1,6 R (`E/Imaging/OpcoesLeitura.cs:AnelRaioExterno`): daí a folga de 1,6 R entre o centro e
-  qualquer tinta, e 2,6 R entre centros.
+  qualquer tinta **que não seja bolha**. Entre centros de bolhas o mínimo é **2,3 R**: os layouts em uso
+  chegam a 2,35 R (`saquarema/8` a `saquarema/11`, raio 35,5 a 35,75; os demais ficam em 3,59 R ou mais), e
+  um limite maior os tornaria impossíveis de renderizar depois de convertidos. A leitura sintética confirma o
+  limite (T018).
 - A detecção considera anel componentes quase quadrados de raio 14..45 com área de traço entre 10% e 45%
   do disco (`E/Layouts/ExtratorLayoutCirculos.cs:DetectarCirculosDetalhados`): daí `espessura/raio` entre
-  0,06 e 0,25 e a proibição de caracteres circulares. Letras grandes em textos podem parecer anéis, mas não
+  0,06 e 0,25, o raio do desenho limitado a 14..44 (folga para o anel renderizado não passar de 45) e a
+  proibição de caracteres circulares. Letras grandes em textos podem parecer anéis, mas não
   afetam a leitura (a geometria não vem da detecção); por isso o aviso ignora o que está dentro de caixas
   de texto e logo.
 - Agrupamento: em vez de reescrever a heurística, a regra `agrupamento` aplica
-  `E/Layouts/AgrupadorBolhas.cs:Agrupar` (público) aos centros do desenho.
+  `E/Layouts/AgrupadorBolhas.cs:Agrupar` (público) aos centros das bolhas de **questões**. Flags e código ficam
+  de fora, porque uma linha de código com o mesmo número de bolhas de uma questão (5 e 5) seria tomada por
+  questão quando há coluna incompleta; eles têm regras próprias (`flag-nao-isolada`, com a tolerância de
+  0,6 R de `AgruparEmLinhas`, `quantidade-codigo` e `linha-de-codigo-incompleta`).
 - A regra de respostas abaixo das flags é do modo questionário
   (`E/Layouts/AgrupadorQuestionario.cs:AgrupadorQuestionario`), fora do escopo (só `Prova`).
 - **Risco**: letra dentro da bolha conta como tinta no miolo (limiar adaptativo em
@@ -154,5 +180,7 @@ Citações no formato `caminho:símbolo`, conferidas por busca no código (`sist
 
 - **Fato**: `src/Modulos/Tenancy/SistemaCorrecao.Tenancy.Contracts/Contratos.cs:ILogoService` devolve os
   bytes e o tipo; o cadastro aceita PNG, JPEG e SVG.
-- **Decision**: o desenho usa PNG ou JPEG; SVG conta como logo indisponível, com orientação.
+- **Decision**: o desenho usa PNG ou JPEG; SVG conta como logo indisponível, com orientação. A foto do logo
+  é gravada com a extensão do tipo (`.png` ou `.jpg`), de que o armazenamento deriva o tipo de conteúdo
+  (`src/SistemaCorrecao.Infra.Arquivos/ArmazenamentoEmDisco.cs:TipoDeConteudo`).
 - **Alternatives**: `Svg.Skia` (ver R2) — pode entrar depois se os clientes só tiverem SVG.

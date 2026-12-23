@@ -1,7 +1,8 @@
 # Data Model: Editor de layout master
 
-Tudo no módulo `Templates`. Uma migração, `Templates_Desenho`, gerada (não editada) em
-`src/SistemaCorrecao.Infra.Dados/Migracoes/Templates/`. Esquema do JSON do desenho em
+Tudo no módulo `Templates`. Uma migração, `Templates_Desenho`, gerada em
+`src/SistemaCorrecao.Infra.Dados/Migracoes/Templates/`; a única edição à mão é o acréscimo do SQL de dados
+abaixo (constituição V), sem mexer nas operações de esquema. Esquema do JSON do desenho em
 [contracts/desenho-v1.md](./contracts/desenho-v1.md).
 
 ## Enums
@@ -17,16 +18,34 @@ Tudo no módulo `Templates`. Uma migração, `Templates_Desenho`, gerada (não e
 
 | Coluna | Tipo | Nulo | Padrão | Regra |
 |---|---|---|---|---|
-| `origem_master` | `varchar(20)` | não | `'Arquivo'` | `Template.OrigemMaster` |
-| `qtd_flags` | `int` | sim | | `Template.QtdFlags`, 0..8; nulo = padrão da versão |
-| `qtd_codigo_deficiencia` | `int` | sim | | `Template.QtdCodigoDeficiencia`, 0..12, múltiplo do número por linha da versão; nulo = padrão da versão |
+| `origem_master` | `varchar(20)` | não | `'Arquivo'` (`HasDefaultValue(OrigemDoMaster.Arquivo)`) | `Template.OrigemMaster` |
+| `qtd_flags` | `int` | sim | linhas existentes: SQL abaixo | `Template.QtdFlags`, 0..8; nulo = padrão da versão |
+| `qtd_codigo_deficiencia` | `int` | sim | linhas existentes: SQL abaixo | `Template.QtdCodigoDeficiencia`, 0..12, múltiplo do número por linha da versão; nulo = padrão da versão |
+
+SQL de dados na migração, depois de criar as colunas (só versões `1.0` a `1.4`; `discursivo-1.0` e
+`questionario-1.0` continuam nulas, como o domínio exige; nulo em `versao_txt` é a `1.2`):
+
+```sql
+UPDATE template SET
+  qtd_flags = CASE COALESCE(versao_txt, '1.2') WHEN '1.1' THEN 2 ELSE 4 END,
+  qtd_codigo_deficiencia = CASE COALESCE(versao_txt, '1.2') WHEN '1.2' THEN 10 WHEN '1.3' THEN 12 ELSE 0 END
+WHERE COALESCE(versao_txt, '1.2') IN ('1.0', '1.1', '1.2', '1.3', '1.4');
+```
+
+Os valores são os do perfil da versão (os mesmos que a extração já usa), então os layouts existentes,
+inclusive os da carga inicial, continuam consistentes.
 
 Regras de domínio (`Template`):
 
 - Novo método `ConfigurarCartao(origemMaster, qtdFlags, qtdCodigoDeficiencia, emUso)` (o `Atualizar` não
-  muda de assinatura). Mudar `qtdFlags` ou `qtdCodigoDeficiencia` é recusado (`estado-invalido`) após a
-  primeira publicação ou em uso, como as demais quantidades. Mudar `origemMaster` é permitido após a
-  publicação e recusado se o template estiver em uso.
+  muda de assinatura). Mudar `origemMaster` é permitido após a publicação e recusado se o template estiver em
+  uso.
+- Quantidades, comparadas sempre pelo valor **efetivo** (nulo ≡ padrão da versão, como na versão do txt):
+  - template nunca publicado e fora de uso: grava o informado (o pedido substitui; nulo = padrão da versão).
+    Com origem `Desenho`, `qtdCodigoDeficiencia` não informado grava **0**: o template desenhado nasce sem
+    código e o usuário pode informar outro valor; `qtdFlags` nulo vale o do perfil da versão;
+  - publicado ou em uso: quantidade não informada mantém a gravada (inclusive ao mudar a origem); informada
+    com valor efetivo diferente → `estado-invalido`.
 - `ConfigurarCartao` recusa (400 `validacao`) origem `Desenho` em template que não seja do tipo `Prova`
   com versão txt efetiva de `1.0` a `1.4`, inclusive quando é o tipo ou a versão que muda.
 - `ExigirOrigem(OrigemDoMaster)`: `estado-invalido` quando a operação não é a da origem do template.
@@ -54,8 +73,8 @@ Uma linha por template.
 
 | Coluna | Tipo | Nulo | Padrão | Regra |
 |---|---|---|---|---|
-| `avisos` | `jsonb` | não | `'[]'` | `VersaoLayout.Avisos`: lista de `AvisoDeLayout(Codigo, Mensagem, ElementoId?, X?, Y?)` |
-| `importado` | `boolean` | não | `false` | `VersaoLayout.Importado`: copiado de `DesenhoLayout.Importado` ao renderizar |
+| `avisos` | `jsonb` | não | `'[]'` (`HasDefaultValueSql("'[]'::jsonb")`) | `VersaoLayout.Avisos`: lista de `AvisoDeLayout(Codigo, Mensagem, ElementoId?, X?, Y?)` |
+| `importado` | `boolean` | não | `false` (`HasDefaultValue(false)`) | `VersaoLayout.Importado`: copiado de `DesenhoLayout.Importado` ao renderizar |
 | `desenho_revisao` | `int` | sim | | `VersaoLayout.DesenhoRevisao`: revisão fotografada; só origem `Desenho` |
 
 Regras de domínio (`VersaoLayout`):
@@ -99,15 +118,19 @@ aceita as quantidades nulas (400 `validacao` caso contrário).
 `ElementoRetangulo`, `ElementoCaixaDeTexto`, `ElementoLinha`, `ElementoTexto`, `ElementoLogo`,
 `ElementoCampoAluno`, `ElementoGradeDeQuestoes`, `ElementoQuadroDeFlags`,
 `ElementoCodigoDeficiencia`. Campos e limites em [contracts/desenho-v1.md](./contracts/desenho-v1.md).
+Coordenadas, medidas e tamanhos de fonte são inteiros; `ElementoCodigoDeficiencia` não tem `porLinha` (vem do
+perfil efetivo).
 
 Derivações puras, sem motor nem SkiaSharp:
 
 - `GeometriaDoDesenho.Bolhas(documento, perfil)` → `GeometriaGerada(Questoes, Flags, Codigo, Qr)`;
 - `GeometriaDoDesenho.Posicoes(documento)` → as cinco `Posicao` (Qr + quatro `ElementoCampoAluno`);
-- `ValidadorDeDesenho.Validar(documento, template, perfil)` → `IReadOnlyList<ProblemaDeDesenho>`
-  (`Codigo`, `Mensagem`, `ElementoId?`);
+- `ValidadorDeDesenho.Validar(documento, template, perfil, caixasDeTexto)` → `IReadOnlyList<ProblemaDeDesenho>`
+  (`Codigo`, `Mensagem`, `ElementoId?`); `caixasDeTexto` são as caixas de glifos por linha, medidas pela porta
+  `IDesenhistaDeMaster` (o domínio não mede fonte);
 - `ConversorDeLayout.Converter(geometria, posicoes)` → `DocumentoDesenho` (a `GeometriaGerada` traz os
-  nomes das flags; a leitura de um `layout.json` para ela é da porta `IMotorDeDesenho`).
+  nomes das flags e a região do QR do layout; a leitura de um `layout.json` para ela é da porta
+  `IMotorDeDesenho`). O `Qr` sai da região do layout; `posicoes` vale só para os `CampoAluno`.
 
 ## Arquivos por versão de origem `Desenho`
 
@@ -116,9 +139,12 @@ Chaves novas em `ChavesDeTemplateHelper`, sob `clientes/{cliente}/templates/{tem
 | Arquivo | Conteúdo |
 |---|---|
 | `desenho.json` | foto do documento usado na geração (torna o job repetível) |
-| `logo-cliente.png`, `logo-empresa.png` | logos usados, quando há elemento de logo (foto) |
+| `logo-cliente.{png\|jpg}`, `logo-empresa.{png\|jpg}` | logos usados, quando há elemento de logo (foto); extensão conforme o tipo do logo, para o tipo de conteúdo sair coerente |
 | `master.png` | master 2480 × 3508 |
 | `layout.json`, `ref.png`, `previa.png` | como nas demais versões |
+
+Esses arquivos são imutáveis depois que a versão é concluída: a impressão de uma versão desenhada os usa
+enquanto ela estiver publicada ou fixada numa prova.
 
 ## Publicação de uma versão de origem `Desenho`
 
@@ -132,6 +158,14 @@ Na mesma transação de `LayoutService.PublicarAsync`:
 6. arquivar a publicada anterior e `layout.Publicar`;
 7. arquivar os rascunhos de outras origens cujo `MasterHash` deixou de valer (`SuperadoPeloMaster`) e
    apagar as prévias das versões que não são `Desenho` (são refeitas sob demanda).
+
+## Modelo de impressão (`ConsultaTemplates.ModeloDeCartaoAsync`)
+
+Para o layout publicado de origem `Desenho`, o modelo devolve o `master.png` **da versão** e as posições
+derivadas do `desenho.json` **da versão** (`GeometriaDoDesenho.Posicoes`), sem olhar `template.ArquivoMaster`
+nem `template_posicao`. Para as demais origens, continua como hoje (master e posições do template).
+`Avaliacoes` não muda. Consequência aceita: depois de voltar a origem para `Arquivo`, um master novo só muda
+a impressão quando um layout extraído dele for publicado (research R5).
 
 ## Transições
 
