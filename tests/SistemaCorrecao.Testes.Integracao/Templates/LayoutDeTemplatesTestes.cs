@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using OmrEngine.Contracts;
+using OmrEngine.Layouts;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Infra.Dados;
@@ -9,7 +10,7 @@ using SistemaCorrecao.Templates.Domain;
 
 namespace SistemaCorrecao.Testes.Integracao.Templates;
 
-public sealed class LayoutDeTemplatesTestes(ApiFixture api) : TesteDeTemplates(api)
+public sealed class LayoutDeTemplatesTestes(ApiFixture api) : TesteDeDesenho(api)
 {
     [Fact]
     public async Task Master_e_conferido_pelo_conteudo_e_normalizado_na_largura_2480()
@@ -250,5 +251,74 @@ public sealed class LayoutDeTemplatesTestes(ApiFixture api) : TesteDeTemplates(a
 
         await http.Enviar("PUT", $"/templates/{id}", Cadastro(32, "Cartão certo", 32)).Json(200);
         await http.Enviar("POST", $"/templates/{id}/layouts/1/publicar").Json(200);
+    }
+
+    [Fact]
+    public async Task Extracao_obedece_as_quantidades_do_cadastro()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(M.A1.Admin.Http);
+        // Um cartão com 2 flags e sem código, desenhado no sistema, faz o papel do arquivo enviado.
+        object Cartao(int codigoQr, string origemMaster) => new
+        {
+            tipo = "Prova", codigoQr, nome = $"Duas flags {codigoQr}", qtdQuestoes = 20, qtdAlternativas = 4,
+            origemMaster, qtdFlags = 2, qtdCodigoDeficiencia = 0,
+        };
+        var desenhado = (await http.Enviar("POST", "/templates", Cartao(40, "Desenho")).Json(201)).Texto("id");
+        var quadro = Desenhos.Flags() with { Itens = [.. Desenhos.Flags().Itens.Take(2)] };
+        await SalvarAsync(
+            http, desenhado, 0, Desenhos.Documento([Desenhos.Qr(), .. Desenhos.Campos(), Desenhos.Grade(), quadro]));
+        await RenderizarAsync(http, desenhado, 1);
+        await http.Enviar("POST", $"/templates/{desenhado}/layouts/1/publicar").Json(200);
+        using var download = await http.Enviar("GET", $"/templates/{desenhado}/master");
+        var master = await download.Content.ReadAsByteArrayAsync(Ct);
+
+        var id = (await http.Enviar("POST", "/templates", Cartao(41, "Arquivo")).Json(201)).Texto("id");
+        await http.Enviar("PUT", $"/templates/{id}/master", Png(master)).Json(200);
+        await ExtrairAsync(http, id, "Duas flags", "Concluido");
+
+        var layout = await http.Enviar("GET", $"/templates/{id}/layouts/1").Json(200);
+        Assert.Equal((2, 0), (layout.Em("qtdFlags").GetInt32(), layout.Em("qtdCodigoDeficiencia").GetInt32()));
+        Assert.True(layout.Em("consistente").GetBoolean(), layout.GetRawText());
+        var extraido = TemplateLayoutJson.Desserializar(await File.ReadAllTextAsync(
+            Path.Combine(Api.PastaDeArquivos, "clientes", M.A1.Id, "templates", id, "layouts", "v1", "layout.json"), Ct));
+        Assert.Equal(["ausente", "deficiente"], extraido.Flags.Keys.Order());
+    }
+
+    [Fact]
+    public async Task Layout_com_quantidade_diferente_da_informada_nao_e_publicado()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(M.A1.Admin.Http);
+        var id = await CriarComLayoutAsync(http);
+
+        await http.Enviar("PUT", $"/templates/{id}", new
+        {
+            tipo = "Prova", codigoQr = 32, nome = "Cartão 32", qtdQuestoes = 32, qtdAlternativas = 4, qtdFlags = 1,
+        }).Json(200);
+
+        var layout = await http.Enviar("GET", $"/templates/{id}/layouts/1").Json(200);
+        Assert.False(layout.Em("consistente").GetBoolean());
+        Assert.NotEmpty(layout.Em("divergencias").EnumerateArray());
+        await http.Enviar("POST", $"/templates/{id}/layouts/1/publicar").Json(409);
+    }
+
+    [Fact]
+    public async Task Template_desenhado_nao_recebe_master_extracao_nem_posicoes()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(M.A1.Admin.Http);
+        var id = await CriarDesenhadoAsync(http);
+
+        foreach (var (metodo, rota, corpo) in new (string, string, object)[]
+        {
+            ("PUT", "master", Png(Master)),
+            ("POST", "layouts", new { motivo = "Extrair de arquivo" }),
+            ("PUT", "posicoes", new { posicoes = Array.Empty<object>() }),
+        })
+        {
+            var erro = await http.Enviar(metodo, $"/templates/{id}/{rota}", corpo).Json(409);
+            Assert.Equal("O cartão deste template é desenhado no sistema.", erro.Texto("title"));
+        }
     }
 }

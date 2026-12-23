@@ -1,6 +1,6 @@
 namespace SistemaCorrecao.Testes.Integracao.Templates;
 
-public sealed class CadastroDeTemplatesTestes(ApiFixture api) : TesteDeTemplates(api)
+public sealed class CadastroDeTemplatesTestes(ApiFixture api) : TesteDeDesenho(api)
 {
     [Fact]
     public async Task Cria_lista_detalha_e_altera_um_template()
@@ -133,4 +133,72 @@ public sealed class CadastroDeTemplatesTestes(ApiFixture api) : TesteDeTemplates
     [Fact]
     public async Task Sem_cliente_ativo_nao_ha_templates()
         => await M.Geral.Enviar("GET", "/templates").Json(403);
+
+    [Fact]
+    public async Task Template_desenhado_nasce_sem_letras_de_codigo_e_valida_os_campos_do_cartao()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(M.A1.Admin.Http);
+
+        var criado = await http.Enviar("POST", "/templates", CadastroDesenhado()).Json(201);
+
+        Assert.Equal(("Desenho", false), (criado.Texto("origemMaster"), criado.Em("temDesenho").GetBoolean()));
+        Assert.Equal(0, criado.Em("qtdCodigoDeficiencia").GetInt32());
+        Assert.Equal(JsonValueKind.Null, criado.Em("qtdFlags").ValueKind);
+        var naLista = (await http.Enviar("GET", "/templates").Json(200)).Em("itens")[0];
+        Assert.Equal(("Desenho", 0), (naLista.Texto("origemMaster"), naLista.Em("qtdCodigoDeficiencia").GetInt32()));
+
+        object Pedido(
+            string tipo = "Prova", string? origemMaster = "Desenho", int? qtdFlags = null, int? qtdCodigoDeficiencia = null)
+            => new
+            {
+                tipo, codigoQr = 41, nome = "Inválido", qtdQuestoes = 20, qtdAlternativas = 4, origemMaster, qtdFlags,
+                qtdCodigoDeficiencia,
+            };
+
+        foreach (var (pedido, campo) in new (object, string)[]
+        {
+            (Pedido(origemMaster: "Outra"), "origemMaster"),
+            (Pedido(tipo: "Qse"), "origemMaster"),
+            (Pedido(qtdFlags: 9), "qtdFlags"),
+            (Pedido(qtdCodigoDeficiencia: 7), "qtdCodigoDeficiencia"),
+        })
+        {
+            var erro = await http.Enviar("POST", "/templates", pedido).Json(400);
+            Assert.True(erro.Em("errors").TryGetProperty(campo, out _), erro.GetRawText());
+        }
+    }
+
+    [Fact]
+    public async Task Troca_de_origem_mantem_master_layout_e_desenho_e_publicado_congela_as_quantidades()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(M.A1.Admin.Http);
+        var id = await CriarComLayoutAsync(http);
+        await http.Enviar("POST", $"/templates/{id}/layouts/1/publicar").Json(200);
+
+        object Cartao(string? origemMaster, string nome = "Cartão 32", int? qtdFlags = null) => new
+        {
+            tipo = "Prova", codigoQr = 32, nome, qtdQuestoes = 32, qtdAlternativas = 4, origemMaster, qtdFlags,
+        };
+
+        Avaliacoes.TemplateEmUso = true;
+        await http.Enviar("PUT", $"/templates/{id}", Cartao("Desenho")).Json(409);
+        Avaliacoes.TemplateEmUso = false;
+
+        var desenhado = await http.Enviar("PUT", $"/templates/{id}", Cartao("Desenho")).Json(200);
+        Assert.Equal(("Desenho", true), (desenhado.Texto("origemMaster"), desenhado.Em("temMaster").GetBoolean()));
+        Assert.Equal(1, desenhado.Em("layoutPublicado.versao").GetInt32());
+
+        // Publicado: a quantidade não muda; omitida, fica a gravada.
+        await http.Enviar("PUT", $"/templates/{id}", Cartao(null, qtdFlags: 1)).Json(409);
+        var renomeado = await http.Enviar("PUT", $"/templates/{id}", Cartao(null, "Renomeado")).Json(200);
+        Assert.Equal(("Renomeado", "Desenho"), (renomeado.Texto("nome"), renomeado.Texto("origemMaster")));
+
+        await SalvarAsync(http, id, 0, Desenhos.Padrao());
+        var deArquivo = await http.Enviar("PUT", $"/templates/{id}", Cartao("Arquivo", "Renomeado")).Json(200);
+        Assert.Equal(("Arquivo", true), (deArquivo.Texto("origemMaster"), deArquivo.Em("temMaster").GetBoolean()));
+        Assert.True(deArquivo.Em("temDesenho").GetBoolean());
+        await http.Enviar("PUT", $"/templates/{id}/master", Png(Master)).Json(200);
+    }
 }
