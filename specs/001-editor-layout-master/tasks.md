@@ -74,7 +74,7 @@ unidade e o teste da migração. Ao fim, a solução compila e os testes atuais 
 - [x] T035 `ClientApp/package.json` e `package-lock.json`: `@angular/cdk` ^22.3.
 - [x] T036 [P] [US1] `F/models/desenho.model.ts` (todos os tipos e campos de contracts/desenho-v1.md e api-desenho.md), campos novos em `F/models/templates.model.ts` e `RenderizarDesenho` em `C/shared/models/job.model.ts`.
 - [x] T037 [US1] [US4] `F/desenho/services/desenho.service.ts` e spec: os cinco endpoints.
-- [ ] T038 [US1] [US2] [US4] `C/mock/piloto/desenhos.mock.ts` (novo), `index.ts`, `templates.mock.ts` e `jobs.mock.ts`: endpoints, erros, revisão, problemas principais, job de renderização, publicação da versão desenhada, recusas por origem e quantidades padrão do template desenhado.
+- [x] T038 [US1] [US2] [US4] `C/mock/piloto/desenhos.mock.ts` (novo), `index.ts`, `templates.mock.ts` e `jobs.mock.ts`: endpoints, erros, revisão, problemas principais, job de renderização, publicação da versão desenhada, recusas por origem e quantidades padrão do template desenhado.
 - [x] T039 [US3] `F/desenho/estado/editor-desenho.ts` e spec: documento imutável em signals, seleção, inserir, mover, redimensionar, duplicar, excluir, encaixe com passo em mm, zoom 25–200%, desfazer/refazer com ao menos 50 passos (US3.4, US3.5, US3.6).
 - [x] T040 [P] [US1] `F/desenho/utils/geometria.ts` e spec: mm ↔ pontos, posição das bolhas (número por linha do código vindo de `perfil.porLinha`), caixas de tinta e arredondamento iguais aos de contracts/desenho-v1.md.
 - [ ] T041 [US1] [US3] `F/desenho/components/pagina-desenho/`: SVG 2480 × 3508 com todos os elementos, régua em mm, zoom, mover com CDK DragDrop e alças de redimensionamento; specs (US3.1, US3.6).
