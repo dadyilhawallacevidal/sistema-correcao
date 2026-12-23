@@ -57,6 +57,7 @@ dotnet ef migrations add <Modulo>_Inicial --context AppDbContext \
 
 - O nome leva o prefixo do módulo. Enquanto não integrar, mantenha **uma** migração: mudou o modelo, apague `Migracoes/<Modulo>`, restaure o snapshot (`git checkout -- src/SistemaCorrecao.Infra.Dados/Migracoes/AppDbContextModelSnapshot.cs`) e gere de novo.
 - `--startup-project` na Api é obrigatório (é ela que tem os assemblies dos módulos).
+- **A migração `Templates_Desenho` tem SQL de dados escrito à mão** (preenche `qtd_flags` e `qtd_codigo_deficiencia` dos templates existentes conforme a versão do `.txt`). Se ela for gerada de novo, recoloque o SQL: o `dotnet ef` não o recria, e `MigracaoDoDesenhoTestes` falha sem ele.
 - O `ModelSnapshot` é um só. Trabalhe num `git worktree` próprio (`git worktree add ...` e, dentro dele, `git submodule update --init`). Na integração o snapshot conflita: fica o da `main` e a migração de cada módulo é **gerada de novo**, uma após a outra. Por isso não edite a migração à mão (se precisar, avise).
 
 ## 4. API
@@ -96,6 +97,7 @@ Cada módulo publica em `Contracts/Integracao.cs` o que os outros consomem e reg
 - **Consumidor:** programe contra a interface. Nos testes, registre um falso (seção 7). Não referencie o `Domain`/`Infra` de outro módulo nem consulte as tabelas dele.
 - As assinaturas são o combinado. Precisa de outra consulta? Peça no retorno.
 - Listagens que ordenam por dado de outro módulo (resultados por nome) buscam os participantes pela porta e paginam em memória; no volume do piloto basta.
+- Portas internas do desenho (Templates, `Application/Portas/Desenho.cs`): `IDesenhistaDeMaster`, `IMotorDeDesenho` e `ILogosDoCliente`. A de logos é implementada na `Infra` sobre `IClienteAtual`, `IClienteService` e `ILogoService` (`Tenancy.Contracts`) e só entrega PNG ou JPEG: SVG ou logo ausente contam como indisponível.
 
 ## 6. Jobs
 
@@ -104,7 +106,7 @@ Os tipos (`TipoJob`) já existem. Cada módulo registra os seus:
 | Tipo | Módulo | Reprocessar exige |
 |---|---|---|
 | `ValidarImportacao`, `ImportarAlunos` | Cadastros | Operador |
-| `ExtrairLayout` | Templates | AdminCliente |
+| `ExtrairLayout`, `RenderizarDesenho` | Templates | AdminCliente |
 | `GerarCartoes`, `GerarListaPresenca` | Avaliacoes | Operador |
 | `ProcessarLote`, `LerCartao` | Leitura | Operador |
 | `CorrigirSimulado` | Resultados | Operador (também nasce da revisão) |
@@ -122,7 +124,7 @@ var jobId = await fila.EnfileirarAsync(
 - Falha permanente: `FalhaPermanenteException`, `InvalidDataException` ou um `Erro.*`. A mensagem vai para o `erro` do job, sem dado pessoal; das demais exceções sai uma mensagem genérica.
 - Para marcar o próprio objeto quando o job termina em `Falhou` (importação, layout, lote, cartão), implemente `IJobComFalha<T>`.
 - Progresso: `DefinirTotalAsync` e `AvancarAsync`. Fan-out (`ProcessarLote` → `LerCartao`): no pai, `DefinirTotalAsync(n)`, `AguardarFilhos()` e enfileire os filhos com `PaiId = contexto.JobId`; o pai conclui quando o último filho termina. Um nível só.
-- `referenciaId` de `ExtrairLayout` é o id do template (adendo). `LerCartao` só aparece em `GET /jobs` com `referenciaId`.
+- `referenciaId` de `ExtrairLayout` e de `RenderizarDesenho` é o id do template (adendo). `LerCartao` só aparece em `GET /jobs` com `referenciaId`.
 - `ReaproveitarNaFila = true` para o recálculo de edições seguidas.
 - Não use o Hangfire direto.
 - `EnfileirarAsync` pode lançar depois do commit: desfaça o estado que esperava o job (ou deixe um marcador que a próxima tentativa consome).
@@ -170,6 +172,9 @@ PDF é pelo SkiaSharp (o PDFsharp 6.5 exige licença); a imagem Docker tem as fo
 Desvios aceitos no piloto, achados na revisão do backend.
 
 - **`Infra` referencia o `Domain` de outro módulo (item 11).** Só para declarar as FKs compostas (RN-30): `Avaliacoes.Infra` vê Cadastros e Templates; `Leitura.Infra` vê Avaliacoes, Cadastros, Templates e Identidade (usuário não é dado de cliente: FK simples); `Resultados.Infra` vê Avaliacoes, Cadastros e Leitura. `Application` e `Domain` continuam conversando só pelas portas de `Contracts`, com uma referência aceita a mais: `Cadastros.Application → Tenancy` (o `Domain` dele, para as unidades, que são comuns). Não use essas referências para consultar tabela alheia fora delas.
+- **Cartão desenhado: o master só muda na publicação (editor de layout master).** Renderizar (`RenderizarDesenho`) grava uma foto em `.../layouts/v{n}/` (`desenho.json`, logos, `master.png`, `ref.png`, `layout.json`, prévia) sem tocar no template. Publicar a versão promove `master.png` a master do template e as posições do desenho a `template_posicao`, na mesma transação. A impressão de um layout de origem `Desenho` usa sempre o master e as posições guardados na versão (`ConsultaTemplates.ModeloDeCartaoAsync`), então um master enviado depois não muda o que já foi publicado.
+- **`src/Comum/`: código compartilhado por link.** Fontes usadas pela `Infra` de `Avaliacoes` e de `Templates` (`<Compile Include="../../../Comum/..." Link="..." />`). É um desvio da estrutura da seção 1, para não criar um projeto só para isso nem referenciar a `Infra` de outro módulo.
+- **Alinhamento de cartão desenhado só com bolhas.** O motor 0.3.0 pode deslocar linhas num cartão sem moldura, linha ou texto; o cartão sai com confiança baixa e vai para revisão. O renderizador avisa (`alinhamento-fraco`) e não impede publicar.
 - **Calibração em `jsonb` (item 14).** O contrato, 1.2, descreve uma coluna por parâmetro em `template_calibracao`; a tabela guarda os valores juntos numa coluna `jsonb`, com os nomes das `OpcoesLeitura` do motor. A API não muda. As faixas são validadas só na aplicação (o banco não as confere) e consultar um parâmetro em SQL exige operadores de JSON.
 - **Sem FK: `cartao.leitura_atual_id`.** Fecharia um ciclo (`leitura.cartao_id` já aponta para o cartão). `resultado_pedido.aluno_id` também: 0 é o pedido do simulado inteiro.
 - **Escopo de unidade nas contagens.** `IConsultaLeitura.PendenciasAsync` e `CartoesLidosAsync` recebem a unidade de quem pede; nulo conta o simulado inteiro (é o que valem as transições de estado).
