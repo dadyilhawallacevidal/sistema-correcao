@@ -174,6 +174,7 @@ public sealed class VersaoLayoutTestes
         var erro = Assert.Throws<ErroAplicacaoException>(() => layout.Publicar(template, Agora, 1));
 
         Assert.Equal((409, "alinhamento-fraco"), (erro.Status, erro.Codigo));
+        Assert.Equal(["alinhamento-fraco"], layout.Bloqueios);
         Assert.Equal(SituacaoLayout.Rascunho, layout.Situacao);
         Assert.True(layout.Consistente);
     }
@@ -183,6 +184,7 @@ public sealed class VersaoLayoutTestes
     {
         var template = Desenhado();
         var layout = Gerada(template, flags: 4, codigo: 0, [new AvisoDeLayout("perto-da-margem", "Perto da borda.")]);
+        Assert.Empty(layout.Bloqueios);
 
         layout.Publicar(template, Agora, 1);
 

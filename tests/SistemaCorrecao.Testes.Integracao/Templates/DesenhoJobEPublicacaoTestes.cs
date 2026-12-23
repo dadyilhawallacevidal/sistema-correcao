@@ -66,6 +66,8 @@ public sealed class DesenhoJobEPublicacaoTestes(ApiFixture api) : TesteDeDesenho
 
         Assert.Equal(["alinhamento-fraco"], Codigos(versao, "avisos"));
         Assert.Equal("alinhamento-fraco", recusa.Texto("codigo"));
+        var resumo = (await http.Enviar("GET", $"/templates/{id}/layouts").Json(200))[0];
+        Assert.Equal(["alinhamento-fraco"], resumo.Em("bloqueios").EnumerateArray().Select(b => b.GetString()));
         var depois = await http.Enviar("GET", $"/templates/{id}/layouts/1").Json(200);
         Assert.Equal("Rascunho", depois.Texto("situacao"));
         var template = await http.Enviar("GET", $"/templates/{id}").Json(200);

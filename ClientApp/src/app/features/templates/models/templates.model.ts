@@ -136,6 +136,8 @@ export interface LayoutResumo {
   consistente: boolean;
   motivo: string;
   criadoEm: string;
+  /** Códigos dos avisos que impedem publicar esta versão. */
+  bloqueios: string[];
 }
 
 /** `GET /templates/{id}/layouts/{versao}`. */

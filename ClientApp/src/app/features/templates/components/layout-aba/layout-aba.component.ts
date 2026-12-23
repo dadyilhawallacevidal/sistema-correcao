@@ -22,7 +22,6 @@ import {
   TemplateDetalhe,
 } from '../../models/templates.model';
 import { TemplatesService } from '../../services/templates.service';
-import { impedePublicar } from '../../utils/avisos';
 import { DesenhoDoCartaoComponent } from '../desenho-do-cartao/desenho-do-cartao.component';
 import { ExtracaoLayoutComponent } from '../extracao-layout/extracao-layout.component';
 import { MasterEnvioComponent } from '../master-envio/master-envio.component';
@@ -74,11 +73,6 @@ export class LayoutAbaComponent implements OnInit {
     () => !!this.versoes()?.some((v) => v.situacao === 'Extraindo'),
   );
   protected readonly desenhado = computed(() => this.template().origemMaster === 'Desenho');
-  /** Versão aberta que o servidor recusa publicar, pelos avisos dela. */
-  protected readonly bloqueada = computed(() => {
-    const d = this.detalhe();
-    return d && impedePublicar(d.avisos) ? d.versao : null;
-  });
 
   private readonly escolhas = new Subject<number>();
 

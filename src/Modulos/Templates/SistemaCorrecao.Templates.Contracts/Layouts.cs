@@ -11,8 +11,16 @@ public sealed record ExtracaoAceitaResponse(Guid JobId, Guid LayoutId, int Versa
 
 public sealed record RegiaoResponse(int X, int Y, int Largura, int Altura);
 
+/// <param name="Bloqueios">Códigos dos avisos que impedem publicar esta versão; vazio nas demais.</param>
 public sealed record LayoutResumoResponse(
-    Guid Id, int Versao, string Situacao, string Origem, bool Consistente, string Motivo, DateTime CriadoEm);
+    Guid Id,
+    int Versao,
+    string Situacao,
+    string Origem,
+    bool Consistente,
+    string Motivo,
+    DateTime CriadoEm,
+    IReadOnlyList<string> Bloqueios);
 
 /// <summary>Aviso de conferência de uma versão desenhada; as coordenadas são pontos do master.</summary>
 public sealed record AvisoDoLayoutResponse(string Codigo, string Mensagem, string? ElementoId, int? X, int? Y);

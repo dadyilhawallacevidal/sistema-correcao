@@ -845,6 +845,7 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
         consistente: l.consistente,
         motivo: l.motivo,
         criadoEm: l.criadoEm ?? DATA_PILOTO,
+        bloqueios: impedePublicar(l.avisos ?? []) ? ['alinhamento-fraco'] : [],
       })),
     ),
     rota('GET', /^\/templates\/([^/]+)\/layouts\/(\d+)$/, (p) =>
