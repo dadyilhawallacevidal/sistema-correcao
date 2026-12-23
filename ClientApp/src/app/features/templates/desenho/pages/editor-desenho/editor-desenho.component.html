@@ -1,0 +1,94 @@
+<app-page-header titulo="Editor de layout" [descricao]="descricao()">
+  @if (dados()?.importado) {
+    <span class="pill pill-info" data-teste="importado">
+      Importado
+      @if (dados()?.importadoDe; as origem) {
+        de {{ origem.codigoQr }} · {{ origem.nome }}
+      }
+    </span>
+  }
+  <a class="btn btn-secondary" [routerLink]="['/templates', id()]">Voltar ao template</a>
+</app-page-header>
+@if (template(); as t) {
+  @if (motivoDeLeitura()) {
+    <app-aviso class="inteira">{{ motivoDeLeitura() }}</app-aviso>
+  } @else if (t.emUso) {
+    <app-aviso class="inteira" tipo="warning">
+      Template em uso: o rascunho pode ser salvo e copiado para um template novo, mas não gera versão.
+    </app-aviso>
+  }
+  @if (conflito()) {
+    <app-aviso class="inteira" tipo="danger">
+      Outra pessoa salvou este desenho depois que você o abriu. Suas alterações não foram gravadas.
+      <button type="button" class="btn btn-sm btn-secondary" (click)="recarregar()">
+        Recarregar a versão salva
+      </button>
+    </app-aviso>
+  }
+  @if (erros().length) {
+    <app-aviso class="inteira" tipo="danger">
+      @for (e of erros(); track $index) {
+        <div>{{ e }}</div>
+      }
+    </app-aviso>
+  }
+  <app-barra-editor
+    class="inteira"
+    [revisao]="dados()!.revisao"
+    [salvando]="salvando()"
+    [gerando]="gerando()"
+    [emUso]="t.emUso"
+    (salvar)="salvar()"
+    (verPrevia)="verPrevia()"
+    (partir)="partindo.set(!partindo())"
+    (renderizar)="renderizar()"
+  />
+  <app-acompanhar-job
+    class="inteira"
+    [jobId]="jobId()"
+    [permiteReprocessar]="podeReprocessar()"
+    (concluido)="concluido()"
+    (falhou)="gerando.set(false)"
+  />
+  @if (versaoGerada(); as v) {
+    <app-aviso class="inteira">
+      Versão {{ v.versao }} gerada em rascunho.
+      <button type="button" class="btn btn-sm btn-secondary" (click)="verVersao(v)">
+        Ver prévia da versão {{ v.versao }}
+      </button>
+      <a class="btn btn-sm btn-ghost" [routerLink]="['/templates', id()]">
+        Publicar na tela do template
+      </a>
+    </app-aviso>
+  }
+  @if (partindo()) {
+    <app-partir-de-template
+      class="inteira"
+      [templateId]="id()"
+      [revisao]="dados()!.revisao"
+      (importado)="importado($event)"
+      (fechar)="partindo.set(false)"
+    />
+  }
+  @if (previa(); as p) {
+    <app-previa-desenho
+      class="inteira"
+      [titulo]="p.titulo"
+      [imagem]="p.imagem"
+      [avisos]="p.avisos"
+      (fechar)="previa.set(null)"
+    />
+  }
+  <app-paleta-componentes (soltar)="soltar($event)" />
+  <app-pagina-desenho [destacados]="destacados()" />
+  <app-painel-propriedades />
+  <app-lista-problemas
+    class="inteira"
+    [problemas]="dados()!.problemas"
+    [logos]="dados()!.logos"
+    [salvo]="dados()!.revisao > 0"
+    (selecionar)="editor.selecionar($event)"
+  />
+} @else {
+  <app-aviso class="inteira">Carregando o desenho…</app-aviso>
+}

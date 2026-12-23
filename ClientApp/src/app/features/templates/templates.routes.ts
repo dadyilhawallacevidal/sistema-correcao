@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { perfilMinimoGuard } from '@core/guards/auth.guards';
+import type { EditorDesenhoComponent } from './desenho/pages/editor-desenho/editor-desenho.component';
 
 const formulario = () =>
   import('./pages/template-form/template-form.component').then((m) => m.TemplateFormComponent);
@@ -26,6 +27,16 @@ export const TEMPLATES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/template-detalhe/template-detalhe.component').then(
         (m) => m.TemplateDetalheComponent,
+      ),
+  },
+  {
+    // Sem guarda de perfil: o Operador abre em somente leitura.
+    path: ':id/desenho',
+    data: { titulo: 'Editor de layout', trilha: 'Avaliação · Templates' },
+    canDeactivate: [(pagina: EditorDesenhoComponent) => pagina.podeSair()],
+    loadComponent: () =>
+      import('./desenho/pages/editor-desenho/editor-desenho.component').then(
+        (m) => m.EditorDesenhoComponent,
       ),
   },
   {

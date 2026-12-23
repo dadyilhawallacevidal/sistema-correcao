@@ -1,0 +1,112 @@
+<div class="card barra" role="toolbar" aria-label="Ferramentas do editor">
+  @if (!editor.somenteLeitura()) {
+    <div class="grupo">
+      <button
+        type="button"
+        class="btn btn-sm btn-secondary"
+        title="Ctrl+Z"
+        [disabled]="!editor.podeDesfazer()"
+        (click)="editor.desfazer()"
+      >
+        Desfazer
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm btn-secondary"
+        title="Ctrl+Y"
+        [disabled]="!editor.podeRefazer()"
+        (click)="editor.refazer()"
+      >
+        Refazer
+      </button>
+    </div>
+    <div class="grupo">
+      <label class="check">
+        <input
+          type="checkbox"
+          data-teste="encaixe"
+          [checked]="editor.encaixe()"
+          (change)="editor.encaixe.set(marcado($event))"
+        />
+        Encaixe
+      </label>
+      <select
+        aria-label="Passo do encaixe"
+        data-teste="passo"
+        [disabled]="!editor.encaixe()"
+        (change)="editor.passoMm.set(valorDe($event))"
+      >
+        @for (p of passos; track p) {
+          <option [value]="p" [selected]="p === editor.passoMm()">{{ p }} mm</option>
+        }
+      </select>
+    </div>
+  }
+  <div class="grupo">
+    <button
+      type="button"
+      class="btn btn-sm btn-secondary"
+      aria-label="Diminuir zoom"
+      [disabled]="editor.zoom() <= zoomMinimo"
+      (click)="editor.definirZoom(editor.zoom() - 25)"
+    >
+      −
+    </button>
+    <input
+      type="range"
+      aria-label="Zoom"
+      step="5"
+      [min]="zoomMinimo"
+      [max]="zoomMaximo"
+      [value]="editor.zoom()"
+      (input)="editor.definirZoom(valorDe($event))"
+    />
+    <button
+      type="button"
+      class="btn btn-sm btn-secondary"
+      aria-label="Aumentar zoom"
+      [disabled]="editor.zoom() >= zoomMaximo"
+      (click)="editor.definirZoom(editor.zoom() + 25)"
+    >
+      +
+    </button>
+    <output data-teste="zoom">{{ editor.zoom() }}%</output>
+  </div>
+  <div class="grupo acoes">
+    <small data-teste="situacao">
+      @if (editor.alterado()) {
+        Alterações não salvas
+      } @else if (revisao()) {
+        Salvo (revisão {{ revisao() }})
+      } @else {
+        Sem rascunho salvo
+      }
+    </small>
+    <button type="button" class="btn btn-sm btn-secondary" (click)="verPrevia.emit()">
+      Ver prévia
+    </button>
+    @if (!editor.somenteLeitura()) {
+      <button type="button" class="btn btn-sm btn-secondary" (click)="partir.emit()">
+        Partir de um template
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm btn-secondary"
+        title="Ctrl+S"
+        [disabled]="salvando() || (!editor.alterado() && revisao() > 0)"
+        (click)="salvar.emit()"
+      >
+        {{ salvando() ? 'Salvando…' : 'Salvar rascunho' }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm btn-primary"
+        [attr.title]="emUso() ? 'Template em uso não gera versão nova.' : null"
+        [disabled]="salvando() || gerando() || emUso()"
+        (click)="renderizar.emit()"
+      >
+        {{ gerando() ? 'Gerando…' : 'Renderizar e extrair' }}
+      </button>
+    }
+  </div>
+</div>

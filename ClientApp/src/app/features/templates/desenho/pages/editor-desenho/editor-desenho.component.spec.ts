@@ -1,0 +1,183 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
+import { DialogoService } from '@shared/services/dialogo.service';
+import {
+  GESTOR,
+  atualizar,
+  botao,
+  configurarComMock,
+  elemento,
+  entrar,
+  renderizar,
+  textoDe,
+} from '../../../../../../testing/apoio';
+import { IDS } from '../../../../../mock/mock-dados';
+import { IDS_PILOTO } from '../../../../../mock/piloto/base';
+import { EditorDesenho } from '../../estado/editor-desenho';
+import { DesenhoService } from '../../services/desenho.service';
+import { PALETA } from '../../utils/elementos';
+import { EditorDesenhoComponent } from './editor-desenho.component';
+
+const id = IDS_PILOTO.templateDesenhado;
+const item = (chave: string) => PALETA.flatMap((g) => g.itens).find((i) => i.chave === chave)!;
+const retangulo = item('retangulo');
+
+describe('EditorDesenhoComponent', () => {
+  let fixture: ComponentFixture<EditorDesenhoComponent>;
+  let editor: EditorDesenho;
+  let tela: HTMLElement;
+  let dialogos: DialogoService;
+
+  beforeEach(() => {
+    configurarComMock();
+    // O `createObjectURL` do Node não lê o Blob do jsdom.
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:previa');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  async function abrir(email = GESTOR, cliente?: string) {
+    await entrar(email, cliente);
+    fixture = await renderizar(EditorDesenhoComponent, { id });
+    await atualizar(fixture);
+    editor = fixture.debugElement.injector.get(EditorDesenho);
+    tela = fixture.nativeElement as HTMLElement;
+    dialogos = TestBed.inject(DialogoService);
+  }
+
+  async function clicar(rotulo: string) {
+    botao(tela, rotulo).click();
+    await atualizar(fixture);
+  }
+
+  /** Depois de salvar há um toast com timer de 6 s: `whenStable` esperaria por ele. */
+  async function assentar() {
+    await new Promise((resolver) => setTimeout(resolver));
+    fixture.detectChanges();
+  }
+
+  const gravado = () => firstValueFrom(TestBed.inject(DesenhoService).obter(id));
+
+  const tecla = (key: string, extra: KeyboardEventInit = {}) =>
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...extra }));
+
+  it('shows the A4 page, the palette, the properties panel and the ruler', async () => {
+    await abrir();
+    expect(textoDe(fixture)).toContain('70 · Cartão desenhado (demonstração)');
+    for (const seletor of [
+      'app-paleta-componentes',
+      'app-pagina-desenho svg',
+      'app-painel-propriedades',
+      'app-barra-editor',
+      'app-lista-problemas',
+    ]) {
+      expect(elemento(fixture, seletor)).toBeTruthy();
+    }
+  });
+
+  it('saves the draft and finds the components again when reopened', async () => {
+    await abrir();
+    const antes = editor.documento().elementos.length;
+    editor.inserir(retangulo, { x: 1200, y: 3200 });
+    await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('Alterações não salvas');
+    const enviado = editor.documento();
+    botao(tela, 'Salvar rascunho').click();
+    await assentar();
+    expect(editor.alterado()).toBe(false);
+    const salvo = await gravado();
+    expect(salvo.documento.elementos).toHaveLength(antes + 1);
+    expect(salvo.documento).toEqual(enviado);
+    expect(textoDe(fixture)).toContain(`Salvo (revisão ${salvo.revisao})`);
+  });
+
+  it('keeps the local changes on a revision conflict and reloads on request', async () => {
+    await abrir();
+    const { revisao, documento } = await gravado();
+    await firstValueFrom(TestBed.inject(DesenhoService).salvar(id, { revisao, documento }));
+    editor.inserir(retangulo);
+    await atualizar(fixture);
+    await clicar('Salvar rascunho');
+    expect(textoDe(fixture)).toContain('Outra pessoa salvou');
+    expect(editor.alterado()).toBe(true);
+    await clicar('Recarregar a versão salva');
+    dialogos.atual()!.responder(true);
+    await atualizar(fixture);
+    await atualizar(fixture);
+    expect(textoDe(fixture)).not.toContain('Outra pessoa salvou');
+    expect(editor.alterado()).toBe(false);
+  });
+
+  it('asks before leaving with unsaved changes', async () => {
+    await abrir();
+    expect(fixture.componentInstance.podeSair()).toBe(true);
+    editor.inserir(retangulo);
+    const resposta = fixture.componentInstance.podeSair();
+    expect(dialogos.atual()!.titulo).toBe('Sair sem salvar');
+    dialogos.atual()!.responder(false);
+    await expect(resposta).resolves.toBe(false);
+    const fechar = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(fechar);
+    expect(fechar.defaultPrevented).toBe(true);
+  });
+
+  it('handles the keyboard: move, duplicate, delete, undo and save', async () => {
+    await abrir();
+    editor.inserir(retangulo, { x: 1200, y: 3200 });
+    const total = editor.documento().elementos.length;
+    const x = editor.selecionado()!.x;
+    tecla('ArrowRight');
+    expect(editor.selecionado()!.x).toBeGreaterThan(x);
+    tecla('d', { ctrlKey: true });
+    expect(editor.documento().elementos).toHaveLength(total + 1);
+    tecla('Delete');
+    expect(editor.documento().elementos).toHaveLength(total);
+    tecla('z', { ctrlKey: true });
+    expect(editor.documento().elementos).toHaveLength(total + 1);
+    tecla('s', { ctrlKey: true });
+    await assentar();
+    expect(editor.alterado()).toBe(false);
+  });
+
+  it('saves, renders, follows the job and opens the preview of the new version', async () => {
+    await abrir();
+    for (const chave of ['qr', 'nome', 'matricula', 'turma', 'unidade', 'grade', 'flags']) {
+      editor.inserir(item(chave));
+    }
+    await atualizar(fixture);
+    vi.useFakeTimers();
+    try {
+      botao(tela, 'Renderizar e extrair').click();
+      expect(dialogos.atual()!.mensagem).toContain('será salvo antes');
+      dialogos.atual()!.responder(true, 'Primeiro cartão');
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(editor.alterado()).toBe(false);
+      expect(textoDe(fixture)).toContain('Gerando…');
+      await vi.advanceTimersByTimeAsync(10_000);
+      fixture.detectChanges();
+    } finally {
+      // Timers agendados pelo Angular enquanto falsos precisam rodar, senão `whenStable` trava.
+      await vi.runOnlyPendingTimersAsync();
+      vi.useRealTimers();
+    }
+    await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('Versão 1 gerada em rascunho.');
+    await clicar('Ver prévia da versão 1');
+    await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('Versão 1: pré-visualização');
+  });
+
+  it('opens read only for the operator', async () => {
+    await abrir('pedro.albuquerque@inove.exemplo', IDS.manaus);
+    expect(textoDe(fixture)).toContain('Somente leitura');
+    expect(editor.somenteLeitura()).toBe(true);
+    const rotulos = [...tela.querySelectorAll('app-barra-editor button')].map((b) =>
+      b.textContent!.trim(),
+    );
+    expect(rotulos).toContain('Ver prévia');
+    expect(rotulos).not.toContain('Salvar rascunho');
+    expect(rotulos).not.toContain('Renderizar e extrair');
+  });
+});
