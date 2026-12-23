@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Templates.Application.Factories;
 using SistemaCorrecao.Templates.Application.Helpers;
@@ -8,15 +9,19 @@ using SistemaCorrecao.Templates.Domain.Desenho;
 namespace SistemaCorrecao.Templates.Application.Services;
 
 /// <summary>Uma imagem que um desenho importado traz para o repositório do template.</summary>
-public sealed record ImagemNova(Guid ImagemId, ImagemDoDesenho Imagem, bool Recuperada);
+/// <param name="IdNovo">
+/// O <c>imagemId</c> nasceu nesta requisição: só esses arquivos podem ser desfeitos. Um id reaproveitado (cópia,
+/// restauração) pode ser o de outra gravação confirmada.
+/// </param>
+public sealed record ImagemNova(Guid ImagemId, ImagemDoDesenho Imagem, bool Recuperada, bool IdNovo);
 
 /// <summary>O que a troca do desenho faz com as imagens; nada é apagado antes de a transação fechar.</summary>
 /// <param name="Documento">Sem as imagens que não couberam.</param>
-/// <param name="Gravadas">Arquivos novos: descartados se a gravação falhar.</param>
+/// <param name="Descartaveis">Arquivos de ids novos desta requisição: apagados se a gravação falhar.</param>
 /// <param name="Substituidas">Recortes que saem: as linhas vão na transação, os arquivos depois dela.</param>
 /// <param name="Recusadas">Imagens que passaram do limite do template.</param>
 public sealed record PlanoDeImagens(
-    DocumentoDesenho Documento, IReadOnlyList<Guid> Gravadas, IReadOnlyList<Guid> Substituidas, int Recusadas);
+    DocumentoDesenho Documento, IReadOnlyList<Guid> Descartaveis, IReadOnlyList<Guid> Substituidas, int Recusadas);
 
 /// <summary>O que as duas rotas de importação têm em comum: a vez, os prazos, a recuperação e as imagens.</summary>
 public sealed class ImportacaoDeDesenho(
@@ -25,11 +30,17 @@ public sealed class ImportacaoDeDesenho(
     IArmazenamentoArquivos armazenamento,
     IRecuperadorDeConteudo recuperador,
     SemaforoDeImportacao semaforo,
-    PrazosDaImportacao prazos)
+    PrazosDaImportacao prazos,
+    TravasPorTemplate travas,
+    ILogger<ImportacaoDeDesenho> logger)
 {
     public PrazosDaImportacao Prazos => prazos;
 
+    /// <summary>A vez de recuperar conteúdo (OCR), uma por servidor.</summary>
     public IDisposable Reservar() => semaforo.Reservar();
+
+    /// <summary>A vez de gravar imagens no template: vale de <see cref="PrepararAsync"/> até o fim da gravação.</summary>
+    public Task<IDisposable> TravarAsync(Template template, CancellationToken ct) => travas.AguardarAsync(template.Id, ct);
 
     /// <summary>
     /// Nulo quando falha ou passa do prazo da recuperação (a importação segue só com a geometria). O prazo total e o
@@ -82,21 +93,26 @@ public sealed class ImportacaoDeDesenho(
         var recusadas = entrantes.Skip(cabem).Select(n => n.ImagemId).ToHashSet();
 
         var cliente = await acesso.ClienteAsync(ct);
-        List<Guid> gravadas = [];
+        List<Guid> descartaveis = [];
         try
         {
             foreach (var entrante in entrantes.Take(cabem))
             {
+                // Antes de gravar: uma gravação pela metade também precisa sair.
+                if (entrante.IdNovo)
+                {
+                    descartaveis.Add(entrante.ImagemId);
+                }
+
                 await ImagensDoDesenhoHelper.GravarAsync(
                     armazenamento, cliente, template.PublicId, entrante.ImagemId, entrante.Imagem.Conteudo, ct);
-                gravadas.Add(entrante.ImagemId);
                 imagens.Adicionar(ImagemDeTemplateFactory.Create(
                     template.Id, entrante.ImagemId, entrante.Imagem, entrante.Recuperada));
             }
         }
         catch
         {
-            await ApagarAsync(template, gravadas);
+            await ApagarAsync(template, descartaveis);
             throw;
         }
 
@@ -106,18 +122,17 @@ public sealed class ImportacaoDeDesenho(
         }
 
         return new PlanoDeImagens(
-            ImagensDoDocumentoHelper.Remover(novo, recusadas), gravadas, [.. substituidas.Select(i => i.ImagemId)],
+            ImagensDoDocumentoHelper.Remover(novo, recusadas), descartaveis, [.. substituidas.Select(i => i.ImagemId)],
             recusadas.Count);
     }
 
-    /// <summary>Apaga os arquivos; vale mesmo com a requisição já abandonada.</summary>
+    /// <summary>Apaga os arquivos, sem falhar; vale mesmo com a requisição já abandonada.</summary>
     public async Task ApagarAsync(Template template, IReadOnlyList<Guid> imagemIds)
     {
         if (imagemIds.Count > 0)
         {
-            await ImagensDoDesenhoHelper.ApagarAsync(
-                armazenamento, await acesso.ClienteAsync(CancellationToken.None), template.PublicId, imagemIds,
-                CancellationToken.None);
+            await ImagensDoDesenhoHelper.ApagarSemFalharAsync(
+                armazenamento, logger, await acesso.ClienteAsync(CancellationToken.None), template.PublicId, imagemIds);
         }
     }
 }

@@ -77,4 +77,22 @@ describe('EditarNoSistemaComponent', () => {
     expect(textoDe(fixture)).toContain('Outra importação em andamento.');
     expect(navegar).not.toHaveBeenCalled();
   });
+
+  it('explains a timeout instead of showing the server title', async () => {
+    const { fixture, tela } = await montar();
+    vi.spyOn(TestBed.inject(DesenhoService), 'importarDeArquivo').mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: { title: 'x', codigo: 'importacao-expirou' },
+          }),
+      ),
+    );
+    botao(tela, 'Editar no sistema').click();
+    await atualizar(fixture);
+    botao(tela, 'Confirmar').click();
+    await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('demorou demais e foi cancelada; nada mudou');
+  });
 });

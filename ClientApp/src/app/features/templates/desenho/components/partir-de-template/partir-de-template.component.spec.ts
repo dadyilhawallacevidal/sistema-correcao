@@ -96,4 +96,21 @@ describe('PartirDeTemplateComponent', () => {
     await atualizar(fixture);
     expect(textoDe(fixture)).toContain('alterado por outra pessoa');
   });
+
+  it('explains a timeout of the import', async () => {
+    vi.spyOn(TestBed.inject(DesenhoService), 'importarDe').mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: { title: 'x', codigo: 'importacao-expirou' },
+          }),
+      ),
+    );
+    const { fixture, importados } = await montar();
+    elemento<HTMLButtonElement>(fixture, 'button[data-origem="34"]').click();
+    await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('demorou demais e foi cancelada; nada mudou');
+    expect(importados).toEqual([]);
+  });
 });

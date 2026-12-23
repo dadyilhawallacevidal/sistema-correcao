@@ -7,5 +7,6 @@
     <ProjectReference Include="../SistemaCorrecao.Templates.Domain/SistemaCorrecao.Templates.Domain.csproj" />
     <ProjectReference Include="../../Avaliacoes/SistemaCorrecao.Avaliacoes.Contracts/SistemaCorrecao.Avaliacoes.Contracts.csproj" />
     <PackageReference Include="FluentValidation" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 </Project>

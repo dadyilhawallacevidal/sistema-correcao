@@ -1,8 +1,12 @@
 using System.Text;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Compartilhado.Auditoria;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
+using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Application.Services;
 using SistemaCorrecao.Templates.Contracts;
 using SistemaCorrecao.Templates.Domain;
@@ -26,7 +30,8 @@ public sealed class ImagensServiceTestes
     public ImagensServiceTestes() => _template = _falsos.Com(DesenhosDeTeste.Template(), 5);
 
     private ImagensService Servico => new(
-        _falsos.Acesso, _falsos.Imagens, _desenhos, _falsos.Arquivos, new TratadorDeImagem(), _falsos.Unidade);
+        _falsos.Acesso, _falsos.Imagens, _desenhos, _falsos.Arquivos, new TratadorDeImagem(), _falsos.Unidade,
+        new TravasPorTemplate(), NullLogger<ImagensService>.Instance);
 
     [Fact]
     public async Task Enviar_PngValido_GravaArquivoLinhaEAudita()
@@ -150,6 +155,48 @@ public sealed class ImagensServiceTestes
         Assert.Single(_falsos.Arquivos.Apagados);
         await _falsos.Auditoria.Received(1).RegistrarAsync(
             Arg.Is<EventoAuditoria>(e => e.Detalhe == "template 7: imagem apagada"), Ct);
+    }
+
+    [Fact]
+    public async Task Apagar_ArquivoQueNaoSai_NaoDeveFalharEAudita()
+    {
+        var enviada = await Enviar(ApoioDeImagens.Png(8, 8));
+        var armazenamento = Substitute.For<IArmazenamentoArquivos>();
+        armazenamento.ApagarAsync(default!, default).ThrowsAsyncForAnyArgs(new IOException("disco"));
+        var servico = new ImagensService(
+            _falsos.Acesso, _falsos.Imagens, _desenhos, armazenamento, new TratadorDeImagem(), _falsos.Unidade,
+            new TravasPorTemplate(), NullLogger<ImagensService>.Instance);
+
+        await servico.ApagarAsync(_template.PublicId, enviada.ImagemId, Ct);
+
+        Assert.Empty(_falsos.Imagens.Linhas);
+        await _falsos.Auditoria.Received(1).RegistrarAsync(
+            Arg.Is<EventoAuditoria>(e => e.Detalhe == "template 7: imagem apagada"), Ct);
+    }
+
+    /// <summary>A vaga que existia antes de tratar a imagem pode sumir: a contagem que vale é a de dentro da trava.</summary>
+    [Fact]
+    public async Task Enviar_LimiteAtingidoEnquantoTratava_E400SemGravar()
+    {
+        var tratador = Substitute.For<ITratadorDeImagem>();
+        tratador.Normalizar(default!).ReturnsForAnyArgs(_ =>
+        {
+            for (var i = 0; i < ImagemDeTemplate.Maximo; i++)
+            {
+                _falsos.Imagens.Linhas.Add(new ImagemDeTemplate(5, Guid.NewGuid(), 1, 1, 1));
+            }
+
+            return new ImagemDoDesenho(ApoioDeImagens.Png(4, 4), 4, 4);
+        });
+        var servico = new ImagensService(
+            _falsos.Acesso, _falsos.Imagens, _desenhos, _falsos.Arquivos, tratador, _falsos.Unidade,
+            new TravasPorTemplate(), NullLogger<ImagensService>.Instance);
+
+        var erro = await Recusado(
+            () => servico.EnviarAsync(_template.PublicId, new MemoryStream(ApoioDeImagens.Png(4, 4)), Ct));
+
+        Assert.Equal("limite-imagens", erro.Codigo);
+        Assert.Empty(_falsos.Arquivos.Gravados);
     }
 
     [Fact]

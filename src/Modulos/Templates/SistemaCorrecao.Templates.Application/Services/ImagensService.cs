@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Compartilhado.Auditoria;
 using SistemaCorrecao.Compartilhado.Erros;
@@ -18,7 +19,9 @@ public sealed class ImagensService(
     IDesenhoLayoutRepositorio desenhos,
     IArmazenamentoArquivos armazenamento,
     ITratadorDeImagem tratador,
-    IUnidadeDeTrabalho unidadeDeTrabalho) : IImagensDoDesenhoService
+    IUnidadeDeTrabalho unidadeDeTrabalho,
+    TravasPorTemplate travas,
+    ILogger<ImagensService> logger) : IImagensDoDesenhoService
 {
     private static ReadOnlySpan<byte> AssinaturaPng => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -38,20 +41,22 @@ public sealed class ImagensService(
         var template = await ObterParaEscritaAsync(templateId, ct);
         var bytes = await LerAsync(conteudo, ct);
         ExigirPngOuJpeg(bytes);
-        if ((await imagens.ListarAsync(template.Id, ct)).Count >= ImagemDeTemplate.Maximo)
-        {
-            throw Erro.LimiteImagens(ImagemDeTemplate.Maximo);
-        }
-
+        // Antes de decodificar, para recusar barato; a contagem que vale é a de dentro da trava.
+        await ExigirVagaAsync(template, ct);
         var tratada = tratador.Normalizar(bytes)
             ?? throw Erro.Validacao("arquivo", "A imagem não pôde ser lida ou tem um lado acima de 4000 px.");
 
         var cliente = await acesso.ClienteAsync(ct);
         var imagem = ImagemDeTemplateFactory.Create(template.Id, Guid.NewGuid(), tratada);
-        await ImagensDoDesenhoHelper.GravarAsync(
-            armazenamento, cliente, template.PublicId, imagem.ImagemId, tratada.Conteudo, ct);
-        imagens.Adicionar(imagem);
-        await unidadeDeTrabalho.SalvarAsync(ct);
+        using (await travas.AguardarAsync(template.Id, ct))
+        {
+            await ExigirVagaAsync(template, ct);
+            await ImagensDoDesenhoHelper.GravarAsync(
+                armazenamento, cliente, template.PublicId, imagem.ImagemId, tratada.Conteudo, ct);
+            imagens.Adicionar(imagem);
+            await unidadeDeTrabalho.SalvarAsync(ct);
+        }
+
         await acesso.AuditarAsync(TiposAuditoria.Alteracao, $"template {template.CodigoQr}: imagem enviada", ct);
 
         return imagem.ToResponse(referenciada: false);
@@ -78,8 +83,16 @@ public sealed class ImagensService(
         imagens.Remover(imagem);
         await unidadeDeTrabalho.SalvarAsync(ct);
         // O arquivo só depois do commit: uma linha sem arquivo seria uma imagem quebrada.
-        await ImagensDoDesenhoHelper.ApagarAsync(armazenamento, cliente, template.PublicId, [imagemId], ct);
+        await ImagensDoDesenhoHelper.ApagarSemFalharAsync(armazenamento, logger, cliente, template.PublicId, [imagemId]);
         await acesso.AuditarAsync(TiposAuditoria.Alteracao, $"template {template.CodigoQr}: imagem apagada", ct);
+    }
+
+    private async Task ExigirVagaAsync(Template template, CancellationToken ct)
+    {
+        if ((await imagens.ListarAsync(template.Id, ct)).Count >= ImagemDeTemplate.Maximo)
+        {
+            throw Erro.LimiteImagens(ImagemDeTemplate.Maximo);
+        }
     }
 
     private async Task<Template> ObterParaEscritaAsync(Guid templateId, CancellationToken ct)

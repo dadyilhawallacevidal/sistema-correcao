@@ -116,6 +116,10 @@ public static class Erro
     public static ErroAplicacaoException ImportacaoEmAndamento()
         => new(503, "importacao-em-andamento", "Outra importação está em andamento.", "Tente de novo em instantes.");
 
+    /// <summary>A importação passou do prazo total; nada foi gravado.</summary>
+    public static ErroAplicacaoException ImportacaoExpirou()
+        => new(503, "importacao-expirou", "A importação demorou demais e foi cancelada.", "Nada mudou. Tente de novo.");
+
     /// <summary>A geometria do cartão tem um número de letras de código que o cadastro não aceita.</summary>
     public static ErroAplicacaoException CodigoDeficienciaInvalido(string detalhe)
         => new(400, "codigo-deficiencia-invalido", "Código de deficiência incompatível com o cadastro.", detalhe);

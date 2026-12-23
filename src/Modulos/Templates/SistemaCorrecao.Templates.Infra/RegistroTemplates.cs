@@ -44,6 +44,7 @@ public static class RegistroTemplates
             configuracao["Ocr:Executavel"] is { Length: > 0 } executavel ? executavel : null));
         services.AddSingleton(PrazosDaImportacao.Padrao);
         services.AddSingleton<SemaforoDeImportacao>();
+        services.AddSingleton<TravasPorTemplate>();
         services.AddSingleton<IReconhecedorDeTexto, ReconhecedorTesseract>();
         services.AddSingleton<IRecuperadorDeConteudo, RecuperadorDeConteudo>();
 

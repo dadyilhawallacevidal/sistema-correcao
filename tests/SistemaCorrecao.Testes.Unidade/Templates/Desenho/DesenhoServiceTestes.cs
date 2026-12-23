@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using OmrEngine.Layouts;
@@ -41,7 +42,8 @@ public sealed class DesenhoServiceTestes
         _falsos.Acesso, _falsos.Templates, _desenhos, _falsos.Layouts, _falsos.Posicoes, _falsos.Avaliacoes,
         _falsos.Arquivos, _desenhista, _motor, _logos, _falsos.Fila, _falsos.Unidade, _falsos.Imagens,
         new ImportacaoDeDesenho(
-            _falsos.Acesso, _falsos.Imagens, _falsos.Arquivos, _recuperador, _semaforo, PrazosDaImportacao.Padrao));
+            _falsos.Acesso, _falsos.Imagens, _falsos.Arquivos, _recuperador, _semaforo, PrazosDaImportacao.Padrao, new TravasPorTemplate(),
+            NullLogger<ImportacaoDeDesenho>.Instance));
 
     [Fact]
     public async Task Sem_desenho_devolve_a_pagina_em_branco_com_perfil_e_o_que_falta()

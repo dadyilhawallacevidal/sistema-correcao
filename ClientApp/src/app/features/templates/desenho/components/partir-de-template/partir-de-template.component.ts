@@ -6,6 +6,7 @@ import { lerProblema } from '@shared/models/problema.model';
 import { DialogoService } from '@shared/services/dialogo.service';
 import { DesenhoResponse } from '../../../models/desenho.model';
 import { Template } from '../../../models/templates.model';
+import { mensagemDaImportacao } from '../../../services/importacao-recente';
 import { TemplatesService } from '../../../services/templates.service';
 import { EditorDesenho } from '../../estado/editor-desenho';
 import { DesenhoService } from '../../services/desenho.service';
@@ -78,7 +79,7 @@ export class PartirDeTemplateComponent implements OnInit {
         },
         error: (e) => {
           this.enviando.set(false);
-          this.erro.set(lerProblema(e).title);
+          this.erro.set(mensagemDaImportacao(lerProblema(e)));
         },
       });
   }

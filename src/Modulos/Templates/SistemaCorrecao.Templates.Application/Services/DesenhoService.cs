@@ -5,6 +5,7 @@ using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Compartilhado.Auditoria;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Erros;
+using SistemaCorrecao.Compartilhado.Helpers;
 using SistemaCorrecao.Compartilhado.Jobs;
 using SistemaCorrecao.Compartilhado.Persistencia;
 using SistemaCorrecao.Templates.Application.Extensions.DomainExtensions;
@@ -150,6 +151,10 @@ public sealed class DesenhoService(
 
             await SubstituirAsync(template, desenho, montada, origem.Id, request.Revisao.Value, total.Token);
         }
+        catch (OperationCanceledException) when (Expirou(total, ct))
+        {
+            throw Erro.ImportacaoExpirou();
+        }
         finally
         {
             vez?.Dispose();
@@ -179,21 +184,37 @@ public sealed class DesenhoService(
         var desenho = await DesenhoDeAsync(template, ct);
         desenho.ExigirRevisao(request.Revisao!.Value);
         var recuperar = request.RecuperarConteudo != false;
-        using var vez = recuperar ? importacao.Reservar() : null;
         using var total = CancellationTokenSource.CreateLinkedTokenSource(ct);
         total.CancelAfter(importacao.Prazos.Total);
-        var layout = await VersaoParaImportarAsync(template, request.VersaoLayout, total.Token);
 
-        var montada = layout.Origem == OrigemLayout.Desenho
-            ? await RestaurarAsync(template, layout, total.Token)
-            : await ConverterAsync(template, desenho, template, layout, recuperar, total.Token);
-        await SubstituirAsync(template, desenho, montada, null, request.Revisao.Value, total.Token);
+        VersaoLayout layout;
+        ImportacaoMontada montada;
+        try
+        {
+            layout = await VersaoParaImportarAsync(template, request.VersaoLayout, total.Token);
+            // Restaurar a foto de um desenho não reconhece texto: não disputa a vez.
+            var desenhada = layout.Origem == OrigemLayout.Desenho;
+            using var vez = recuperar && !desenhada ? importacao.Reservar() : null;
+            montada = desenhada
+                ? await RestaurarAsync(template, layout, total.Token)
+                : await ConverterAsync(template, desenho, template, layout, recuperar, total.Token);
+            await SubstituirAsync(template, desenho, montada, null, request.Revisao.Value, total.Token);
+        }
+        catch (OperationCanceledException) when (Expirou(total, ct))
+        {
+            throw Erro.ImportacaoExpirou();
+        }
+
         await acesso.AuditarAsync(
             TiposAuditoria.Alteracao,
             $"template {template.CodigoQr}: cartão de arquivo levado ao editor, layout {layout.Versao}", ct);
 
         return (await DetalharAsync(template, desenho, ct)).ComImportacao(montada.Contagem, montada.Avisos);
     }
+
+    /// <summary>O prazo total da importação estourou (e não foi a requisição que desistiu).</summary>
+    private static bool Expirou(CancellationTokenSource total, CancellationToken requisicao)
+        => total.IsCancellationRequested && !requisicao.IsCancellationRequested;
 
     private static void ExigirSemProblemas(IReadOnlyList<ProblemaDeDesenho> problemas)
     {
@@ -267,14 +288,37 @@ public sealed class DesenhoService(
         var recuperadas = (await imagensDoTemplate.ListarAsync(origem.Id, ct))
             .Where(i => i.Recuperada).Select(i => i.ImagemId).ToHashSet();
         var ocupadas = (await imagensDoTemplate.ListarAsync(template.Id, ct)).Select(i => i.ImagemId).ToHashSet();
-        var trocas = lidas.PorId.Keys.Where(ocupadas.Contains).ToDictionary(id => id, _ => Guid.NewGuid());
+        var doDestino = await ImagensDoDesenhoHelper.LerDoTemplateAsync(
+            armazenamento, cliente, template.PublicId, ocupadas, ct);
+        var porConteudo = doDestino.PorId
+            .GroupBy(p => TextoHelper.Sha256Hex(p.Value.Conteudo), p => p.Key)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        // A que o destino já tem, byte a byte (repetir a mesma cópia), é reaproveitada; a que só tem o mesmo id ganha outro.
+        var trocas = new Dictionary<Guid, Guid>();
+        var novos = new HashSet<Guid>();
+        foreach (var (id, imagem) in lidas.PorId)
+        {
+            if (porConteudo.TryGetValue(TextoHelper.Sha256Hex(imagem.Conteudo), out var iguais))
+            {
+                trocas[id] = iguais.Contains(id) ? id : iguais[0];
+            }
+            else if (ocupadas.Contains(id))
+            {
+                trocas[id] = Guid.NewGuid();
+                novos.Add(trocas[id]);
+            }
+        }
 
         return new ImportacaoMontada(
             ImagensDoDocumentoHelper.Trocar(ImagensDoDocumentoHelper.Remover(documento, ausentes), trocas),
             copiado.Importado,
             [
-                .. lidas.PorId.Select(p => new ImagemNova(
-                    trocas.GetValueOrDefault(p.Key, p.Key), p.Value, recuperadas.Contains(p.Key))),
+                .. lidas.PorId.Select(p =>
+                {
+                    var destino = trocas.GetValueOrDefault(p.Key, p.Key);
+                    return new ImagemNova(destino, p.Value, recuperadas.Contains(p.Key), novos.Contains(destino));
+                }),
             ],
             null,
             ausentes.Count > 0 ? [AvisoDeImportacao.ImagemAusente] : []);
@@ -322,7 +366,7 @@ public sealed class DesenhoService(
 
         return new ImportacaoMontada(
             ImagensDoDocumentoHelper.Remover(documento, ausentes), false,
-            [.. lidas.PorId.Select(p => new ImagemNova(p.Key, p.Value, false))], null, avisos);
+            [.. lidas.PorId.Select(p => new ImagemNova(p.Key, p.Value, false, false))], null, avisos);
     }
 
     /// <summary>
@@ -377,7 +421,7 @@ public sealed class DesenhoService(
             return new ImportacaoMontada(
                 convertido with { Elementos = [.. convertido.Elementos, .. conteudo.Elementos] },
                 true,
-                [.. conteudo.Recortes.Select(r => new ImagemNova(r.ImagemId, r.Imagem, true))],
+                [.. conteudo.Recortes.Select(r => new ImagemNova(r.ImagemId, r.Imagem, true, true))],
                 conteudo.Contagem,
                 avisos);
         }
@@ -428,6 +472,7 @@ public sealed class DesenhoService(
         Template template, DesenhoLayout desenho, ImportacaoMontada montada, long? origemId, int revisao,
         CancellationToken ct)
     {
+        using var trava = await importacao.TravarAsync(template, ct);
         var plano = await importacao.PrepararAsync(template, desenho.Documento, montada.Documento, montada.Imagens, ct);
         try
         {
@@ -437,7 +482,7 @@ public sealed class DesenhoService(
         }
         catch
         {
-            await importacao.ApagarAsync(template, plano.Gravadas);
+            await importacao.ApagarAsync(template, plano.Descartaveis);
             throw;
         }
 

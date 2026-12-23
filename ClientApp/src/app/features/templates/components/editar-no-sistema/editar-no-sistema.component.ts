@@ -7,7 +7,7 @@ import { AvisoComponent } from '@shared/components/aviso';
 import { lerProblema } from '@shared/models/problema.model';
 import { DesenhoService } from '../../desenho/services/desenho.service';
 import { TemplateDetalhe } from '../../models/templates.model';
-import { ImportacaoRecente } from '../../services/importacao-recente';
+import { ImportacaoRecente, mensagemDaImportacao } from '../../services/importacao-recente';
 
 /**
  * Leva um cartão enviado como arquivo para o editor, em dois cliques: o botão e a confirmação,
@@ -72,9 +72,7 @@ export class EditarNoSistemaComponent {
         },
         error: (e) => {
           this.enviando.set(false);
-          const problema = lerProblema(e);
-          const detalhes = Object.values(problema.errors ?? {}).flat();
-          this.erro.set([problema.title, ...detalhes].join(' '));
+          this.erro.set(mensagemDaImportacao(lerProblema(e)));
         },
       });
   }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Templates.Application.Portas;
 
@@ -47,6 +48,26 @@ public static class ImagensDoDesenhoHelper
         foreach (var id in imagemIds)
         {
             await armazenamento.ApagarAsync(ChavesDeTemplateHelper.Imagem(cliente, template, id), ct);
+        }
+    }
+
+    /// <summary>
+    /// Para depois que a mudança já foi aplicada (ou ao desfazer uma que falhou): um arquivo que não sai vira órfão,
+    /// com um aviso no log, e não muda a resposta.
+    /// </summary>
+    public static async Task ApagarSemFalharAsync(
+        IArmazenamentoArquivos armazenamento, ILogger logger, Guid cliente, Guid template, IEnumerable<Guid> imagemIds)
+    {
+        foreach (var id in imagemIds)
+        {
+            try
+            {
+                await ApagarAsync(armazenamento, cliente, template, [id], CancellationToken.None);
+            }
+            catch (Exception erro)
+            {
+                logger.LogWarning(erro, "Imagem {ImagemId} do template {TemplateId} ficou no armazenamento.", id, template);
+            }
         }
     }
 

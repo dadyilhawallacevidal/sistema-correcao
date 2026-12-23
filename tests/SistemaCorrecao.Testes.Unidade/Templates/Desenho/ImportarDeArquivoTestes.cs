@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using SistemaCorrecao.Compartilhado.Auditoria;
@@ -57,7 +58,8 @@ public sealed class ImportarDeArquivoTestes
         _falsos.Arquivos, _desenhista, _motor, Substitute.For<ILogosDoCliente>(), _falsos.Fila, _falsos.Unidade,
         _falsos.Imagens,
         new ImportacaoDeDesenho(
-            _falsos.Acesso, _falsos.Imagens, _falsos.Arquivos, _recuperador, _semaforo, _prazos));
+            _falsos.Acesso, _falsos.Imagens, _falsos.Arquivos, _recuperador, _semaforo, _prazos, new TravasPorTemplate(),
+            NullLogger<ImportacaoDeDesenho>.Instance));
 
     private VersaoLayout Versao(string? hashDoMaster = Hash, int codigo = 0)
         => VersaoLayout.CargaInicial(
@@ -180,8 +182,9 @@ public sealed class ImportarDeArquivoTestes
             return Conteudo();
         });
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Importar());
+        var erro = await Lancado(() => Importar());
 
+        Assert.Equal((503, "importacao-expirou"), (erro.Status, erro.Codigo));
         await _falsos.Unidade.DidNotReceiveWithAnyArgs().SalvarAsync(default);
         Assert.Empty(_falsos.Imagens.Linhas);
     }
@@ -235,6 +238,52 @@ public sealed class ImportarDeArquivoTestes
         Assert.Equal([$"{_pasta}desenho/imagens/{novo:N}.png"], _falsos.Arquivos.Apagados);
     }
 
+    /// <summary>
+    /// Duplo envio: a primeira restauração confirmou a imagem; a segunda grava o mesmo id (ela ainda não via a linha),
+    /// perde no índice único e não pode apagar o arquivo da primeira.
+    /// </summary>
+    [Fact]
+    public async Task ImportarDeArquivo_SegundaGravacaoDoMesmoId_NaoDeveApagarAImagemConfirmada()
+    {
+        var imagem = Guid.NewGuid();
+        Desenhada(imagem, PerfilDeVersao.PerfilEfetivo("1.2", 4, 0));
+        var chave = $"{_pasta}desenho/imagens/{imagem:N}.png";
+        _falsos.Arquivos.Gravados[chave] = Imagens.Png(8, 8);
+        _falsos.Unidade.SalvarAsync(default).ThrowsAsyncForAnyArgs(Erro.Duplicado("imagemId"));
+
+        var erro = await Lancado(() => Importar(versao: 2));
+
+        Assert.Equal((409, "conflito"), (erro.Status, erro.Codigo));
+        Assert.Empty(_falsos.Arquivos.Apagados);
+        Assert.Contains(chave, _falsos.Arquivos.Gravados.Keys);
+    }
+
+    /// <summary>A foto desenhada não reconhece texto: não disputa a vez do OCR.</summary>
+    [Fact]
+    public async Task ImportarDeArquivo_VersaoDesenhadaComOcrOcupado_DeveRestaurar()
+    {
+        Desenhada(Guid.NewGuid(), PerfilDeVersao.PerfilEfetivo("1.2", 4, 0));
+        using var vez = _semaforo.Reservar();
+
+        Assert.Equal(1, (await Importar(versao: 2)).Revisao);
+    }
+
+    /// <summary>A versão 2 do template, desenhada com uma imagem, com a foto no armazenamento.</summary>
+    private DocumentoDesenho Desenhada(Guid imagem, PerfilDeVersao perfil)
+    {
+        var desenhada = VersaoLayout.Desenho(5, 2, "Motivo", new Area(100, 100, 540, 540), 1, importado: false);
+        desenhada.ConcluirExtracao(
+            new ResumoLayout(2480, 3508, 20, 4, 4, 0, 0, new Area(100, 100, 540, 540)),
+            new ArquivosDoLayout("layout.json", "ref.png", "h", "outro"), _template);
+        _falsos.Layouts.ObterAsync(5, 2, default).ReturnsForAnyArgs(desenhada);
+        var documento = DesenhosDeTeste.Padrao(new ElementoImagem("img", 1800, 700, 100, 100, imagem));
+        _falsos.Arquivos.Gravados[$"{_pasta}layouts/v2/desenho.json"] =
+            Encoding.UTF8.GetBytes(EsquemaDoDesenho.Serializar(documento));
+        _falsos.Arquivos.Gravados[$"{_pasta}layouts/v2/perfil.json"] = JsonSerializer.SerializeToUtf8Bytes(perfil);
+        _falsos.Arquivos.Gravados[$"{_pasta}layouts/v2/img-{imagem:N}.png"] = Imagens.Png(8, 8);
+        return documento;
+    }
+
     /// <summary>Um desenho anterior com um recorte recuperado e uma imagem enviada pela pessoa.</summary>
     private (Guid Recorte, Guid DaPessoa) Antigo()
     {
@@ -281,17 +330,7 @@ public sealed class ImportarDeArquivoTestes
     public async Task ImportarDeArquivo_VersaoDesenhada_DeveRestaurarAFotoEAvisarOPerfil()
     {
         var imagem = Guid.NewGuid();
-        var desenhada = VersaoLayout.Desenho(5, 2, "Motivo", new Area(100, 100, 540, 540), 1, importado: false);
-        desenhada.ConcluirExtracao(
-            new ResumoLayout(2480, 3508, 20, 4, 4, 0, 0, new Area(100, 100, 540, 540)),
-            new ArquivosDoLayout("layout.json", "ref.png", "h", "outro"), _template);
-        _falsos.Layouts.ObterAsync(5, 2, default).ReturnsForAnyArgs(desenhada);
-        var documento = DesenhosDeTeste.Padrao(new ElementoImagem("img", 1800, 700, 100, 100, imagem));
-        _falsos.Arquivos.Gravados[$"{_pasta}layouts/v2/desenho.json"] =
-            Encoding.UTF8.GetBytes(EsquemaDoDesenho.Serializar(documento));
-        _falsos.Arquivos.Gravados[$"{_pasta}layouts/v2/perfil.json"] =
-            JsonSerializer.SerializeToUtf8Bytes(PerfilDeVersao.PerfilEfetivo("1.2", 2, 0));
-        _falsos.Arquivos.Gravados[$"{_pasta}layouts/v2/img-{imagem:N}.png"] = Imagens.Png(8, 8);
+        var documento = Desenhada(imagem, PerfilDeVersao.PerfilEfetivo("1.2", 2, 0));
 
         var resposta = await Importar(versao: 2);
 

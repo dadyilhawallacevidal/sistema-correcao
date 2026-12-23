@@ -45,6 +45,7 @@ multipart, como no envio de master.
 | importar: letras de código da geometria incompatíveis com o cadastro | 400 `codigo-deficiencia-invalido` |
 | importar: `revisao` diferente | 409 `conflito` |
 | importar (também `importar-de` com recuperação): outra importação em andamento | 503 `importacao-em-andamento` |
+| importar (as duas rotas): passou do prazo total de 60 s (nada é gravado) | 503 `importacao-expirou` |
 | publicar: aviso `alinhamento-fraco` (001) | 409 `alinhamento-fraco` |
 | publicar: outro aviso com `bloqueante` | 409 `conferencia-reprovada` (`errors.avisos`) |
 
