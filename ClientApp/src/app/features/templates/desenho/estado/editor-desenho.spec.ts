@@ -1,4 +1,8 @@
-import { Elemento, ElementoGradeDeQuestoes } from '../../models/desenho.model';
+import {
+  Elemento,
+  ElementoCodigoDeficiencia,
+  ElementoGradeDeQuestoes,
+} from '../../models/desenho.model';
 import { PALETA } from '../utils/elementos';
 import { caixaDoElemento, mmParaPontos } from '../utils/geometria';
 import { EditorDesenho, documentoVazio } from './editor-desenho';
@@ -134,6 +138,23 @@ describe('EditorDesenho', () => {
     expect([grade.passoAlternativa, grade.passoColuna, grade.passoQuestao]).toEqual([92, 617, 95]);
     editor.redimensionar('grade', 'se', -5000, -5000);
     expect((editor.documento().elementos[2] as ElementoGradeDeQuestoes).passoQuestao).toBe(53);
+  });
+
+  it('spreads the drag of the code handle over the gaps of the profile', () => {
+    const editor = editorPronto();
+    editor.encaixe.set(false);
+    const passos = (letrasCodigo: string, porLinha: number) => {
+      editor.perfil.set({ flags: [], letrasCodigo, porLinha });
+      editor.carregar(documentoVazio());
+      editor.inserir(item('codigo'), { x: 500, y: 500 });
+      editor.redimensionar('codigo', 'se', 60, 60);
+      const c = primeiro(editor) as ElementoCodigoDeficiencia;
+      return [c.passoX, c.passoY];
+    };
+    // 3 por linha em 3 linhas: 2 vãos em cada direção.
+    expect(passos('ABCDEFGHI', 3)).toEqual([84 + 30, 85 + 30]);
+    // Uma linha só: não há passo vertical para mudar.
+    expect(passos('ABCDE', 5)).toEqual([84 + 15, 85]);
   });
 
   it('does not let a handle take the element out of the page', () => {

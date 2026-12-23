@@ -129,24 +129,21 @@ function redimensionado(
     }
     case 'CodigoDeficiencia': {
       const minimo = Math.ceil(2.3 * raio);
-      const colunas = Math.min(perfil.porLinha, perfil.letrasCodigo.length);
-      const linhas = linhasDoCodigo(e, perfil);
+      // A alça acompanha o ponteiro: o arraste se divide pelos vãos que o código tem.
+      const vaosX = Math.min(perfil.porLinha, perfil.letrasCodigo.length) - 1;
+      const vaosY = linhasDoCodigo(e, perfil) - 1;
+      const largura = LARGURA_PAGINA - raio - e.x;
+      const altura = ALTURA_PAGINA - raio - e.y;
       return {
         ...e,
-        passoX: passoArrastado(
-          e.passoX,
-          e.passoX + dx / 4,
-          Math.max(1, colunas - 1),
-          LARGURA_PAGINA - raio - e.x,
-          minimo,
-        ),
-        passoY: passoArrastado(
-          e.passoY,
-          e.passoY + dy,
-          Math.max(1, linhas - 1),
-          ALTURA_PAGINA - raio - e.y,
-          minimo,
-        ),
+        passoX:
+          vaosX > 0
+            ? passoArrastado(e.passoX, e.passoX + dx / vaosX, vaosX, largura, minimo)
+            : e.passoX,
+        passoY:
+          vaosY > 0
+            ? passoArrastado(e.passoY, e.passoY + dy / vaosY, vaosY, altura, minimo)
+            : e.passoY,
       };
     }
     default: {
