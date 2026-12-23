@@ -185,4 +185,51 @@ public sealed class EsquemaDoDesenhoTestes
     [Fact]
     public void Documento_que_nao_e_objeto_e_recusado()
         => Assert.Contains("documento", EsquemaDoDesenho.Ler(Json("[]")).Erros.Keys);
+
+    /// <summary>A chave em outra caixa não é a chave: não passa sem conferência nem vale na leitura.</summary>
+    [Fact]
+    public void Chave_em_outra_caixa_e_ignorada()
+    {
+        var resultado = EsquemaDoDesenho.Ler(Json("""
+            {"versaoEsquema":1,"pagina":{"largura":2480,"altura":3508},"Bolha":{"raio":100000},
+             "elementos":[{"id":"g","tipo":"GradeDeQuestoes","x":500,"y":1400,"colunas":1,"questoesPorColuna":4,
+               "primeiraQuestao":1,"alternativas":4,"passoAlternativa":90,"passoQuestao":90,"passoColuna":0,
+               "Quantidade":2000000000,"Alternativas":2000000000,"QuestoesPorColuna":0}],
+             "Elementos":[null]}
+            """));
+
+        Assert.Empty(resultado.Erros);
+        Assert.Equal(BolhaDoDesenho.RaioPadrao, resultado.Documento!.Bolha.Raio);
+        var grade = Assert.IsType<ElementoGradeDeQuestoes>(Assert.Single(resultado.Documento.Elementos));
+        Assert.Equal((4, 4, (int?)null), (grade.QuestoesPorColuna, grade.Alternativas, grade.Quantidade));
+    }
+
+    [Theory]
+    [InlineData("""{"id":"q","tipo":"Qr","x":1,"x":2,"y":1,"largura":540,"altura":540}""")]
+    [InlineData("""{"id":"q","tipo":"Qr","tipo":"Qr","x":1,"y":1,"largura":540,"altura":540}""")]
+    [InlineData("""{"$id":"1","id":"q","tipo":"Qr","x":1,"y":1,"largura":540,"altura":540}""")]
+    [InlineData("""{"$ref":"1","id":"q","tipo":"Qr","x":1,"y":1,"largura":540,"altura":540}""")]
+    [InlineData("""{"id":"t","tipo":"Texto","x":1,"y":1,"largura":90,"altura":90,"tamanhoFonte":10,"texto":"a\ud800"}""")]
+    public void O_que_so_o_leitor_de_json_ve_vira_erro_do_documento(string elemento)
+    {
+        var resultado = EsquemaDoDesenho.Ler(Json(
+            $$"""{"versaoEsquema":1,"pagina":{"largura":2480,"altura":3508},"elementos":[{{elemento}}]}"""));
+
+        Assert.Null(resultado.Documento);
+        Assert.Equal(["documento"], resultado.Erros.Keys);
+    }
+
+    [Theory]
+    [InlineData("\\u0000", false)]
+    [InlineData("\\u0007", false)]
+    [InlineData("\\n\\r\\t", true)]
+    public void Controles_no_texto_so_quebra_de_linha_e_tabulacao(string escape, bool aceito)
+    {
+        var resultado = EsquemaDoDesenho.Ler(Json(
+            """{"versaoEsquema":1,"pagina":{"largura":2480,"altura":3508},"elementos":[{"id":"t","tipo":"Texto","""
+            + $$""" "x":1,"y":1,"largura":900,"altura":90,"tamanhoFonte":10,"texto":"a{{escape}}b"}]}"""));
+
+        string[] esperado = aceito ? [] : ["documento.elementos[0].texto"];
+        Assert.Equal(esperado, resultado.Erros.Keys);
+    }
 }

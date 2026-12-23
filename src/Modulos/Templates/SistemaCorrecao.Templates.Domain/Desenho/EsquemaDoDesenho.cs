@@ -25,8 +25,14 @@ public static partial class EsquemaDoDesenho
         [nameof(CampoDoCartao.Nome), nameof(CampoDoCartao.Matricula), nameof(CampoDoCartao.Turma), nameof(CampoDoCartao.Unidade)];
 
     /// <summary>Opções de leitura e gravação do documento (o <c>jsonb</c> do PostgreSQL reordena as chaves).</summary>
+    /// <remarks>
+    /// As chaves diferenciam maiúsculas, como o conferidor: com o padrão da web, <c>"Quantidade"</c> passaria sem
+    /// conferência e valeria na leitura.
+    /// </remarks>
     public static JsonSerializerOptions Opcoes { get; } = new(JsonSerializerDefaults.Web)
     {
+        PropertyNameCaseInsensitive = false,
+        AllowDuplicateProperties = false,
         AllowOutOfOrderMetadataProperties = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter() },
@@ -43,10 +49,19 @@ public static partial class EsquemaDoDesenho
     public static ResultadoDoEsquema Ler(JsonElement documento)
     {
         var leitor = new Leitor();
-        leitor.Documento(documento);
-        return leitor.Erros.Count > 0
-            ? new ResultadoDoEsquema(null, leitor.Erros)
-            : new ResultadoDoEsquema(Completar(documento.Deserialize<DocumentoDesenho>(Opcoes)!), leitor.Erros);
+        try
+        {
+            leitor.Documento(documento);
+            return leitor.Erros.Count > 0
+                ? new ResultadoDoEsquema(null, leitor.Erros)
+                : new ResultadoDoEsquema(Completar(documento.Deserialize<DocumentoDesenho>(Opcoes)!), leitor.Erros);
+        }
+        // Chave ou "tipo" repetidos, "$id"/"$ref" e texto com metade de um par substituto: só o leitor de JSON os vê.
+        catch (Exception erro) when (erro is JsonException or InvalidOperationException)
+        {
+            leitor.Erros["documento"] = "O documento não é um desenho válido: há chaves repetidas ou texto inválido.";
+            return new ResultadoDoEsquema(null, leitor.Erros);
+        }
     }
 
     private static DocumentoDesenho Completar(DocumentoDesenho documento)
@@ -332,6 +347,13 @@ public static partial class EsquemaDoDesenho
                 || texto.Length < minimo || texto.Length > maximo)
             {
                 Erros[$"{caminho}.{nome}"] = $"Informe um texto de {minimo} a {maximo} caracteres.";
+                return null;
+            }
+
+            // O jsonb do PostgreSQL recusa o caractere nulo, e os demais controles não se imprimem.
+            if (texto.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')))
+            {
+                Erros[$"{caminho}.{nome}"] = "O texto tem caracteres de controle.";
                 return null;
             }
 
