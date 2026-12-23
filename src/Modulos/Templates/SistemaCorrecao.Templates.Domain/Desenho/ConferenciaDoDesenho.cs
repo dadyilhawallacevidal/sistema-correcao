@@ -74,6 +74,12 @@ public static class ConferenciaDoDesenho
             })
             .OfType<Caixa>()
             .ToList();
+        // O que o próprio sistema imprime ao lado das bolhas (rótulos, números e letras de cabeçalho) também tem
+        // formas fechadas: o "A" de "Ausente", num rótulo grande, é detectado como anel.
+        var comRotulos = documento.Elementos
+            .Where(e => e is ElementoGradeDeQuestoes or ElementoQuadroDeFlags)
+            .ToList();
+        textos.AddRange(CaixasDeTinta.Listar(documento with { Elementos = comRotulos }, caixasDeTexto).Select(t => t.Caixa));
         bool NoTexto(Circulo anel) => textos.Any(caixa => caixa.DistanciaAte(anel.X, anel.Y) == 0);
 
         avisos.AddRange(detectados

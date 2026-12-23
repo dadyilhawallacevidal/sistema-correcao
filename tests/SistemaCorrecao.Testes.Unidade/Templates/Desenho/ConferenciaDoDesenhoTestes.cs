@@ -89,6 +89,19 @@ public sealed class ConferenciaDoDesenhoTestes
         Assert.Equal((20 * 4) + 2, agrupados.Single().Count);
     }
 
+    /// <summary>Uma letra do rótulo ou um algarismo do número podem parecer um anel; são do sistema.</summary>
+    [Fact]
+    public void Anel_dentro_de_rotulo_de_flag_ou_de_numero_de_questao_e_ignorado()
+    {
+        List<IReadOnlyList<Circulo>> agrupados = [];
+
+        var avisos = Conferir(
+            Documento(), a => [.. a, new Circulo(450, 900, 44), new Circulo(320, 1600, 14)], agrupados: agrupados);
+
+        Assert.Empty(avisos);
+        Assert.Equal(20 * 4, Assert.Single(agrupados).Count);
+    }
+
     [Fact]
     public void Bolha_de_questao_dentro_de_uma_caixa_de_texto_continua_no_agrupamento()
     {
