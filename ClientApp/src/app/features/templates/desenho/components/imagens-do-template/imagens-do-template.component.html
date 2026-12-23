@@ -40,7 +40,9 @@
         </span>
       </li>
     } @empty {
-      <li><small>{{ imagens.lista() ? 'Nenhuma imagem enviada.' : 'Carregando…' }}</small></li>
+      <li>
+        <small>{{ imagens.lista() ? 'Nenhuma imagem enviada.' : 'Carregando…' }}</small>
+      </li>
     }
   </ul>
 </div>

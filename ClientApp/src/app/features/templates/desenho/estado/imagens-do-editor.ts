@@ -73,9 +73,7 @@ export class ImagensDoEditor {
   apagar(imagemId: string): Observable<void> {
     return this.desenhos
       .apagarImagem(this.templateId, imagemId, semToast())
-      .pipe(
-        tap(() => this.lido.update((l) => l && l.filter((i) => i.imagemId !== imagemId))),
-      );
+      .pipe(tap(() => this.lido.update((l) => l && l.filter((i) => i.imagemId !== imagemId))));
   }
 
   private buscar(imagemId: string): void {

@@ -1,5 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { atualizar, botao, configurarComMock, elemento, renderizar, textoDe } from '../../../../../../testing/apoio';
+import {
+  atualizar,
+  botao,
+  configurarComMock,
+  elemento,
+  renderizar,
+  textoDe,
+} from '../../../../../../testing/apoio';
 import { EditorDesenho, documentoVazio } from '../../estado/editor-desenho';
 import { ImagensDoEditor } from '../../estado/imagens-do-editor';
 import { PropriedadesPaginaComponent } from './propriedades-pagina.component';
@@ -13,10 +20,16 @@ describe('PropriedadesPaginaComponent', () => {
     editor.carregar(documentoVazio());
   });
 
-  const escolher = async (fixture: Parameters<typeof elemento>[0], seletor: string, valor: string) => {
+  const escolher = async (
+    fixture: Parameters<typeof elemento>[0],
+    seletor: string,
+    valor: string,
+  ) => {
     const campo = elemento<HTMLInputElement>(fixture, seletor);
     campo.value = valor;
-    campo.dispatchEvent(new Event(campo.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    campo.dispatchEvent(
+      new Event(campo.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }),
+    );
     campo.dispatchEvent(new Event('change', { bubbles: true }));
     await atualizar(fixture as never);
   };

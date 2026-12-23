@@ -64,7 +64,11 @@ export function receberImagem(arquivo: ArquivoEnviadoMock | undefined, total: nu
     throw invalido({ arquivo: ['A imagem deve ter lados de 1 a 4000 px.'] });
   }
   if (total >= LIMITE_DE_IMAGENS) {
-    throw new MockErro(400, 'limite-imagens', 'O template já tem 20 imagens: apague as não usadas.');
+    throw new MockErro(
+      400,
+      'limite-imagens',
+      'O template já tem 20 imagens: apague as não usadas.',
+    );
   }
   const fator = Math.min(1, LADO_GUARDADO / Math.max(...dimensoes));
   const [largura, altura] = dimensoes.map((lado) => Math.max(1, Math.round(lado * fator)));
