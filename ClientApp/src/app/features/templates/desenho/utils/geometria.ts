@@ -3,6 +3,7 @@
  * specs/001-editor-layout-master/contracts/desenho-v1.md. O servidor é quem vale; o editor
  * repete as mesmas contas para desenhar na tela.
  */
+import { signal } from '@angular/core';
 import {
   Bolha,
   Elemento,
@@ -206,8 +207,8 @@ export function caixaDaLinha(l: ElementoLinha): Caixa {
 }
 
 /**
- * Largura média de um caractere por família (normal, negrito), em múltiplos do corpo. Só para a
- * tela: a quebra definitiva é a do servidor.
+ * Largura média de um caractere por família (normal, negrito), em múltiplos do corpo, para quando
+ * não há como medir a fonte. Só para a tela: a quebra definitiva é a do servidor.
  */
 export const LARGURA_DO_CARACTERE: Record<FamiliaDeFonte, readonly [number, number]> = {
   'DejaVu Sans': [0.58, 0.64],
@@ -228,6 +229,39 @@ export const larguraEstimada = (
   familia?: FamiliaDeFonte,
 ): number => texto.length * corpo * larguraDoCaractere(negrito, familia);
 
+/** Só existe no navegador; sem ele (testes), vale a estimativa por caractere. */
+let contexto: OffscreenCanvasRenderingContext2D | null | undefined;
+
+/** Sobe quando uma fonte termina de carregar: quem mediu antes mede de novo. */
+const fontesCarregadas = signal(0);
+
+function telaDeMedida(): OffscreenCanvasRenderingContext2D | null {
+  if (contexto === undefined) {
+    contexto =
+      typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d');
+    if (contexto) {
+      document.fonts.addEventListener('loadingdone', () => fontesCarregadas.update((n) => n + 1));
+    }
+  }
+  return contexto;
+}
+
+/** A largura que a linha ocupa, medida com a fonte do cartão (a mesma do servidor). */
+export function larguraMedida(
+  texto: string,
+  corpo: number,
+  negrito: boolean,
+  familia: FamiliaDeFonte = 'DejaVu Sans',
+  italico = false,
+): number {
+  const tela = telaDeMedida();
+  if (!tela) return larguraEstimada(texto, corpo, negrito, familia);
+  fontesCarregadas();
+  const estilo = `${italico ? 'italic ' : ''}${negrito ? 'bold ' : ''}`;
+  tela.font = `${estilo}${corpo}px "SC ${familia}"`;
+  return tela.measureText(texto).width;
+}
+
 /** Quebra por palavra; palavra maior que a linha é partida. */
 export function quebrarTexto(
   texto: string,
@@ -235,24 +269,25 @@ export function quebrarTexto(
   corpo: number,
   negrito: boolean,
   familia?: FamiliaDeFonte,
+  italico = false,
 ): string[] {
-  const porLinha = Math.max(
-    1,
-    Math.floor(largura / (corpo * larguraDoCaractere(negrito, familia))),
-  );
+  // A folga cobre o erro de ponto flutuante na divisão exata.
+  const cabe = (s: string) => larguraMedida(s, corpo, negrito, familia, italico) <= largura + 0.01;
   return texto.split('\n').flatMap((paragrafo) => {
     const linhas: string[] = [];
     let atual = '';
     for (let palavra of paragrafo.split(' ')) {
       const junta = atual ? `${atual} ${palavra}` : palavra;
-      if (junta.length <= porLinha) {
+      if (cabe(junta)) {
         atual = junta;
         continue;
       }
       if (atual) linhas.push(atual);
-      while (palavra.length > porLinha) {
-        linhas.push(palavra.slice(0, porLinha));
-        palavra = palavra.slice(porLinha);
+      while (palavra.length > 1 && !cabe(palavra)) {
+        let corte = palavra.length - 1;
+        while (corte > 1 && !cabe(palavra.slice(0, corte))) corte--;
+        linhas.push(palavra.slice(0, corte));
+        palavra = palavra.slice(corte);
       }
       atual = palavra;
     }
@@ -278,10 +313,10 @@ export function linhasDoTexto(e: ElementoTexto | ElementoCaixaDeTexto): {
   const util = e.largura - 2 * MARGEM_DO_TEXTO;
   const alturaUtil = e.altura - 2 * MARGEM_DO_TEXTO;
   if (!e.texto.trim()) return { linhas: [], cortado: false };
-  const todas = quebrarTexto(e.texto, util, corpo, e.negrito, e.familia);
+  const todas = quebrarTexto(e.texto, util, corpo, e.negrito, e.familia, e.italico);
   const cabem = Math.max(0, Math.floor(alturaUtil / (corpo * ENTRELINHA)));
   const linhas = todas.slice(0, cabem).map((texto, i): LinhaDeTexto => {
-    const largura = Math.min(util, larguraEstimada(texto, corpo, e.negrito, e.familia));
+    const largura = Math.min(util, larguraMedida(texto, corpo, e.negrito, e.familia, e.italico));
     const topo = e.y + MARGEM_DO_TEXTO + i * corpo * ENTRELINHA;
     const esquerda = e.x + MARGEM_DO_TEXTO;
     const x =
@@ -418,14 +453,14 @@ export function caixaDoElemento(e: Elemento, bolha: Bolha, perfil: PerfilDoDesen
 
 /** Distância do ponto à caixa (0 dentro dela). */
 export function distanciaAteCaixa(x: number, y: number, c: Caixa): number {
-  return Math.hypot(Math.max(c.x - x, 0, x - c.x - c.largura), Math.max(c.y - y, 0, y - c.y - c.altura));
+  return Math.hypot(
+    Math.max(c.x - x, 0, x - c.x - c.largura),
+    Math.max(c.y - y, 0, y - c.y - c.altura),
+  );
 }
 
 export const sobrepoem = (a: Caixa, b: Caixa): boolean =>
-  a.x < b.x + b.largura &&
-  b.x < a.x + a.largura &&
-  a.y < b.y + b.altura &&
-  b.y < a.y + a.altura;
+  a.x < b.x + b.largura && b.x < a.x + a.largura && a.y < b.y + b.altura && b.y < a.y + a.altura;
 
 /** Passos entre linhas e colunas de uma grade de código, no perfil. */
 export const linhasDoCodigo = (e: ElementoCodigoDeficiencia, perfil: PerfilDoDesenho): number =>
