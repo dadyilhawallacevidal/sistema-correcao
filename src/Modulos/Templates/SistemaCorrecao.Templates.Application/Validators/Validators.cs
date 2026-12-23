@@ -159,3 +159,12 @@ public sealed class ImportarDesenhoRequestValidator : AbstractValidator<Importar
     public ImportarDesenhoRequestValidator()
         => RuleFor(x => x.Revisao).Must(r => r is >= 0).WithMessage("Informe a revisão lida (0 sem desenho).");
 }
+
+public sealed class ImportarDeArquivoRequestValidator : AbstractValidator<ImportarDeArquivoRequest>
+{
+    public ImportarDeArquivoRequestValidator()
+    {
+        RuleFor(x => x.Revisao).Must(r => r is >= 0).WithMessage("Informe a revisão lida (0 sem desenho).");
+        RuleFor(x => x.VersaoLayout).Must(v => v is null or >= 1).WithMessage("Informe uma versão de layout a partir de 1.");
+    }
+}

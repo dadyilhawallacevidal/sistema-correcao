@@ -108,6 +108,18 @@ public static class Erro
             "Ajuste o fundo, a marca d'água ou as imagens e renderize de novo.",
             new Dictionary<string, string[]> { ["avisos"] = [.. avisos] });
 
+    /// <summary>O template já tem o máximo de imagens.</summary>
+    public static ErroAplicacaoException LimiteImagens(int maximo)
+        => new(400, "limite-imagens", $"O template já tem {maximo} imagens.", "Apague as que não são usadas.");
+
+    /// <summary>Só uma importação com recuperação de conteúdo por vez no servidor.</summary>
+    public static ErroAplicacaoException ImportacaoEmAndamento()
+        => new(503, "importacao-em-andamento", "Outra importação está em andamento.", "Tente de novo em instantes.");
+
+    /// <summary>A geometria do cartão tem um número de letras de código que o cadastro não aceita.</summary>
+    public static ErroAplicacaoException CodigoDeficienciaInvalido(string detalhe)
+        => new(400, "codigo-deficiencia-invalido", "Código de deficiência incompatível com o cadastro.", detalhe);
+
     /// <summary>Desativar turma que ainda tem aluno ativo (adendo 1 do piloto).</summary>
     public static ErroAplicacaoException TurmaComAlunos()
         => new(409, "turma-com-alunos", "A turma tem alunos ativos.");

@@ -62,9 +62,11 @@ public interface IRecuperadorDeConteudo
 {
     /// <param name="master">O master normalizado (2480 de largura), em PNG colorido.</param>
     /// <param name="documentoConvertido">A geometria convertida: diz o que o documento já imprime.</param>
+    /// <param name="geometria">A do layout de onde o documento saiu: as bolhas impressas no master.</param>
     /// <param name="vagasDeImagem">Quantos recortes o template ainda aceita.</param>
     Task<ConteudoRecuperado> RecuperarAsync(
-        byte[] master, DocumentoDesenho documentoConvertido, int vagasDeImagem, CancellationToken ct);
+        byte[] master, DocumentoDesenho documentoConvertido, GeometriaGerada geometria, int vagasDeImagem,
+        CancellationToken ct);
 }
 
 /// <summary>Master desenhado, em PNG (tons de cinza; colorido quando o desenho usa cor), com os avisos do desenho (<c>texto-cortado</c>).</summary>
@@ -97,6 +99,13 @@ public interface IDesenhistaDeMaster
     /// 255 sem fundo nem marca (entrada do <c>ValidadorDeDesenho</c>).
     /// </summary>
     int MedirFundo(DocumentoDesenho documento, ImagensDoDesenho? imagens = null);
+}
+
+/// <summary>Trata a imagem enviada: orienta, limita o lado e regrava em PNG sem metadados.</summary>
+public interface ITratadorDeImagem
+{
+    /// <summary>Nulo quando não é uma imagem legível ou um lado passa de 4000 px.</summary>
+    ImagemDoDesenho? Normalizar(byte[] conteudo);
 }
 
 /// <summary>O que o desenho precisa do motor OMR.</summary>

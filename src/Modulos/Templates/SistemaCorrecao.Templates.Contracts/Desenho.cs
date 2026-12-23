@@ -8,7 +8,23 @@ public sealed record SalvarDesenhoRequest(int? Revisao, JsonElement? Documento);
 
 public sealed record RenderizarDesenhoRequest(int? Revisao, string? Motivo);
 
-public sealed record ImportarDesenhoRequest(int? Revisao);
+/// <param name="RecuperarConteudo">Omitido = verdadeiro.</param>
+public sealed record ImportarDesenhoRequest(int? Revisao, bool? RecuperarConteudo = null);
+
+/// <summary><c>POST /templates/{id}/desenho/importar-de-arquivo</c>.</summary>
+/// <param name="Revisao">0 = não há desenho.</param>
+/// <param name="VersaoLayout">Omitida: a publicada, senão a mais recente do master atual, senão a mais recente com layout.</param>
+/// <param name="RecuperarConteudo">Omitido = verdadeiro.</param>
+public sealed record ImportarDeArquivoRequest(int? Revisao, int? VersaoLayout = null, bool? RecuperarConteudo = null);
+
+/// <summary>Quantos componentes a recuperação produziu e quantas regiões ela descartou.</summary>
+public sealed record RecuperadosResponse(int Textos, int Imagens, int Linhas, int Retangulos, int Ignorados);
+
+public sealed record AvisoDeImportacaoResponse(string Codigo, string Mensagem);
+
+/// <summary>Uma imagem do repositório do template.</summary>
+/// <param name="Referenciada">Usada pelo desenho salvo (não pode ser apagada).</param>
+public sealed record ImagemDoDesenhoResponse(Guid ImagemId, int Largura, int Altura, long Bytes, bool Referenciada);
 
 /// <summary>Template de onde veio a cópia ou a conversão.</summary>
 public sealed record OrigemDoDesenhoResponse(Guid Id, int CodigoQr, string Nome);
@@ -30,4 +46,11 @@ public sealed record DesenhoResponse(
     DateTime? AtualizadoEm,
     PerfilDoDesenhoResponse Perfil,
     LogosDoDesenhoResponse Logos,
-    IReadOnlyList<ProblemaDoDesenhoResponse> Problemas);
+    IReadOnlyList<ProblemaDoDesenhoResponse> Problemas)
+{
+    /// <summary>Só nas duas rotas de importação; nulo quando nada foi segmentado.</summary>
+    public RecuperadosResponse? Recuperados { get; init; }
+
+    /// <summary>Só nas duas rotas de importação.</summary>
+    public IReadOnlyList<AvisoDeImportacaoResponse> Avisos { get; init; } = [];
+}
