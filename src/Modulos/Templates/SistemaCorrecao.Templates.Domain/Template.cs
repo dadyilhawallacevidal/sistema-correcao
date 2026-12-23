@@ -134,38 +134,9 @@ public sealed class Template : EntidadeDeTenant
 
     private void ValidarCartao(OrigemDoMaster origemMaster, int? qtdFlags, int? qtdCodigoDeficiencia)
     {
-        Dictionary<string, string[]> erros = [];
-        var comPerfil = RegrasTemplate.VersoesComPerfil.Contains(VersaoTxtEfetiva);
-        if (origemMaster == OrigemDoMaster.Desenho && (Tipo != TipoTemplate.Prova || !comPerfil))
-        {
-            erros["origemMaster"] = ["O desenho vale só para templates de prova com versão do txt de 1.0 a 1.4."];
-        }
-
-        if (!comPerfil)
-        {
-            if (qtdFlags is not null)
-            {
-                erros["qtdFlags"] = ["Esta versão do txt não aceita quantidade de flags."];
-            }
-
-            if (qtdCodigoDeficiencia is not null)
-            {
-                erros["qtdCodigoDeficiencia"] = ["Esta versão do txt não aceita quantidade de letras do código."];
-            }
-        }
-        else
-        {
-            if (qtdFlags is < 0 or > PerfilDeVersao.FlagsMaximo)
-            {
-                erros["qtdFlags"] = [$"Use de 0 a {PerfilDeVersao.FlagsMaximo}."];
-            }
-
-            var porLinha = PerfilDeVersao.Da(VersaoTxtEfetiva).PorLinha;
-            if (qtdCodigoDeficiencia is { } codigo && (codigo is < 0 or > PerfilDeVersao.CodigoMaximo || codigo % porLinha != 0))
-            {
-                erros["qtdCodigoDeficiencia"] = [$"Use de 0 a {PerfilDeVersao.CodigoMaximo}, em múltiplos de {porLinha}."];
-            }
-        }
+        var erros = RegrasTemplate
+            .ValidarCartao(Tipo, VersaoTxtEfetiva, origemMaster == OrigemDoMaster.Desenho, qtdFlags, qtdCodigoDeficiencia)
+            .ToDictionary(e => char.ToLowerInvariant(e.Campo[0]) + e.Campo[1..], e => new[] { e.Mensagem });
 
         if (erros.Count > 0)
         {
