@@ -20,8 +20,11 @@ import {
   TipoTemplate,
   VERSOES_TXT,
 } from '@features/templates/models/templates.model';
-import { DocumentoDesenho, PerfilDoDesenho } from '@features/templates/models/desenho.model';
-import { impedePublicar } from '@features/templates/utils/avisos';
+import {
+  AvisoDeLayout,
+  DocumentoDesenho,
+  PerfilDoDesenho,
+} from '@features/templates/models/desenho.model';
 import { duplicado, invalido, MockErro, naoEncontrado, negado } from '../mock-erro';
 import { IDS } from '../mock-dados';
 import {
@@ -342,6 +345,10 @@ function semear(): EstadoTemplates {
   };
 }
 
+/** `alinhamento-fraco` sempre impede publicar; os demais, quando marcados como bloqueantes. */
+const bloqueantes = (avisos: readonly AvisoDeLayout[] = []) =>
+  avisos.filter((a) => a.bloqueante || a.codigo === 'alinhamento-fraco');
+
 /* ---------- apoio das rotas ---------- */
 
 type Pedido = PedidoPiloto<EstadoTemplates>;
@@ -390,7 +397,7 @@ const publicarLayout = ({
   ...layout
 }: LayoutMock): LayoutDetalhe => ({
   ...layout,
-  avisos: layout.avisos ?? [],
+  avisos: (layout.avisos ?? []).map((a) => ({ ...a, bloqueante: a.bloqueante ?? false })),
   importado: layout.importado ?? false,
   posicoes: layout.posicoes ?? null,
 });
@@ -845,7 +852,7 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
         consistente: l.consistente,
         motivo: l.motivo,
         criadoEm: l.criadoEm ?? DATA_PILOTO,
-        bloqueios: impedePublicar(l.avisos ?? []) ? ['alinhamento-fraco'] : [],
+        bloqueios: [...new Set(bloqueantes(l.avisos).map((a) => a.codigo))],
       })),
     ),
     rota('GET', /^\/templates\/([^/]+)\/layouts\/(\d+)$/, (p) =>
@@ -875,12 +882,18 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
           throw estadoInvalido('A origem do master deste template voltou a ser arquivo.');
         }
         if (template.emUso) throw estadoInvalido('Template em uso não troca o master.');
-        if (impedePublicar(layout.avisos ?? [])) {
+        const impedem = bloqueantes(layout.avisos);
+        if (impedem.some((a) => a.codigo === 'alinhamento-fraco')) {
           throw new MockErro(
             409,
             'alinhamento-fraco',
             'O cartão tem pouca estrutura para o alinhamento da leitura.',
           );
+        }
+        if (impedem.length) {
+          throw new MockErro(409, 'conferencia-reprovada', 'A conferência do cartão reprovou.', {
+            avisos: impedem.map((a) => a.mensagem),
+          });
         }
         template.temMaster = true;
         template.master = { largura: layout.largura, altura: layout.altura, desenho: layout.desenho };

@@ -265,4 +265,180 @@ describe('drawing mock', () => {
       ),
     ).rejects.toMatchObject({ status: 409 });
   });
+
+  /* ---------- versão 2: imagens, conferência e editar no sistema ---------- */
+
+  const png = (largura = 600, altura = 300, nome = 'logo.png') => {
+    const b = new Uint8Array(32);
+    b.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+    new DataView(b.buffer).setUint32(16, largura);
+    new DataView(b.buffer).setUint32(20, altura);
+    return new File([b], nome, { type: 'image/png' });
+  };
+  const enviar = (arquivo: File, t = id) => firstValueFrom(desenhos.enviarImagem(t, arquivo));
+  const imagemEm = (imagemId: string) => ({
+    id: 'img',
+    tipo: 'Imagem' as const,
+    x: 1800,
+    y: 600,
+    largura: 400,
+    altura: 200,
+    imagemId,
+    opacidade: 1,
+    manterProporcao: true,
+  });
+
+  it('promotes a version 1 drawing and refuses other versions', async () => {
+    const documento = documentoValido();
+    const antigo = {
+      ...documento,
+      versaoEsquema: 1,
+      elementos: [
+        ...documento.elementos,
+        {
+          ...{ id: 't', tipo: 'Texto', x: 700, y: 40, largura: 900, altura: 120 },
+          ...{ texto: 'Antigo', tamanhoFonte: 12, negrito: true, alinhamento: 'esquerda' },
+        },
+      ],
+    } as unknown as DocumentoDesenho;
+    const salvo = await salvar(antigo, 0);
+    expect(salvo.documento.versaoEsquema).toBe(2);
+    expect(salvo.documento.elementos.at(-1)).toMatchObject({
+      familia: 'DejaVu Sans',
+      negrito: true,
+      italico: false,
+      cor: '#000000',
+    });
+    await expect(
+      salvar({ ...documento, versaoEsquema: 3 } as unknown as DocumentoDesenho, 1),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('keeps images per template and refuses other types, sizes and the 21st', async () => {
+    const enviada = await enviar(png(3000, 1500));
+    expect(enviada).toMatchObject({ largura: 2480, altura: 1240, referenciada: false });
+    await expect(
+      enviar(new File(['GIF89a'], 'falso.png', { type: 'image/png' })),
+    ).rejects.toMatchObject({ status: 415 });
+    await expect(enviar(png(4001, 10))).rejects.toMatchObject({ status: 400 });
+    for (let i = 1; i < 20; i++) await enviar(png());
+    await expect(enviar(png())).rejects.toMatchObject({
+      status: 400,
+      error: { codigo: 'limite-imagens' },
+    });
+    await expect(enviar(png(), IDS_PILOTO.template44)).rejects.toMatchObject({ status: 409 });
+    expect(await firstValueFrom(desenhos.imagens(id))).toHaveLength(20);
+    expect((await firstValueFrom(desenhos.imagem(id, enviada.imagemId))).type).toBe('image/png');
+  });
+
+  it('refuses to delete an image in use and reports missing and excessive images', async () => {
+    const { imagemId } = await enviar(png());
+    const documento = documentoValido();
+    const com = { ...documento, elementos: [...documento.elementos, imagemEm(imagemId)] };
+    const salvo = await salvar(com, 0);
+    expect(salvo.problemas).toEqual([]);
+    await expect(firstValueFrom(desenhos.apagarImagem(id, imagemId))).rejects.toMatchObject({
+      status: 409,
+    });
+    await salvar(documento, 1);
+    await firstValueFrom(desenhos.apagarImagem(id, imagemId));
+    const sem = await salvar(com, 2);
+    expect(sem.problemas).toEqual([
+      expect.objectContaining({ codigo: 'imagem-ausente', elementoId: 'img' }),
+    ]);
+
+    const grandes = await Promise.all(Array.from({ length: 5 }, () => enviar(png(2480, 2480))));
+    const fundo = await salvar(
+      {
+        ...documento,
+        pagina: { ...documento.pagina, fundo: { tipo: 'cor', cor: '#333333' } },
+        elementos: [
+          ...documento.elementos,
+          ...grandes.map((g, i) => ({ ...imagemEm(g.imagemId), id: `g${i}` })),
+        ],
+      },
+      3,
+    );
+    expect(fundo.problemas.map((p) => p.codigo)).toEqual(
+      expect.arrayContaining(['imagens-excessivas', 'fundo-escuro']),
+    );
+  });
+
+  it('blocks publishing on a failed check only with background, watermark or image', async () => {
+    const { imagemId } = await enviar(png());
+    const base = documentoValido();
+    const linha = {
+      ...{ id: 'linha', tipo: 'Linha' as const, x: 200, y: 800 },
+      ...{ comprimento: 2000, orientacao: 'horizontal' as const, espessura: 4 },
+    };
+    await salvar(
+      { ...base, elementos: [...base.elementos, linha, imagemEm(imagemId)] },
+      0,
+    );
+    const aceito = await firstValueFrom(
+      desenhos.renderizar(id, { revisao: 1, motivo: 'Conferir bolhas' }),
+    );
+    await terminar(aceito.jobId);
+    const layout = await firstValueFrom(templates.layout(id, aceito.versao));
+    expect(layout.avisos).toEqual([
+      expect.objectContaining({ codigo: 'bolha-nao-detectada', bloqueante: true }),
+    ]);
+    const [resumo] = await firstValueFrom(templates.layouts(id));
+    expect(resumo.bloqueios).toEqual(['bolha-nao-detectada']);
+    await expect(
+      firstValueFrom(templates.publicarLayout(id, aceito.versao)),
+    ).rejects.toMatchObject({ status: 409, error: { codigo: 'conferencia-reprovada' } });
+  });
+
+  /** O template 33 da carga inicial: com master de arquivo, publicado e fora de uso. */
+  async function deArquivo() {
+    await firstValueFrom(templates.cargaInicial({}));
+    const todos = await firstValueFrom(templates.listarTodos({ tipo: 'Prova' }));
+    return todos.find((t) => t.codigoQr === 33)!.id;
+  }
+
+  it('brings a card sent as a file into the editor, with its content', async () => {
+    const t = await deArquivo();
+    const antes = await firstValueFrom(templates.detalhar(t));
+    const r = await firstValueFrom(desenhos.importarDeArquivo(t, { revisao: 0 }));
+    expect(r).toMatchObject({
+      revisao: 1,
+      importado: true,
+      recuperados: { textos: 2, imagens: 1, linhas: 1, retangulos: 1 },
+    });
+    expect(r.documento.elementos.map((e) => e.id)).not.toContain('moldura');
+    expect(r.problemas).toEqual([]);
+    expect(await firstValueFrom(desenhos.imagens(t))).toEqual([
+      expect.objectContaining({ referenciada: true }),
+    ]);
+    const depois = await firstValueFrom(templates.detalhar(t));
+    expect(depois.origemMaster).toBe('Desenho');
+    expect(depois.layoutPublicado).toEqual(antes.layoutPublicado);
+    await expect(
+      firstValueFrom(desenhos.importarDeArquivo(t, { revisao: 1 })),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('brings only the geometry when asked and refuses templates in use', async () => {
+    const t = await deArquivo();
+    const r = await firstValueFrom(
+      desenhos.importarDeArquivo(t, { revisao: 0, recuperarConteudo: false }),
+    );
+    expect(r.recuperados).toBeNull();
+    expect(r.documento.elementos.map((e) => e.id)).toEqual(
+      expect.arrayContaining(['moldura', 'linha', 'grade', 'qr']),
+    );
+    await expect(
+      firstValueFrom(desenhos.importarDeArquivo(IDS_PILOTO.template44, { revisao: 0 })),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('copies the images with the drawing of another template', async () => {
+    const t = await deArquivo();
+    await firstValueFrom(desenhos.importarDeArquivo(t, { revisao: 0 }));
+    const copia = await firstValueFrom(desenhos.importarDe(id, t, { revisao: 0 }));
+    expect(copia.avisos).toEqual([]);
+    expect(await firstValueFrom(desenhos.imagens(id))).toHaveLength(1);
+    expect(copia.problemas.map((p) => p.codigo)).not.toContain('imagem-ausente');
+  });
 });
