@@ -343,6 +343,11 @@ describe('EditorDesenhoComponent', () => {
     expect(botao(tela, 'Renderizar e extrair').disabled).toBe(false);
   });
 
+  it('keeps the notices out of the grid while there is nothing to say', async () => {
+    await abrir();
+    expect(elemento(fixture, 'app-avisos-editor').matches(':empty')).toBe(true);
+  });
+
   it('saves but does not render a template in use', async () => {
     const templates = TestBed.inject(TemplatesService);
     const detalhar = templates.detalhar.bind(templates);

@@ -9,41 +9,20 @@
   }
   <a class="btn btn-secondary" [routerLink]="['/templates', id()]">Voltar ao template</a>
 </app-page-header>
+<app-avisos-editor
+  class="inteira"
+  [templateId]="id()"
+  [falhaAoCarregar]="erroAoCarregar()"
+  [motivoDeLeitura]="motivoDeLeitura()"
+  [emUso]="template()?.emUso ?? false"
+  [conflito]="conflito()"
+  [erros]="erros()"
+  [versaoGerada]="versaoGerada()"
+  (tentarNovamente)="carregar()"
+  (recarregar)="recarregar()"
+  (verVersao)="verVersao($event)"
+/>
 @if (template(); as t) {
-  @if (motivoDeLeitura()) {
-    <app-aviso class="inteira">{{ motivoDeLeitura() }}</app-aviso>
-  } @else if (t.emUso) {
-    <app-aviso class="inteira" tipo="warning">
-      Template em uso: o rascunho pode ser salvo e copiado para um template novo, mas não gera versão.
-    </app-aviso>
-  }
-  @if (conflito()) {
-    <app-aviso class="inteira" tipo="danger">
-      Outra pessoa salvou este desenho depois que você o abriu. Suas alterações não foram gravadas.
-      <button type="button" class="btn btn-sm btn-secondary" (click)="recarregar()">
-        Recarregar a versão salva
-      </button>
-    </app-aviso>
-  }
-  @if (!editor.somenteLeitura() && editor.noLimiteDeComponentes()) {
-    <app-aviso class="inteira" tipo="warning">
-      O desenho chegou ao limite de 200 componentes: exclua algum para
-      inserir ou duplicar.
-    </app-aviso>
-  }
-  @if (!editor.somenteLeitura() && editor.textoExcedido()) {
-    <app-aviso class="inteira" tipo="warning">
-      O texto do cartão passa de 20 000 caracteres: o
-      rascunho não será salvo enquanto não for reduzido.
-    </app-aviso>
-  }
-  @if (erros().length) {
-    <app-aviso class="inteira" tipo="danger">
-      @for (e of erros(); track $index) {
-        <div>{{ e }}</div>
-      }
-    </app-aviso>
-  }
   <app-barra-editor
     class="inteira"
     [revisao]="dados()!.revisao"
@@ -62,17 +41,6 @@
     (atualizado)="acompanhado($event)"
     (concluido)="concluido($event)"
   />
-  @if (versaoGerada(); as v) {
-    <app-aviso class="inteira">
-      Versão {{ v.versao }} gerada em rascunho.
-      <button type="button" class="btn btn-sm btn-secondary" (click)="verVersao(v)">
-        Ver prévia da versão {{ v.versao }}
-      </button>
-      <a class="btn btn-sm btn-ghost" [routerLink]="['/templates', id()]">
-        Publicar na tela do template
-      </a>
-    </app-aviso>
-  }
   @if (partindo()) {
     <app-partir-de-template
       class="inteira"
@@ -101,13 +69,6 @@
     [salvo]="dados()!.revisao > 0"
     (selecionar)="editor.selecionar($event)"
   />
-} @else if (erroAoCarregar()) {
-  <app-aviso class="inteira" tipo="danger">
-    {{ erroAoCarregar() }}
-    <button type="button" class="btn btn-sm btn-secondary" (click)="carregar()">
-      Tentar novamente
-    </button>
-  </app-aviso>
-} @else {
+} @else if (!erroAoCarregar()) {
   <app-aviso class="inteira">Carregando o desenho…</app-aviso>
 }

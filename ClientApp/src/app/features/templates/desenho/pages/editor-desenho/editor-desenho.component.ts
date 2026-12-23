@@ -19,6 +19,7 @@ import {
 } from '../../../models/templates.model';
 import { TemplatesService } from '../../../services/templates.service';
 import { usarPodeEditar } from '../../../utils/permissao';
+import { AvisosEditorComponent } from '../../components/avisos-editor';
 import { BarraEditorComponent } from '../../components/barra-editor';
 import { ListaProblemasComponent } from '../../components/lista-problemas';
 import { PaginaDesenhoComponent } from '../../components/pagina-desenho';
@@ -50,6 +51,7 @@ const SETAS: Record<string, [number, number]> = {
     AcompanharJobComponent,
     AvisoComponent,
     PageHeaderComponent,
+    AvisosEditorComponent,
     BarraEditorComponent,
     ListaProblemasComponent,
     PaginaDesenhoComponent,
