@@ -84,8 +84,10 @@ Regras de domínio (`VersaoLayout`):
 - `ConcluirExtracao` recebe também os avisos (vazio na extração de arquivo).
 - `Divergencias(template)` passa a comparar também `QtdFlags` e `QtdCodigoDeficiencia`: nas versões de
   origem `Desenho`, contra o valor efetivo; nas demais, só quando o template tem o valor informado.
-- `Publicar` não muda; para origem `Desenho` o serviço define antes o master do template (abaixo), e a
-  conferência `MasterHash == template.MasterHash` passa.
+- `Publicar` exige o alinhamento (`ExigirAlinhamento`): versão com o aviso `alinhamento-fraco` fica em
+  rascunho (409 `alinhamento-fraco`) e o resumo da versão a informa em `bloqueios`. Para origem `Desenho` o
+  serviço define antes o master do template (abaixo), e a conferência `MasterHash == template.MasterHash`
+  passa.
 - Os índices `ix_template_layout_publicada` e `ix_template_layout_extraindo` já garantem uma publicada e
   uma geração por vez.
 
@@ -139,6 +141,7 @@ Chaves novas em `ChavesDeTemplateHelper`, sob `clientes/{cliente}/templates/{tem
 | Arquivo | Conteúdo |
 |---|---|
 | `desenho.json` | foto do documento usado na geração (torna o job repetível) |
+| `perfil.json` | flags e letras do código validados em `renderizar`; é o perfil que o job desenha |
 | `logo-cliente.{png\|jpg}`, `logo-empresa.{png\|jpg}` | logos usados, quando há elemento de logo (foto); extensão conforme o tipo do logo, para o tipo de conteúdo sair coerente |
 | `master.png` | master 2480 × 3508 |
 | `layout.json`, `ref.png`, `previa.png` | como nas demais versões |
@@ -150,7 +153,7 @@ enquanto ela estiver publicada ou fixada numa prova.
 
 Na mesma transação de `LayoutService.PublicarAsync`:
 
-1. exigir `template.OrigemMaster == Desenho` e template **fora de uso**;
+1. exigir `template.OrigemMaster == Desenho`, template **fora de uso** e versão sem `alinhamento-fraco`;
 2. ler `desenho.json` da versão e derivar as posições;
 3. validar as posições contra a geometria da versão (`RegrasPosicao.Validar`);
 4. `template.DefinirMaster(chave de master.png da versão, layout.Largura, layout.Altura, layout.MasterHash)`;

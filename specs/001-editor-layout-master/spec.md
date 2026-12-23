@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Módulo de criação de Layout Master dos cartões-resposta pela própria aplicação. Nele poderemos definir: colunas, questões, textos, alternativas, inserir logo do cliente. Um editor com componentes pré-definidos que basta arrastar: QR Code, quadrado, caixa de texto com borda, linhas. Acessível na própria tela de criação/edição dos templates, mantendo a opção de upload e tendo a opção de gerar o layout próprio. Também poder escolher os layouts já existentes na aplicação e apenas editá-los para o novo template, gerando um layout master novo."
 
@@ -233,3 +233,16 @@ confiança 0,32 e lê questões deslocadas.
 |---|---|
 | Alinhamento fraco bloqueia | O aviso `alinhamento-fraco` impede publicar a versão desenhada: ela fica em rascunho com o problema listado e `POST .../publicar` responde 409 `alinhamento-fraco` (FR-012, FR-013). Vale também para o desenho importado de um layout publicado (US4), que não traz moldura, linha nem texto: é preciso incluir um deles antes de publicar. |
 | Desenho novo com moldura | O editor começa o desenho que ainda não existe com QR Code, os quatro campos do aluno, uma moldura a 10 mm da borda e uma linha horizontal abaixo do cabeçalho (US1.1). O usuário pode mover ou apagar tudo. Nada é gravado até salvar. |
+
+## Revisão final (2026-12-23)
+
+Achados da revisão final da feature, aplicados na versão 0.3.0.
+
+| Achado | O que mudou |
+|---|---|
+| Prévia sem o master enviado depois | A prévia de uma versão não desenhada volta a usar o master do template de mesma proporção, inclusive na carga inicial sem master e no master reenviado com layout publicado (FR-002). Cai na referência quando a proporção difere ou o master do template foi promovido de outra versão desenhada. |
+| Estrutura que não imprime | Caixa de texto sem borda e sem texto, texto em branco e retângulo ou linha sem traço não silenciam `alinhamento-fraco` (FR-012). |
+| "Publicar" fora da versão aberta | O resumo da versão traz `bloqueios`; o botão fica desabilitado em qualquer rascunho com alinhamento fraco. |
+| Ajuda do código de deficiência | No template desenhado, "Vazio = 0"; no enviado como arquivo, o padrão da versão. |
+| Volta de "Desenhar no sistema" para "Enviar arquivo" | Template nunca publicado e campos não editados voltam ao padrão da versão. |
+| Importado não publicava sem edição (US4) | A conversão de um layout publicado acrescenta a moldura a 10 mm e a linha do desenho novo, cada uma só se não cruzar bolha nem a região do QR. Substitui a ressalva sobre o desenho importado na Revisão 2. Nos layouts embutidos o QR começa em (100, 100): a moldura o cruzaria e fica de fora; a linha entra nos 18 de prova. |

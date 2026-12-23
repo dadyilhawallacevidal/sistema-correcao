@@ -63,3 +63,18 @@ A revisão terminou "aprovada com correções". O achado do alinhamento fraco é
   perdido), a versão continua `Extraindo` e barra novas gerações e extrações do template; arquivar não a aceita. A
   extração não tem tratamento para isso (só a falha ao enfileirar e o `AoFalharAsync` do job), e nada foi criado
   aqui. Vale resolver para os dois caminhos juntos.
+
+## Revisão final (versão 0.3.0)
+
+Um campo novo: `bloqueios[]` em cada item de `GET /templates/{id}/layouts`.
+
+- **Importação com estrutura (decisão do orquestrador, US4).** Fecha o "Desenho importado não publica direto":
+  `ConversorDeLayout` acrescenta a moldura e a linha do desenho novo quando não cruzam bolha nem a região do QR.
+  Nos layouts embutidos a região do QR começa em (100, 100) e a moldura, a 118 pontos, a cruzaria: entra só a
+  linha. Os 18 de prova convertidos são renderizados e lidos (cartão sintético inclinado) sem divergência
+  (`ConversorDeLayoutTestes`), e um template da carga inicial importado publica sem edição
+  (`DesenhoDePontaAPontaTestes`). Para a moldura também entrar, a importação teria de recuar o QR para
+  (150, 150), como o desenho novo; isso não foi feito, porque o contrato mantém a região do QR do layout.
+- **Prévia.** Substitui o "só usa o master do template se ele for o do layout": a referência só é usada quando a
+  proporção difere ou o master do template foi promovido de outra versão desenhada.
+- **Alinhamento.** Só conta o componente que imprime algo. Continua não medido qual é a estrutura mínima.
