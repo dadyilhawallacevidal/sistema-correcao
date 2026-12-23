@@ -1,5 +1,6 @@
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Paginacao;
+using SistemaCorrecao.Templates.Domain.Desenho;
 
 namespace SistemaCorrecao.Templates.Domain;
 
@@ -45,6 +46,17 @@ public interface IVersaoLayoutRepositorio
     Task<bool> ExtracaoEmAndamentoAsync(long templateId, CancellationToken ct);
 
     void Adicionar(VersaoLayout layout);
+}
+
+public interface IDesenhoLayoutRepositorio
+{
+    /// <summary>O desenho do template; nulo quando nunca foi gravado.</summary>
+    Task<DesenhoLayout?> ObterAsync(long templateId, CancellationToken ct);
+
+    /// <summary>Quais dos templates informados têm desenho.</summary>
+    Task<IReadOnlySet<long>> ComDesenhoAsync(IReadOnlyCollection<long> templateIds, CancellationToken ct);
+
+    void Adicionar(DesenhoLayout desenho);
 }
 
 public interface ICalibracaoRepositorio
