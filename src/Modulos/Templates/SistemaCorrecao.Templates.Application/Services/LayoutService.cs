@@ -284,8 +284,8 @@ public sealed class LayoutService(
     }
 
     /// <summary>
-    /// A versão desenhada, sobre o próprio master; as demais, sobre o master do template se ele ainda é o do layout,
-    /// senão sobre a referência.
+    /// A versão desenhada, sobre o próprio master; as demais, sobre o master do template de mesma proporção, senão
+    /// sobre a referência.
     /// </summary>
     private async Task<byte[]> DesenharAsync(Template template, VersaoLayout layout, CancellationToken ct)
     {
@@ -297,8 +297,8 @@ public sealed class LayoutService(
         else
         {
             var usarMaster = template.ArquivoMaster is not null
-                && layout.MasterHash == template.MasterHash
-                && ImagemHelper.MesmaProporcao(template.MasterLargura!.Value, template.MasterAltura!.Value, layout.Largura, layout.Altura);
+                && ImagemHelper.MesmaProporcao(template.MasterLargura!.Value, template.MasterAltura!.Value, layout.Largura, layout.Altura)
+                && !await MasterDeOutroDesenhoAsync(template, layout, ct);
             origem = usarMaster ? template.ArquivoMaster! : layout.ArquivoReferencia!;
         }
 
@@ -308,4 +308,13 @@ public sealed class LayoutService(
             ? throw Erro.NaoEncontrado()
             : motor.Previa(imagem, System.Text.Encoding.UTF8.GetString(json));
     }
+
+    /// <summary>
+    /// O master do template foi promovido de uma versão desenhada e não é o deste layout: é outro cartão. Um master
+    /// enviado como arquivo serve à prévia mesmo sem ser o da extração (ou sem o layout ter vindo de um).
+    /// </summary>
+    private async Task<bool> MasterDeOutroDesenhoAsync(Template template, VersaoLayout layout, CancellationToken ct)
+        => layout.MasterHash != template.MasterHash
+            && (await layouts.ListarAsync(template.Id, ct))
+                .Any(l => l.Origem == OrigemLayout.Desenho && l.MasterHash == template.MasterHash);
 }

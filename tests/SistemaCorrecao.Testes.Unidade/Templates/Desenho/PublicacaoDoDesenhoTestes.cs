@@ -111,12 +111,19 @@ public sealed class PublicacaoDoDesenhoTestes
         Assert.Single(_falsos.Arquivos.Apagados);
     }
 
+    /// <summary>"hash-do-master" é o da versão desenhada: o master do template com ele foi promovido dela.</summary>
     [Theory]
-    [InlineData("hash-atual", "master.png")]
-    [InlineData("hash-antigo", "ref.png")]
-    public async Task Previa_so_usa_o_master_do_template_se_for_o_do_layout(string hashDoLayout, string esperada)
+    [InlineData("hash-enviado", "hash-enviado", 3508, "master.png")]
+    [InlineData("hash-enviado", "hash-antigo", 3508, "master.png")]
+    [InlineData("hash-enviado", null, 3508, "master.png")]
+    [InlineData("hash-enviado", "hash-enviado", 3000, "ref.png")]
+    [InlineData("hash-do-master", "hash-antigo", 3508, "ref.png")]
+    [InlineData("hash-do-master", null, 3508, "ref.png")]
+    [InlineData("hash-do-master", "hash-do-master", 3508, "master.png")]
+    public async Task Previa_so_cai_na_referencia_quando_o_master_nao_serve_ao_layout(
+        string hashDoTemplate, string? hashDoLayout, int alturaDoMaster, string esperada)
     {
-        _template.DefinirMaster("master.png", 2480, 3508, "hash-atual");
+        _template.DefinirMaster("master.png", 2480, alturaDoMaster, hashDoTemplate);
         _falsos.Arquivos.Gravados["master.png"] = "master.png"u8.ToArray();
         _falsos.Arquivos.Gravados["ref.png"] = "ref.png"u8.ToArray();
         _falsos.Layouts.ObterAsync(5, 1, Ct).Returns(Extraida(hashDoLayout));
@@ -127,7 +134,7 @@ public sealed class PublicacaoDoDesenhoTestes
         _motor.Received(1).Previa(Arg.Is<byte[]>(b => Encoding.UTF8.GetString(b) == esperada), "{}");
     }
 
-    private VersaoLayout Extraida(string hashDoMaster) => VersaoLayout.CargaInicial(
+    private VersaoLayout Extraida(string? hashDoMaster) => VersaoLayout.CargaInicial(
         _template, new ResumoLayout(2480, 3508, 20, 4, 4, 0, 0, new Area(100, 100, 540, 540)),
         new ArquivosDoLayout("l.json", "ref.png", "h", hashDoMaster), DateTime.UtcNow, 1);
 

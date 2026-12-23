@@ -136,6 +136,21 @@ public sealed class LayoutDeTemplatesTestes(ApiFixture api) : TesteDeDesenho(api
     }
 
     [Fact]
+    public async Task Master_reenviado_aparece_na_previa_da_versao_publicada()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(M.A1.Admin.Http);
+        var id = await CriarComLayoutAsync(http);
+        var previa = $"/templates/{id}/layouts/1/previa";
+        await http.Enviar("POST", $"/templates/{id}/layouts/1/publicar").Json(200);
+        Assert.False(await TemMarcaAsync(http, previa));
+
+        await http.Enviar("PUT", $"/templates/{id}/master", Png(MasterMarcado())).Json(200);
+
+        Assert.True(await TemMarcaAsync(http, previa));
+    }
+
+    [Fact]
     public async Task Rascunho_extraido_de_outro_master_nao_e_publicado()
     {
         await using var fabrica = Fabrica();
