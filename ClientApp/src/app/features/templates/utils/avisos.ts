@@ -1,5 +1,10 @@
 import { AvisoDeLayout } from '../models/desenho.model';
 
-/** Dos avisos da versão, só o alinhamento fraco impede publicar (api-desenho.md, "Avisos"). */
-export const impedePublicar = (avisos: readonly AvisoDeLayout[]): boolean =>
-  avisos.some((a) => a.codigo === 'alinhamento-fraco');
+/**
+ * Impede publicar: o alinhamento fraco (pelo código, desde a 001) ou um aviso que o servidor
+ * marcou como `bloqueante`, como os da conferência da leitura.
+ */
+export const bloqueia = (a: AvisoDeLayout): boolean =>
+  a.codigo === 'alinhamento-fraco' || !!a.bloqueante;
+
+export const impedePublicar = (avisos: readonly AvisoDeLayout[]): boolean => avisos.some(bloqueia);
