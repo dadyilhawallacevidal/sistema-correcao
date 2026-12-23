@@ -1,0 +1,91 @@
+# Contrato: API do desenho de layout
+
+Acrescenta ao contrato do piloto. Mesmas convenções: `/api/v1`, cliente ativo obrigatório
+(`[ExigeClienteAtivo]`), problem details, 404 para recurso de outro cliente. Escrita: política
+`AdminCliente` e sem restrição de unidade. Leitura: política `Operador`.
+
+## Endpoints novos
+
+| Método e rota | Perfil | Sucesso |
+|---|---|---|
+| `GET /templates/{id}/desenho` | Operador | 200 `DesenhoResponse` |
+| `PUT /templates/{id}/desenho` | AdminCliente | 200 `DesenhoResponse` |
+| `GET /templates/{id}/desenho/previa` | Operador | 200 `image/png` (largura 1240), `private, no-store` |
+| `POST /templates/{id}/desenho/renderizar` | AdminCliente | 202 `ExtracaoAceitaResponse` + `Location: /api/v1/jobs/{jobId}` |
+| `POST /templates/{id}/desenho/importar-de/{origemTemplateId}` | AdminCliente | 200 `DesenhoResponse` |
+
+```jsonc
+// DesenhoResponse
+{
+  "revisao": 3,                       // 0 = ainda não há desenho (documento vazio)
+  "documento": { /* desenho-v1.md */ },
+  "importado": false,
+  "importadoDe": { "id": "…", "codigoQr": 32, "nome": "…" },   // ou null
+  "atualizadoEm": "2026-12-23T12:00:00Z",                       // ou null
+  "perfil": { "flags": ["ausente", "deficiente"], "letrasCodigo": "ABCDEFGHIJ", "porLinha": 5 },
+  "logos": { "cliente": true, "empresa": false },               // há logo em PNG ou JPEG
+  "problemas": [ { "codigo": "folga-da-bolha", "mensagem": "…", "elementoId": "t1" } ]  // elementoId pode ser null
+}
+
+// PUT /desenho
+{ "revisao": 3, "documento": { } }      // revisao = a que o editor leu (0 na primeira gravação)
+
+// POST /desenho/renderizar
+{ "revisao": 3, "motivo": "Cartão do 2º bimestre" }          // motivo: 3..300
+
+// POST /desenho/importar-de/{origemTemplateId}
+{ "revisao": 3 }
+```
+
+`GET /desenho/previa` desenha o rascunho salvo, mesmo com problemas (logo indisponível vira uma caixa
+vazia). Sem desenho, devolve a página em branco.
+
+`importar-de`: se o template de origem tem desenho, copia o documento; senão, converte o layout publicado
+dele (e usa as posições gravadas, completadas pelas padrão, para o `Qr` e os `CampoAluno`).
+`origemTemplateId` pode ser o próprio `{id}`. Substitui o documento atual.
+
+### Erros
+
+| Situação | Status e `codigo` |
+|---|---|
+| corpo fora do esquema, `motivo` inválido | 400 `validacao` (`errors` por caminho) |
+| template (ou origem) inexistente ou de outro cliente | 404 `nao-encontrado` |
+| `revisao` diferente da gravada | 409 `conflito` |
+| template com origem `Arquivo` (`PUT`, `renderizar`, `importar-de`) | 409 `estado-invalido` |
+| template que não é do tipo `Prova`, inclusive como origem | 409 `estado-invalido` |
+| `renderizar` com template em uso | 409 `estado-invalido` |
+| `renderizar` com outra geração ou extração em andamento | 409 `estado-invalido` |
+| `renderizar` com problemas no desenho | 409 `estado-invalido`, `errors` = `{ "elementos.{id}" \| "documento": [mensagens] }` |
+| `importar-de` de origem sem desenho e sem layout publicado | 409 `estado-invalido` |
+
+## Endpoints alterados
+
+| Rota | Mudança |
+|---|---|
+| `POST /templates`, `PUT /templates/{id}` | campos opcionais `origemMaster` (`"Arquivo"` \| `"Desenho"`; omitido no `POST` = `Arquivo`, omitido no `PUT` = mantém), `qtdFlags` (0..8) e `qtdCodigoDeficiencia` (0..12, múltiplo do número por linha da versão), em que omitido ou null = padrão da versão (o `PUT` substitui o valor). `Desenho` só com tipo `Prova` e versão txt de `1.0` a `1.4` (400). Trocar a origem com o template em uso → 409 `estado-invalido`. Quantidades não nulas com versão `discursivo-1.0` ou `questionario-1.0` → 400 |
+| `GET /templates`, `GET /templates/{id}` | respostas ganham `origemMaster`, `temDesenho`, `qtdFlags`, `qtdCodigoDeficiencia` |
+| `PUT /templates/{id}/master`, `POST /templates/{id}/layouts`, `PUT /templates/{id}/posicoes` | 409 `estado-invalido` se `origemMaster = Desenho` |
+| `GET /templates/{id}/layouts/{v}` | `origem` pode ser `"Desenho"`; ganha `avisos[]`, `importado` e `posicoes` (as da versão desenhada; `null` nas demais) |
+| `GET /templates/{id}/layouts/{v}/previa` | versão desenhada: sobre o master da própria versão |
+| `POST /templates/{id}/layouts/{v}/publicar` | versão desenhada: também exige origem `Desenho` e template fora de uso; promove o master e as posições |
+| `GET /jobs` | tipo `RenderizarDesenho`, `referenciaId` = id do template |
+
+## Avisos
+
+`avisos[]` de `LayoutResponse`: `{ "codigo", "mensagem", "elementoId"?, "x"?, "y"? }`.
+
+| `codigo` | Condição |
+|---|---|
+| `bolha-nao-detectada` | bolha do desenho sem anel detectado no master a até 6 pontos |
+| `centro-deslocado` | anel detectado com centro a mais de 2 pontos, ou raio a mais de 3 pontos, do previsto |
+| `anel-nao-previsto` | anel detectado fora das bolhas e fora das caixas de `Texto`, `CaixaDeTexto` e `Logo` |
+| `quantidades-da-deteccao` | o agrupamento dos anéis detectados dá quantidades diferentes das do desenho |
+| `alinhamento-fraco` | desenho sem nenhum `Retangulo`, `CaixaDeTexto`, `Linha`, `Texto` ou `Logo` |
+| `perto-da-margem` | tinta a menos de 60 pontos (≈ 5 mm) da borda |
+| `texto-cortado` | texto que não coube na caixa |
+
+## Auditoria
+
+`PUT /desenho`, `importar-de` e `renderizar` registram `TiposAuditoria.Alteracao`
+(`template {codigoQr}: desenho salvo | importado | renderizado, layout {v}`); publicar mantém
+`PublicacaoDeLayout`. Sem texto do cartão.
