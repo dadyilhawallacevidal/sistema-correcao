@@ -39,6 +39,23 @@ public interface ILayoutService
     Task<ArquivamentoLayoutResponse> ArquivarAsync(Guid templateId, int versao, CancellationToken ct);
 }
 
+/// <summary>O desenho do cartão de um template de prova (contrato <c>api-desenho</c>).</summary>
+public interface IDesenhoService
+{
+    Task<DesenhoResponse> ObterAsync(Guid templateId, CancellationToken ct);
+
+    Task<DesenhoResponse> SalvarAsync(Guid templateId, SalvarDesenhoRequest request, CancellationToken ct);
+
+    /// <summary>O rascunho salvo como o servidor o desenharia, sem criar versão.</summary>
+    Task<ArquivoAberto> PreviaAsync(Guid templateId, CancellationToken ct);
+
+    Task<ExtracaoAceitaResponse> RenderizarAsync(Guid templateId, RenderizarDesenhoRequest request, CancellationToken ct);
+
+    /// <summary>Copia o desenho do template de origem ou converte o layout publicado dele.</summary>
+    Task<DesenhoResponse> ImportarAsync(
+        Guid templateId, Guid origemTemplateId, ImportarDesenhoRequest request, CancellationToken ct);
+}
+
 public interface ICalibracaoService
 {
     Task<CalibracaoResponse> ObterAsync(Guid templateId, CancellationToken ct);

@@ -4,6 +4,7 @@ using SistemaCorrecao.Templates.Application.Jobs;
 using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Contracts;
 using SistemaCorrecao.Templates.Domain;
+using SistemaCorrecao.Templates.Domain.Desenho;
 
 namespace SistemaCorrecao.Templates.Application.Factories;
 
@@ -43,6 +44,18 @@ public static class VersaoLayoutFactory
 {
     public static VersaoLayout Create(long templateId, int versao, ExtrairLayoutRequest request, Area qr)
         => VersaoLayout.Extracao(templateId, versao, request.Motivo!, qr);
+
+    /// <summary>Versão gerada a partir do desenho salvo.</summary>
+    public static VersaoLayout Create(long templateId, int versao, string motivo, DesenhoLayout desenho)
+        => VersaoLayout.Desenho(
+            templateId, versao, motivo, GeometriaDoDesenho.RegiaoDoQr(desenho.Documento), desenho.Revisao,
+            desenho.Importado);
+}
+
+public static class DesenhoLayoutFactory
+{
+    /// <summary>Desenho ainda não gravado (revisão 0, página em branco).</summary>
+    public static DesenhoLayout Create(long templateId) => new(templateId);
 }
 
 public static class CalibracaoTemplateFactory
@@ -67,4 +80,14 @@ public static class JobDeExtracaoFactory
             templateId,
             new ExtrairLayoutParametros(
                 layoutId, parametros?.MinimoAlternativas ?? 0, parametros?.MinimoLinhasPorColuna ?? 0));
+}
+
+public static class JobDeRenderizacaoFactory
+{
+    public static NovoJob<RenderizarDesenhoParametros> Create(Guid templateId, Guid layoutId)
+        => new(
+            TipoJob.RenderizarDesenho,
+            JobDeExtracaoFactory.Referencia,
+            templateId,
+            new RenderizarDesenhoParametros(layoutId));
 }

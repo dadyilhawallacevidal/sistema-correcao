@@ -1,9 +1,12 @@
+using SistemaCorrecao.Compartilhado.Arquivos;
 using SistemaCorrecao.Compartilhado.Contexto;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Templates.Application.Extensions.DomainExtensions;
+using SistemaCorrecao.Templates.Application.Helpers;
 using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Contracts;
 using SistemaCorrecao.Templates.Domain;
+using SistemaCorrecao.Templates.Domain.Desenho;
 
 namespace SistemaCorrecao.Templates.Application.Services;
 
@@ -13,6 +16,7 @@ public sealed class ConsultaTemplates(
     IVersaoLayoutRepositorio layouts,
     ICalibracaoRepositorio calibracoes,
     IPosicaoRepositorio posicoes,
+    IArmazenamentoArquivos armazenamento,
     IClienteAtual clientes) : IConsultaTemplates
 {
     public async Task<TemplateRef?> TemplateAsync(Guid publicId, CancellationToken ct)
@@ -38,6 +42,19 @@ public sealed class ConsultaTemplates(
             throw Erro.NaoEncontrado();
         }
 
+        var cliente = (await clientes.ObterAsync(ct)).PublicId;
+        // A versão desenhada imprime com o master e as posições guardados nela, seja qual for o master do template.
+        if (layout.Origem == OrigemLayout.Desenho)
+        {
+            var documento = await DesenhoDaVersaoHelper.LerAsync(
+                armazenamento, cliente, template.PublicId, layout.Versao, ct)
+                ?? throw Erro.EstadoInvalido("A cópia do desenho desta versão não foi encontrada.");
+            return new ModeloDeCartao(
+                ChavesDeTemplateHelper.MasterDaVersao(cliente, template.PublicId, layout.Versao),
+                layout.ToRef(cliente),
+                [.. GeometriaDoDesenho.Posicoes(documento).Select(p => p.ToRef())]);
+        }
+
         if (template.ArquivoMaster is not { } master)
         {
             throw Erro.EstadoInvalido("O template não tem master.");
@@ -46,7 +63,7 @@ public sealed class ConsultaTemplates(
         var gravadas = await posicoes.ListarAsync(template.Id, ct);
         return new ModeloDeCartao(
             master,
-            layout.ToRef((await clientes.ObterAsync(ct)).PublicId),
+            layout.ToRef(cliente),
             [.. RegrasPosicao.Completar(gravadas.Select(p => p.Valor), layout.Qr).Select(p => p.ToRef())]);
     }
 

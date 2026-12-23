@@ -184,3 +184,9 @@ Citações no formato `caminho:símbolo`, conferidas por busca no código (`sist
   é gravada com a extensão do tipo (`.png` ou `.jpg`), de que o armazenamento deriva o tipo de conteúdo
   (`src/SistemaCorrecao.Infra.Arquivos/ArmazenamentoEmDisco.cs:TipoDeConteudo`).
 - **Alternatives**: `Svg.Skia` (ver R2) — pode entrar depois se os clientes só tiverem SVG.
+
+## Resultado da leitura sintética (T018, lote L1)
+
+O cartão desenhado é lido pelo motor 0.3.0 sem estreitar limite do contrato. O alinhamento do motor não garante
+±150 pontos (os testes usam ±100) nem cartão em branco em escala 0,98/1,02; detalhes em `desvios-l1.md`.
+

@@ -42,7 +42,7 @@ public sealed class LeituraDePontaAPontaTestes(ApiFixture api) : TesteDeApi(api)
         Assert.Equal("Lido", lido.Texto("estado"));
         Assert.True(lido.GetProperty("qrLido").GetBoolean());
         Assert.Equal(Cenario.Ana, lido.Texto("aluno.matricula"));
-        Assert.Equal("0.2.0", lido.Texto("leitura.versaoMotor"));
+        Assert.Equal("0.3.0", lido.Texto("leitura.versaoMotor"));
         var questoes = lido.GetProperty("questoes").EnumerateArray().ToList();
         Assert.Equal(32, questoes.Count);
         foreach (var questao in questoes)

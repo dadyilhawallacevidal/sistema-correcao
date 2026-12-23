@@ -21,6 +21,11 @@ public sealed record ResumoLayout(
 /// <param name="HashDoMaster">SHA-256 do master de onde saiu a geometria; nulo sem master (carga inicial).</param>
 public sealed record ArquivosDoLayout(string Layout, string Referencia, string Hash, string? HashDoMaster);
 
+/// <summary>
+/// Aviso de conferência de uma versão desenhada (não impede publicar). As coordenadas são pontos do master.
+/// </summary>
+public sealed record AvisoDeLayout(string Codigo, string Mensagem, string? ElementoId = null, int? X = null, int? Y = null);
+
 /// <summary>Uma versão do layout de um template (<c>template_layout</c>). Publicada é imutável (RN-34).</summary>
 public sealed class VersaoLayout : EntidadeDeTenant
 {
@@ -89,6 +94,15 @@ public sealed class VersaoLayout : EntidadeDeTenant
     /// <summary>Motivo da falha da extração, sem dado pessoal.</summary>
     public string? MensagemDeErro { get; private set; }
 
+    /// <summary>Divergências da conferência do master desenhado; vazio nas demais origens.</summary>
+    public IReadOnlyList<AvisoDeLayout> Avisos { get; private set; } = [];
+
+    /// <summary>O desenho veio da conversão de um layout existente.</summary>
+    public bool Importado { get; private set; }
+
+    /// <summary>Revisão do desenho fotografada (só origem <see cref="OrigemLayout.Desenho"/>).</summary>
+    public int? DesenhoRevisao { get; private set; }
+
     public Area Qr => new(QrX, QrY, QrLargura, QrAltura);
 
     /// <summary>Há arquivos de geometria (extração concluída).</summary>
@@ -96,6 +110,14 @@ public sealed class VersaoLayout : EntidadeDeTenant
 
     public static VersaoLayout Extracao(long templateId, int versao, string motivo, Area qr)
         => new(templateId, versao, SituacaoLayout.Extraindo, OrigemLayout.Extracao, motivo, qr);
+
+    /// <summary>Versão gerada a partir do desenho; segue o mesmo ciclo da extração.</summary>
+    public static VersaoLayout Desenho(long templateId, int versao, string motivo, Area qr, int desenhoRevisao, bool importado)
+        => new(templateId, versao, SituacaoLayout.Extraindo, OrigemLayout.Desenho, motivo, qr)
+        {
+            DesenhoRevisao = desenhoRevisao,
+            Importado = importado,
+        };
 
     /// <summary>Layout embutido do motor, já publicado (contrato, item 35).</summary>
     public static VersaoLayout CargaInicial(
@@ -119,12 +141,15 @@ public sealed class VersaoLayout : EntidadeDeTenant
 
         Situacao = SituacaoLayout.Extraindo;
         MensagemDeErro = null;
+        Avisos = [];
     }
 
-    public void ConcluirExtracao(ResumoLayout resumo, ArquivosDoLayout arquivos, Template template)
+    public void ConcluirExtracao(
+        ResumoLayout resumo, ArquivosDoLayout arquivos, Template template, IReadOnlyList<AvisoDeLayout>? avisos = null)
     {
         ExigirExtraindo();
         Aplicar(resumo, arquivos, template);
+        Avisos = [.. avisos ?? []];
         Situacao = SituacaoLayout.Rascunho;
     }
 
@@ -162,6 +187,18 @@ public sealed class VersaoLayout : EntidadeDeTenant
             divergencias.Add($"Cadastro tem {template.QtdAlternativas} alternativas; o layout tem {QtdAlternativas}.");
         }
 
+        // Versão desenhada confere sempre com o valor efetivo; as demais, só quando o cadastro informa.
+        var perfil = Origem == OrigemLayout.Desenho ? template.PerfilEfetivo() : null;
+        if ((perfil?.Flags.Count ?? template.QtdFlags) is { } flags && flags != QtdFlags)
+        {
+            divergencias.Add($"Cadastro tem {flags} flags; o layout tem {QtdFlags}.");
+        }
+
+        if ((perfil?.LetrasCodigo.Length ?? template.QtdCodigoDeficiencia) is { } codigo && codigo != QtdCodigoDeficiencia)
+        {
+            divergencias.Add($"Cadastro tem {codigo} letras de código de deficiência; o layout tem {QtdCodigoDeficiencia}.");
+        }
+
         return divergencias;
     }
 
@@ -187,9 +224,12 @@ public sealed class VersaoLayout : EntidadeDeTenant
         Consistente = true;
     }
 
-    /// <summary>Rascunho cuja geometria não é a do master atual do template.</summary>
+    /// <summary>
+    /// Rascunho cuja geometria não é a do master atual do template. O desenhado nunca é: ele leva o próprio master, que
+    /// só passa a ser o do template na publicação.
+    /// </summary>
     public bool SuperadoPeloMaster(Template template)
-        => Situacao == SituacaoLayout.Rascunho && MasterHash != template.MasterHash;
+        => Situacao == SituacaoLayout.Rascunho && Origem != OrigemLayout.Desenho && MasterHash != template.MasterHash;
 
     /// <summary>A trava da única publicada de um template ativo é da aplicação (depende do template).</summary>
     public void Arquivar()

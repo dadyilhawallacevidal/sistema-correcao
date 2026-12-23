@@ -23,4 +23,7 @@ public static class RegrasTemplate
 
     public static readonly IReadOnlyList<string> VersoesTxt =
         ["1.0", "1.1", "1.2", "1.3", "1.4", "discursivo-1.0", "questionario-1.0"];
+
+    /// <summary>Versões em que as quantidades de flags e de código são configuráveis e o cartão pode ser desenhado.</summary>
+    public static readonly IReadOnlyList<string> VersoesComPerfil = ["1.0", "1.1", "1.2", "1.3", "1.4"];
 }

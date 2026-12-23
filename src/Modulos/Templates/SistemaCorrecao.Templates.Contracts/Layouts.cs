@@ -14,6 +14,10 @@ public sealed record RegiaoResponse(int X, int Y, int Largura, int Altura);
 public sealed record LayoutResumoResponse(
     Guid Id, int Versao, string Situacao, string Origem, bool Consistente, string Motivo, DateTime CriadoEm);
 
+/// <summary>Aviso de conferência de uma versão desenhada; as coordenadas são pontos do master.</summary>
+public sealed record AvisoDoLayoutResponse(string Codigo, string Mensagem, string? ElementoId, int? X, int? Y);
+
+/// <param name="Posicoes">As da versão desenhada; nulo nas demais.</param>
 public sealed record LayoutResponse(
     Guid Id,
     int Versao,
@@ -30,7 +34,10 @@ public sealed record LayoutResponse(
     bool Consistente,
     IReadOnlyList<string> Divergencias,
     RegiaoResponse Qr,
-    DateTime? PublicadoEm);
+    DateTime? PublicadoEm,
+    IReadOnlyList<AvisoDoLayoutResponse> Avisos,
+    bool Importado,
+    IReadOnlyList<PosicaoResponse>? Posicoes);
 
 public sealed record PublicacaoResponse(Guid Id, int Versao, string Situacao, DateTime PublicadoEm);
 

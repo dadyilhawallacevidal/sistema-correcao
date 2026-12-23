@@ -119,4 +119,78 @@ public sealed class VersaoLayoutTestes
         Assert.Equal((1, SituacaoLayout.Publicada, OrigemLayout.CargaInicial), (layout.Versao, layout.Situacao, layout.Origem));
         Assert.True(layout.Consistente);
     }
+
+    private static Template Desenhado(int? codigo = null)
+    {
+        var template = ModeloDeTeste.Template();
+        template.ConfigurarCartao(OrigemDoMaster.Desenho, null, codigo, emUso: false);
+        return template;
+    }
+
+    private static VersaoLayout Gerada(Template template, int flags, int codigo, IReadOnlyList<AvisoDeLayout>? avisos = null)
+    {
+        var layout = VersaoLayout.Desenho(1, 1, "motivo", new Area(100, 100, 540, 540), desenhoRevisao: 3, importado: true);
+        layout.ConcluirExtracao(
+            ModeloDeTeste.Resumo() with { QtdFlags = flags, QtdCodigoDeficiencia = codigo },
+            ModeloDeTeste.Arquivos,
+            template,
+            avisos);
+        return layout;
+    }
+
+    [Fact]
+    public void Versao_desenhada_nasce_extraindo_com_a_revisao_e_a_marca_de_importado()
+    {
+        var layout = VersaoLayout.Desenho(1, 2, "motivo", new Area(1, 2, 3, 4), desenhoRevisao: 3, importado: true);
+
+        Assert.Equal((SituacaoLayout.Extraindo, OrigemLayout.Desenho), (layout.Situacao, layout.Origem));
+        Assert.Equal((3, true), (layout.DesenhoRevisao, layout.Importado));
+        Assert.Empty(layout.Avisos);
+    }
+
+    [Fact]
+    public void Conclusao_guarda_os_avisos_e_refazer_os_limpa()
+    {
+        var template = Desenhado();
+        var aviso = new AvisoDeLayout("alinhamento-fraco", "Pouca estrutura.");
+
+        var layout = Gerada(template, flags: 4, codigo: 0, [aviso]);
+
+        Assert.Equal([aviso], layout.Avisos);
+        Assert.True(layout.Consistente);
+
+        var falha = VersaoLayout.Desenho(1, 2, "motivo", new Area(1, 2, 3, 4), desenhoRevisao: 1, importado: false);
+        falha.Falhar("erro");
+        falha.ReiniciarExtracao();
+        Assert.Empty(falha.Avisos);
+    }
+
+    [Fact]
+    public void Versao_desenhada_confere_flags_e_codigo_com_o_valor_efetivo()
+    {
+        var template = Desenhado();
+
+        var layout = Gerada(template, flags: 2, codigo: 10);
+
+        Assert.False(layout.Consistente);
+        Assert.Equal(
+            [
+                "Cadastro tem 4 flags; o layout tem 2.",
+                "Cadastro tem 0 letras de código de deficiência; o layout tem 10.",
+            ],
+            layout.Divergencias(template));
+    }
+
+    [Fact]
+    public void Extracao_so_confere_flags_e_codigo_quando_o_cadastro_informa()
+    {
+        var template = ModeloDeTeste.Template();
+        var layout = ModeloDeTeste.Rascunho(template);
+        Assert.Empty(layout.Divergencias(template));
+
+        template.ConfigurarCartao(OrigemDoMaster.Arquivo, 2, 0, emUso: false);
+
+        Assert.Equal(2, layout.Divergencias(template).Count);
+        EstadoInvalido(() => layout.Publicar(template, Agora, 1));
+    }
 }
