@@ -21,7 +21,7 @@ Abreviações: `T/` = `src/Modulos/Templates/SistemaCorrecao.Templates.`, `TU/` 
 - [x] T004 [US2] Depende de T003. `src/SistemaCorrecao.Api/Inicializacao/FontesDoCartao.cs` (novo), `src/SistemaCorrecao.Api/Program.cs` e `src/SistemaCorrecao.Api/SistemaCorrecao.Api.csproj` (link de `FontesDejaVu.cs`): `GET /fontes/{arquivo}.ttf` como arquivos estáticos anônimos, só os 24 nomes; teste em `tests/SistemaCorrecao.Testes.Integracao/FontesTestes.cs` (novo), com 404 para outro nome e para `..` (FR-003).
 - [x] T005 [US4] `T/Application/Portas/Desenho.cs`: `ImagemDoDesenho`, `ImagensDoDesenho`, `IReconhecedorDeTexto`, `IRecuperadorDeConteudo`, `ConteudoRecuperado` (data-model.md, Portas).
 - [x] T006 [US4] `T/Domain/ImagemDeTemplate.cs` (novo), `T/Domain/Repositorios.cs`, `T/Infra/Persistencia/Configuracoes.cs` e `Repositorios.cs`, `T/Infra/RegistroTemplates.cs` e a migração `Templates_ImagensDoDesenho` em `src/SistemaCorrecao.Infra.Dados/Migracoes/`; testes em `TI/ImagemDeTemplatePersistenciaTestes.cs` (novo): unicidade, filtro de cliente.
-- [ ] T007 [US4] `T/Application/Helpers/ChavesDeTemplateHelper.cs` e `ImagensDoDesenhoHelper.cs` (novo): gravar, ler, copiar entre templates (mantém o `imagemId`; se já existe no destino, gera outro) e para a versão, apagar; testes em `TU/Desenho/ImagensDoDesenhoTestes.cs` com armazenamento falso.
+- [x] T007 [US4] `T/Application/Helpers/ChavesDeTemplateHelper.cs` e `ImagensDoDesenhoHelper.cs` (novo): gravar, ler, copiar entre templates (mantém o `imagemId`; se já existe no destino, gera outro) e para a versão, apagar; testes em `TU/Desenho/ImagensDoDesenhoTestes.cs` com armazenamento falso.
 
 ## L1 — Esquema v2, domínio e desenhista (depende de L0)
 

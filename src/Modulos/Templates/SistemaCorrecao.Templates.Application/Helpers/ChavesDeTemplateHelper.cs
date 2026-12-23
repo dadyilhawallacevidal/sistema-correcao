@@ -27,6 +27,14 @@ public static class ChavesDeTemplateHelper
     public static string Logo(Guid cliente, Guid template, int versao, DonoDoLogo dono, string extensao)
         => DaVersao(cliente, template, versao, $"logo-{(dono == DonoDoLogo.Cliente ? "cliente" : "empresa")}.{extensao}");
 
+    /// <summary>Uma imagem do repositório do template.</summary>
+    public static string Imagem(Guid cliente, Guid template, Guid imagemId)
+        => ChaveArquivo.Do(cliente, "templates", template, "desenho", "imagens", $"{imagemId:N}.png");
+
+    /// <summary>A foto de uma imagem usada na geração, ao lado do <c>desenho.json</c>.</summary>
+    public static string ImagemDaVersao(Guid cliente, Guid template, int versao, Guid imagemId)
+        => DaVersao(cliente, template, versao, $"img-{imagemId:N}.png");
+
     /// <summary>Chave do <c>ILayoutRepository</c> do motor (contrato, 6.2).</summary>
     public static string DoMotor(Guid cliente, Guid layout) => $"{cliente:N}/{layout:N}";
 
