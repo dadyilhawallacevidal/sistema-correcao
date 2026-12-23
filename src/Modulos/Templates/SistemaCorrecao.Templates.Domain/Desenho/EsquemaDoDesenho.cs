@@ -1,0 +1,362 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using SistemaCorrecao.Compartilhado.Dominio;
+
+namespace SistemaCorrecao.Templates.Domain.Desenho;
+
+/// <summary>Documento lido, ou os erros por caminho (ex.: <c>documento.elementos[3].alternativas</c>).</summary>
+public sealed record ResultadoDoEsquema(DocumentoDesenho? Documento, IReadOnlyDictionary<string, string> Erros);
+
+/// <summary>
+/// Esquema do documento do desenho (contrato <c>desenho-v1</c>): tipos (inteiros), faixas, ids e polimorfismo por
+/// <c>tipo</c>. Campos desconhecidos são ignorados. O que é regra de leitura fica no <see cref="ValidadorDeDesenho"/>.
+/// </summary>
+public static partial class EsquemaDoDesenho
+{
+    public const int ElementosMaximo = 200;
+    public const int CaracteresMaximo = 20_000;
+
+    /// <summary>Teto das medidas em pontos: folgado em relação à página, só evita números absurdos.</summary>
+    private const int MedidaMaxima = 10_000;
+
+    private static readonly string[] CamposDoAluno =
+        [nameof(CampoDoCartao.Nome), nameof(CampoDoCartao.Matricula), nameof(CampoDoCartao.Turma), nameof(CampoDoCartao.Unidade)];
+
+    /// <summary>Opções de leitura e gravação do documento (o <c>jsonb</c> do PostgreSQL reordena as chaves).</summary>
+    public static JsonSerializerOptions Opcoes { get; } = new(JsonSerializerDefaults.Web)
+    {
+        AllowOutOfOrderMetadataProperties = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public static string Serializar(DocumentoDesenho documento) => JsonSerializer.Serialize(documento, Opcoes);
+
+    /// <summary>Lê um documento já conferido (o gravado pelo sistema).</summary>
+    public static DocumentoDesenho Desserializar(string json)
+        => Completar(JsonSerializer.Deserialize<DocumentoDesenho>(json, Opcoes)
+            ?? throw new InvalidDataException("O documento do desenho está vazio."));
+
+    /// <summary>Confere o documento recebido e, sem erros, o devolve tipado.</summary>
+    public static ResultadoDoEsquema Ler(JsonElement documento)
+    {
+        var leitor = new Leitor();
+        leitor.Documento(documento);
+        return leitor.Erros.Count > 0
+            ? new ResultadoDoEsquema(null, leitor.Erros)
+            : new ResultadoDoEsquema(Completar(documento.Deserialize<DocumentoDesenho>(Opcoes)!), leitor.Erros);
+    }
+
+    private static DocumentoDesenho Completar(DocumentoDesenho documento)
+        => documento.Bolha is null ? documento with { Bolha = new BolhaDoDesenho() } : documento;
+
+    [GeneratedRegex("^[A-Za-z0-9_-]{1,40}$")]
+    private static partial Regex FormatoDoId();
+
+    private sealed class Leitor
+    {
+        public Dictionary<string, string> Erros { get; } = [];
+
+        private int _caracteres;
+
+        public void Documento(JsonElement documento)
+        {
+            const string caminho = "documento";
+            if (!Objeto(documento, caminho))
+            {
+                return;
+            }
+
+            Inteiro(documento, caminho, "versaoEsquema", DocumentoDesenho.VersaoAtual, DocumentoDesenho.VersaoAtual);
+            if (Propriedade(documento, caminho, "pagina", out var pagina) && Objeto(pagina, $"{caminho}.pagina"))
+            {
+                var largura = DocumentoDesenho.PaginaA4.Largura;
+                var altura = DocumentoDesenho.PaginaA4.Altura;
+                Inteiro(pagina, $"{caminho}.pagina", "largura", largura, largura);
+                Inteiro(pagina, $"{caminho}.pagina", "altura", altura, altura);
+            }
+
+            if (documento.TryGetProperty("bolha", out var bolha))
+            {
+                Bolha(bolha, $"{caminho}.bolha");
+            }
+
+            Elementos(documento, caminho);
+        }
+
+        private void Bolha(JsonElement bolha, string caminho)
+        {
+            if (!Objeto(bolha, caminho))
+            {
+                return;
+            }
+
+            var raio = InteiroOpcional(bolha, caminho, "raio", BolhaDoDesenho.RaioMinimo, BolhaDoDesenho.RaioMaximo)
+                ?? BolhaDoDesenho.RaioPadrao;
+            var espessura = InteiroOpcional(bolha, caminho, "espessura", 1, MedidaMaxima) ?? BolhaDoDesenho.EspessuraPadrao;
+            var proporcao = (double)espessura / raio;
+            if (proporcao is < BolhaDoDesenho.ProporcaoMinima or > BolhaDoDesenho.ProporcaoMaxima)
+            {
+                Erros.TryAdd($"{caminho}.espessura", "A espessura deve ficar entre 6% e 25% do raio.");
+            }
+        }
+
+        private void Elementos(JsonElement documento, string caminho)
+        {
+            var chave = $"{caminho}.elementos";
+            if (!Propriedade(documento, caminho, "elementos", out var elementos) || !Lista(elementos, chave))
+            {
+                return;
+            }
+
+            if (elementos.GetArrayLength() > ElementosMaximo)
+            {
+                Erros[chave] = $"No máximo {ElementosMaximo} componentes.";
+                return;
+            }
+
+            HashSet<string> ids = new(StringComparer.Ordinal);
+            var i = 0;
+            foreach (var elemento in elementos.EnumerateArray())
+            {
+                Elemento(elemento, $"{chave}[{i++}]", ids);
+            }
+
+            if (_caracteres > CaracteresMaximo)
+            {
+                Erros[chave] = $"Os textos e rótulos passam de {CaracteresMaximo} caracteres.";
+            }
+        }
+
+        private void Elemento(JsonElement elemento, string caminho, HashSet<string> ids)
+        {
+            if (!Objeto(elemento, caminho))
+            {
+                return;
+            }
+
+            if (Texto(elemento, caminho, "id", 1, 40) is { } id)
+            {
+                if (!FormatoDoId().IsMatch(id))
+                {
+                    Erros[$"{caminho}.id"] = "Use de 1 a 40 letras, números, _ ou -.";
+                }
+                else if (!ids.Add(id))
+                {
+                    Erros[$"{caminho}.id"] = "Id repetido.";
+                }
+            }
+
+            Inteiro(elemento, caminho, "x", -MedidaMaxima, MedidaMaxima);
+            Inteiro(elemento, caminho, "y", -MedidaMaxima, MedidaMaxima);
+            switch (Texto(elemento, caminho, "tipo", 1, 40))
+            {
+                case "Qr":
+                    Tamanho(elemento, caminho, 300, 1200);
+                    break;
+                case "Retangulo":
+                    Tamanho(elemento, caminho, 8, MedidaMaxima);
+                    Inteiro(elemento, caminho, "espessura", 1, 40);
+                    Opcao(elemento, caminho, "preenchimento", ["nenhum", "cinza"], obrigatorio: false);
+                    break;
+                case "CaixaDeTexto":
+                    Tamanho(elemento, caminho, 1, MedidaMaxima);
+                    Inteiro(elemento, caminho, "espessura", 0, 40);
+                    Bloco(elemento, caminho, minimo: 0);
+                    break;
+                case "Linha":
+                    Inteiro(elemento, caminho, "comprimento", 8, MedidaMaxima);
+                    Inteiro(elemento, caminho, "espessura", 1, 40);
+                    Opcao(elemento, caminho, "orientacao", ["horizontal", "vertical"], obrigatorio: true);
+                    break;
+                case "Texto":
+                    Tamanho(elemento, caminho, 1, MedidaMaxima);
+                    Bloco(elemento, caminho, minimo: 1);
+                    break;
+                case "Logo":
+                    Tamanho(elemento, caminho, 1, MedidaMaxima);
+                    Opcao(elemento, caminho, "dono", [nameof(DonoDoLogo.Cliente), nameof(DonoDoLogo.Empresa)], obrigatorio: true);
+                    break;
+                case "CampoAluno":
+                    Tamanho(elemento, caminho, 1, MedidaMaxima);
+                    Inteiro(elemento, caminho, "tamanhoFonte", 6, 24);
+                    Opcao(elemento, caminho, "campo", CamposDoAluno, obrigatorio: true);
+                    break;
+                case "GradeDeQuestoes":
+                    Grade(elemento, caminho);
+                    break;
+                case "QuadroDeFlags":
+                    QuadroDeFlags(elemento, caminho);
+                    break;
+                case "CodigoDeficiencia":
+                    Inteiro(elemento, caminho, "passoX", 0, MedidaMaxima);
+                    Inteiro(elemento, caminho, "passoY", 0, MedidaMaxima);
+                    Logico(elemento, caminho, "rotulos");
+                    break;
+                case { }:
+                    Erros[$"{caminho}.tipo"] = "Tipo de componente desconhecido.";
+                    break;
+            }
+        }
+
+        private void Grade(JsonElement grade, string caminho)
+        {
+            var colunas = Inteiro(grade, caminho, "colunas", 1, 10);
+            var linhas = Inteiro(grade, caminho, "questoesPorColuna", 1, 100);
+            Inteiro(grade, caminho, "primeiraQuestao", 1, RegrasTemplate.QuestoesMaximo);
+            Inteiro(grade, caminho, "alternativas", RegrasTemplate.AlternativasMinimo, RegrasTemplate.AlternativasMaximo);
+            Inteiro(grade, caminho, "passoAlternativa", 0, MedidaMaxima);
+            Inteiro(grade, caminho, "passoQuestao", 0, MedidaMaxima);
+            Inteiro(grade, caminho, "passoColuna", 0, MedidaMaxima);
+            Logico(grade, caminho, "numeracao");
+            Logico(grade, caminho, "letraNaBolha");
+            Logico(grade, caminho, "cabecalhoDeLetras");
+
+            if (grade.TryGetProperty("quantidade", out var valor) && valor.ValueKind != JsonValueKind.Null
+                && Inteiro(grade, caminho, "quantidade", 1, 1000) is { } quantidade
+                && colunas is { } c && linhas is { } l
+                && (quantidade <= (c - 1) * l || quantidade > c * l))
+            {
+                Erros[$"{caminho}.quantidade"] = "Só a última coluna pode ficar incompleta.";
+            }
+        }
+
+        private void QuadroDeFlags(JsonElement quadro, string caminho)
+        {
+            Inteiro(quadro, caminho, "passoY", 0, MedidaMaxima);
+            InteiroOpcional(quadro, caminho, "larguraRotulo", 1, MedidaMaxima);
+            var chave = $"{caminho}.itens";
+            if (!Propriedade(quadro, caminho, "itens", out var itens) || !Lista(itens, chave))
+            {
+                return;
+            }
+
+            if (itens.GetArrayLength() is < 1 or > PerfilDeVersao.FlagsMaximo)
+            {
+                Erros[chave] = $"De 1 a {PerfilDeVersao.FlagsMaximo} itens.";
+                return;
+            }
+
+            var i = 0;
+            foreach (var item in itens.EnumerateArray())
+            {
+                var atual = $"{chave}[{i++}]";
+                if (Objeto(item, atual))
+                {
+                    Texto(item, atual, "nome", 1, 60);
+                    if (item.TryGetProperty("rotulo", out _) && Texto(item, atual, "rotulo", 0, 60) is { } rotulo)
+                    {
+                        _caracteres += rotulo.Length;
+                    }
+                }
+            }
+        }
+
+        private void Bloco(JsonElement elemento, string caminho, int minimo)
+        {
+            if (Texto(elemento, caminho, "texto", minimo, 2000) is { } texto)
+            {
+                _caracteres += texto.Length;
+            }
+
+            Inteiro(elemento, caminho, "tamanhoFonte", 6, 72);
+            Logico(elemento, caminho, "negrito");
+            Opcao(elemento, caminho, "alinhamento", ["esquerda", "centro", "direita"], obrigatorio: false);
+        }
+
+        private void Tamanho(JsonElement elemento, string caminho, int minimo, int maximo)
+        {
+            Inteiro(elemento, caminho, "largura", minimo, maximo);
+            Inteiro(elemento, caminho, "altura", minimo, maximo);
+        }
+
+        private bool Objeto(JsonElement valor, string caminho) => Tipo(valor, caminho, JsonValueKind.Object, "Informe um objeto.");
+
+        private bool Lista(JsonElement valor, string caminho) => Tipo(valor, caminho, JsonValueKind.Array, "Informe uma lista.");
+
+        private bool Tipo(JsonElement valor, string caminho, JsonValueKind esperado, string mensagem)
+        {
+            if (valor.ValueKind == esperado)
+            {
+                return true;
+            }
+
+            Erros[caminho] = mensagem;
+            return false;
+        }
+
+        private bool Propriedade(JsonElement objeto, string caminho, string nome, out JsonElement valor)
+        {
+            if (objeto.TryGetProperty(nome, out valor) && valor.ValueKind != JsonValueKind.Null)
+            {
+                return true;
+            }
+
+            Erros[$"{caminho}.{nome}"] = "Obrigatório.";
+            return false;
+        }
+
+        private int? Inteiro(JsonElement objeto, string caminho, string nome, int minimo, int maximo)
+            => Propriedade(objeto, caminho, nome, out var valor) ? Numero(valor, $"{caminho}.{nome}", minimo, maximo) : null;
+
+        private int? InteiroOpcional(JsonElement objeto, string caminho, string nome, int minimo, int maximo)
+            => objeto.TryGetProperty(nome, out var valor) ? Numero(valor, $"{caminho}.{nome}", minimo, maximo) : null;
+
+        private int? Numero(JsonElement valor, string caminho, int minimo, int maximo)
+        {
+            if (valor.ValueKind != JsonValueKind.Number || !valor.TryGetInt32(out var numero))
+            {
+                Erros[caminho] = "Informe um número inteiro.";
+                return null;
+            }
+
+            if (numero < minimo || numero > maximo)
+            {
+                Erros[caminho] = minimo == maximo ? $"Deve ser {minimo}." : $"Use um valor de {minimo} a {maximo}.";
+                return null;
+            }
+
+            return numero;
+        }
+
+        private string? Texto(JsonElement objeto, string caminho, string nome, int minimo, int maximo)
+        {
+            if (!Propriedade(objeto, caminho, nome, out var valor))
+            {
+                return null;
+            }
+
+            if (valor.ValueKind != JsonValueKind.String || valor.GetString() is not { } texto
+                || texto.Length < minimo || texto.Length > maximo)
+            {
+                Erros[$"{caminho}.{nome}"] = $"Informe um texto de {minimo} a {maximo} caracteres.";
+                return null;
+            }
+
+            return texto;
+        }
+
+        private void Logico(JsonElement objeto, string caminho, string nome)
+        {
+            if (objeto.TryGetProperty(nome, out var valor) && valor.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                Erros[$"{caminho}.{nome}"] = "Informe verdadeiro ou falso.";
+            }
+        }
+
+        private void Opcao(JsonElement objeto, string caminho, string nome, string[] opcoes, bool obrigatorio)
+        {
+            if (!obrigatorio && !objeto.TryGetProperty(nome, out _))
+            {
+                return;
+            }
+
+            if (Propriedade(objeto, caminho, nome, out var valor)
+                && (valor.ValueKind != JsonValueKind.String || !opcoes.Contains(valor.GetString(), StringComparer.Ordinal)))
+            {
+                Erros[$"{caminho}.{nome}"] = $"Use um de: {string.Join(", ", opcoes)}.";
+            }
+        }
+    }
+}
