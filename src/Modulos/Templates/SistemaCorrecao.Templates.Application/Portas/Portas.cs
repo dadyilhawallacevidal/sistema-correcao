@@ -7,8 +7,11 @@ namespace SistemaCorrecao.Templates.Application.Portas;
 /// <param name="VersaoTxt">Versão do <c>.txt</c>: define flags, código de deficiência e modo de agrupamento.</param>
 /// <param name="MinimoAlternativas">0 = padrão da versão.</param>
 /// <param name="MinimoLinhasPorColuna">0 = padrão do motor.</param>
+/// <param name="QtdFlags">Quantidade cadastrada; nulo = padrão da versão.</param>
+/// <param name="QtdCodigoDeficiencia">Quantidade cadastrada; nulo = padrão da versão.</param>
 public sealed record PedidoDeExtracao(
-    string Id, string VersaoTxt, int QtdAlternativas, Area Qr, int MinimoAlternativas, int MinimoLinhasPorColuna);
+    string Id, string VersaoTxt, int QtdAlternativas, Area Qr, int MinimoAlternativas, int MinimoLinhasPorColuna,
+    int? QtdFlags = null, int? QtdCodigoDeficiencia = null);
 
 /// <summary>Layout pronto para gravar: o resumo, o documento do motor e a referência de alinhamento.</summary>
 public sealed record LayoutGerado(ResumoLayout Resumo, string Json, byte[] Referencia);

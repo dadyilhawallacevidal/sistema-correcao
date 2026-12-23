@@ -1,0 +1,39 @@
+import { Bolha, PerfilDoDesenho } from '../../models/desenho.model';
+import { PALETA, elementoNovo } from './elementos';
+import { primitivas } from './primitivas';
+
+const bolha: Bolha = { raio: 23, espessura: 3 };
+const perfil: PerfilDoDesenho = { flags: ['ausente'], letrasCodigo: 'ABCDE', porLinha: 5 };
+const item = (chave: string) => PALETA.flatMap((g) => g.itens).find((i) => i.chave === chave)!;
+const novo = (chave: string) =>
+  elementoNovo(item(chave), { qtdQuestoes: 4, qtdAlternativas: 4, perfil, existentes: [] }, 500, 500);
+
+describe('primitivas', () => {
+  it('draws every element of the palette', () => {
+    for (const { chave } of PALETA.flatMap((g) => g.itens)) {
+      const p = primitivas(novo(chave), bolha, perfil);
+      expect(p.retangulos.length + p.circulos.length + p.textos.length, chave).toBeGreaterThan(0);
+    }
+  });
+
+  it('draws bubbles, numbers and header letters of a grid', () => {
+    const p = primitivas(novo('grade'), bolha, perfil);
+    expect(p.circulos).toHaveLength(16);
+    expect(p.textos.map((t) => t.texto)).toEqual(['1', '2', '3', '4', 'A', 'B', 'C', 'D']);
+  });
+
+  it('writes the letter inside the bubbles of the code', () => {
+    const p = primitivas(novo('codigo'), bolha, perfil);
+    expect(p.textos.filter((t) => t.classe === 'na-bolha').map((t) => t.texto)).toEqual([
+      'A', 'B', 'C', 'D', 'E',
+    ]);
+  });
+
+  it('keeps the QR and the student fields as regions, without ink', () => {
+    for (const chave of ['qr', 'nome']) {
+      const p = primitivas(novo(chave), bolha, perfil);
+      expect(p.retangulos.map((r) => r.classe)).toEqual(['regiao']);
+      expect(p.textos.every((t) => t.classe === 'guia')).toBe(true);
+    }
+  });
+});

@@ -1,8 +1,10 @@
 using FluentValidation;
+using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Validacao;
 using SistemaCorrecao.Templates.Application.Extensions.DomainExtensions;
 using SistemaCorrecao.Templates.Contracts;
 using SistemaCorrecao.Templates.Domain;
+using SistemaCorrecao.Templates.Domain.Desenho;
 
 namespace SistemaCorrecao.Templates.Application.Validators;
 
@@ -36,6 +38,27 @@ public sealed class SalvarTemplateRequestValidator : AbstractValidator<SalvarTem
         RuleFor(x => x.VersaoTxt)
             .Must(v => v is null || RegrasTemplate.VersoesTxt.Contains(v))
             .WithMessage($"Use uma destas versões: {string.Join(", ", RegrasTemplate.VersoesTxt)}.");
+        RuleFor(x => x.OrigemMaster)
+            .Must(o => o is null || Enum.GetNames<OrigemDoMaster>().Contains(o))
+            .WithMessage($"Use {string.Join(" ou ", Enum.GetNames<OrigemDoMaster>())}.");
+        RuleFor(x => x).Custom(ValidarCartao);
+    }
+
+    /// <summary>O desenho e as quantidades dependem do tipo e da versão do txt do mesmo pedido.</summary>
+    private static void ValidarCartao(SalvarTemplateRequest request, ValidationContext<SalvarTemplateRequest> contexto)
+    {
+        var versao = request.VersaoTxt ?? RegrasTemplate.VersaoTxtPadrao;
+        if (!RegrasTemplate.VersoesTxt.Contains(versao))
+        {
+            return;
+        }
+
+        foreach (var (campo, mensagem) in RegrasTemplate.ValidarCartao(
+                     request.Tipo, versao, request.OrigemMaster == nameof(OrigemDoMaster.Desenho),
+                     request.QtdFlags, request.QtdCodigoDeficiencia))
+        {
+            contexto.AddFailure(campo, mensagem);
+        }
     }
 }
 
@@ -97,4 +120,42 @@ public sealed class SalvarPosicoesRequestValidator : AbstractValidator<SalvarPos
                 && Enum.IsDefined(campo))
             .WithMessage("Informe campo, x, y, largura e altura.");
     }
+}
+
+public sealed class SalvarDesenhoRequestValidator : AbstractValidator<SalvarDesenhoRequest>
+{
+    public SalvarDesenhoRequestValidator()
+    {
+        RuleFor(x => x.Revisao).Must(r => r is >= 0).WithMessage("Informe a revisão lida (0 na primeira gravação).");
+        RuleFor(x => x.Documento).Custom((documento, contexto) =>
+        {
+            if (documento is not { } informado)
+            {
+                contexto.AddFailure("documento", "Informe o documento do desenho.");
+                return;
+            }
+
+            foreach (var (caminho, mensagem) in EsquemaDoDesenho.Ler(informado).Erros)
+            {
+                contexto.AddFailure(caminho, mensagem);
+            }
+        });
+    }
+}
+
+public sealed class RenderizarDesenhoRequestValidator : AbstractValidator<RenderizarDesenhoRequest>
+{
+    public RenderizarDesenhoRequestValidator()
+    {
+        RuleFor(x => x.Revisao).Must(r => r is >= 0).WithMessage("Informe a revisão do desenho salvo.");
+        RuleFor(x => x.Motivo)
+            .Must(m => m?.Trim().Length is >= RegrasTemplate.MotivoMinimo and <= RegrasTemplate.MotivoMaximo)
+            .WithMessage($"Informe de {RegrasTemplate.MotivoMinimo} a {RegrasTemplate.MotivoMaximo} caracteres.");
+    }
+}
+
+public sealed class ImportarDesenhoRequestValidator : AbstractValidator<ImportarDesenhoRequest>
+{
+    public ImportarDesenhoRequestValidator()
+        => RuleFor(x => x.Revisao).Must(r => r is >= 0).WithMessage("Informe a revisão lida (0 sem desenho).");
 }

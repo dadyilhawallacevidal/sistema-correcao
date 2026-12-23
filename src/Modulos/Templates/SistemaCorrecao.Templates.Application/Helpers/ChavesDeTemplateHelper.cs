@@ -1,4 +1,5 @@
 using SistemaCorrecao.Compartilhado.Arquivos;
+using SistemaCorrecao.Templates.Domain.Desenho;
 
 namespace SistemaCorrecao.Templates.Application.Helpers;
 
@@ -12,6 +13,19 @@ public static class ChavesDeTemplateHelper
     public static string Referencia(Guid cliente, Guid template, int versao) => DaVersao(cliente, template, versao, "ref.png");
 
     public static string Previa(Guid cliente, Guid template, int versao) => DaVersao(cliente, template, versao, "previa.png");
+
+    /// <summary>Foto do desenho usada na geração (torna o job repetível).</summary>
+    public static string Desenho(Guid cliente, Guid template, int versao) => DaVersao(cliente, template, versao, "desenho.json");
+
+    /// <summary>Foto do perfil validado ao renderizar: o cadastro pode mudar antes de o job rodar.</summary>
+    public static string Perfil(Guid cliente, Guid template, int versao) => DaVersao(cliente, template, versao, "perfil.json");
+
+    public static string MasterDaVersao(Guid cliente, Guid template, int versao)
+        => DaVersao(cliente, template, versao, "master.png");
+
+    /// <summary>Foto do logo usado no desenho; a extensão segue o tipo (dela sai o tipo de conteúdo).</summary>
+    public static string Logo(Guid cliente, Guid template, int versao, DonoDoLogo dono, string extensao)
+        => DaVersao(cliente, template, versao, $"logo-{(dono == DonoDoLogo.Cliente ? "cliente" : "empresa")}.{extensao}");
 
     /// <summary>Chave do <c>ILayoutRepository</c> do motor (contrato, 6.2).</summary>
     public static string DoMotor(Guid cliente, Guid layout) => $"{cliente:N}/{layout:N}";

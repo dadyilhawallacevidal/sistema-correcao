@@ -43,6 +43,8 @@ export interface PedidoPiloto<E> {
   estadoDe<X>(modulo: ModuloMock<X>): X;
   /** Unidades visíveis ao ator. */
   unidades(): Unidade[];
+  /** `logoUrl` (data URL) do cliente ativo e da empresa dele. */
+  logos(): { cliente: string | null; empresa: string | null };
   /** Chamado pelo mock de jobs quando um job termina. */
   jobTerminado(job: Job): void;
 }

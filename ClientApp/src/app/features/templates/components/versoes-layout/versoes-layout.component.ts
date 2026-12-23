@@ -1,6 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { EstadoComponent } from '@shared/components/estado';
 import { LayoutResumo, SituacaoTemplate } from '../../models/templates.model';
+import { ROTULO_ORIGEM } from '../../utils/rotulos';
 
 @Component({
   selector: 'app-versoes-layout',
@@ -24,11 +25,25 @@ export class VersoesLayoutComponent {
   readonly selecionada = input<number | null>(null);
   readonly situacaoTemplate = input.required<SituacaoTemplate>();
   readonly podeEditar = input(false);
+  /** O master do template é desenhado no sistema: não há extração a partir de arquivo. */
+  readonly desenhado = input(false);
+  readonly emUso = input(false);
 
   readonly ver = output<number>();
   readonly publicar = output<number>();
   readonly arquivar = output<number>();
   readonly reextrair = output<number>();
+
+  protected readonly origens = ROTULO_ORIGEM;
+
+  /** Por que o rascunho não pode ser publicado; vazio quando pode. */
+  protected impedimento(v: LayoutResumo): string {
+    if (!v.consistente) return 'O layout diverge do cadastro.';
+    if (v.bloqueios.includes('alinhamento-fraco')) return 'O alinhamento da leitura é fraco.';
+    if (v.origem !== 'Desenho') return '';
+    if (!this.desenhado()) return 'A origem do master deste template voltou a ser arquivo.';
+    return this.emUso() ? 'Template em uso não troca o master.' : '';
+  }
 
   /** Contrato 2.5: a única publicada de um template ativo não é arquivada. */
   protected podeArquivar(v: LayoutResumo): boolean {

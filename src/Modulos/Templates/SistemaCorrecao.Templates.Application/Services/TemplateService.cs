@@ -19,6 +19,7 @@ public sealed class TemplateService(
     IVersaoLayoutRepositorio layouts,
     ICalibracaoRepositorio calibracoes,
     IPosicaoRepositorio posicoes,
+    IDesenhoLayoutRepositorio desenhos,
     IConsultaAvaliacoes avaliacoes,
     IArmazenamentoArquivos armazenamento,
     IMotorDeLayout motor,
@@ -35,8 +36,10 @@ public sealed class TemplateService(
             new FiltroDeTemplates(filtro.Tipo, filtro.Situacao, filtro.QtdAlternativas, filtro.QtdQuestoes),
             ct);
 
+        var comDesenho = await desenhos.ComDesenhoAsync([.. pagina.Itens.Select(i => i.Template.Id)], ct);
+
         return new ResultadoPaginado<TemplateResumoResponse>(
-            [.. pagina.Itens.Select(i => i.Template.ToResumoResponse(i.VersaoPublicada))],
+            [.. pagina.Itens.Select(i => i.Template.ToResumoResponse(i.VersaoPublicada, comDesenho.Contains(i.Template.Id)))],
             pagina.Total, filtro.Pagina, filtro.Tamanho);
     }
 
@@ -47,13 +50,15 @@ public sealed class TemplateService(
     {
         acesso.ExigirEscrita();
         var template = TemplateFactory.Create(request);
+        template.ConfigurarCartao(
+            Origem(request) ?? OrigemDoMaster.Arquivo, request.QtdFlags, request.QtdCodigoDeficiencia, emUso: false);
         await ExigirCodigoLivreAsync(template.CodigoQr, null, ct);
 
         templates.Adicionar(template);
         await unidadeDeTrabalho.SalvarAsync(ct);
         await acesso.AuditarAsync(TiposAuditoria.Criacao, $"template {template.CodigoQr}", ct);
 
-        return template.ToResponse(false, null, 0, RegrasPosicao.Padroes(null));
+        return template.ToResponse(false, null, 0, RegrasPosicao.Padroes(null), temDesenho: false);
     }
 
     public async Task<TemplateResponse> AtualizarAsync(Guid id, SalvarTemplateRequest request, CancellationToken ct)
@@ -65,6 +70,9 @@ public sealed class TemplateService(
         template.Atualizar(
             request.Tipo!.Value, request.CodigoQr!.Value, request.Nome!, request.QtdQuestoes!.Value,
             request.QtdAlternativas!.Value, request.VersaoTxt, emUso);
+        // Origem omitida mantém a atual; o master e o desenho ficam guardados ao trocar.
+        template.ConfigurarCartao(
+            Origem(request) ?? template.OrigemMaster, request.QtdFlags, request.QtdCodigoDeficiencia, emUso);
         await ExigirCodigoLivreAsync(template.CodigoQr, template.Id, ct);
         foreach (var layout in await layouts.ListarAsync(template.Id, ct))
         {
@@ -84,6 +92,7 @@ public sealed class TemplateService(
     {
         var template = await acesso.ObterAsync(id, ct);
         acesso.ExigirEscrita();
+        template.ExigirOrigem(OrigemDoMaster.Arquivo);
         template.ExigirTrocaDeMaster(await avaliacoes.TemplateEmUsoAsync(template.Id, ct));
 
         using var memoria = new MemoryStream();
@@ -153,15 +162,19 @@ public sealed class TemplateService(
     private async Task<TemplateResponse> DetalharAsync(Template template, CancellationToken ct)
     {
         var publicado = await layouts.PublicadaAsync(template.Id, ct);
-        var referencia = publicado ?? await layouts.DeReferenciaAsync(template.Id, ct);
+        var referencia = publicado ?? await layouts.DeReferenciaAsync(template.Id, template.OrigemMaster, ct);
         var gravadas = await posicoes.ListarAsync(template.Id, ct);
         var calibracao = await calibracoes.AtualAsync(template.Id, ct);
         var emUso = await avaliacoes.TemplateEmUsoAsync(template.Id, ct);
+        var temDesenho = (await desenhos.ComDesenhoAsync([template.Id], ct)).Contains(template.Id);
 
         return template.ToResponse(
             emUso, publicado, calibracao?.Versao ?? 0,
-            RegrasPosicao.Completar(gravadas.Select(p => p.Valor), referencia?.Qr));
+            RegrasPosicao.Completar(gravadas.Select(p => p.Valor), referencia?.Qr), temDesenho);
     }
+
+    private static OrigemDoMaster? Origem(SalvarTemplateRequest request)
+        => request.OrigemMaster is { } origem ? Enum.Parse<OrigemDoMaster>(origem) : null;
 
     private async Task ExigirCodigoLivreAsync(int codigoQr, long? ignorarId, CancellationToken ct)
     {

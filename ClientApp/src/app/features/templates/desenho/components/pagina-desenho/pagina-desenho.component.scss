@@ -1,0 +1,129 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.mesa {
+  height: 100%;
+  overflow: auto;
+  background: var(--editor-mesa);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.quadro {
+  display: grid;
+  grid-template-columns: var(--editor-regua) max-content;
+  grid-template-rows: var(--editor-regua) max-content;
+  width: max-content;
+  margin: 0 auto;
+  padding: 0 1rem 1rem 0;
+}
+.canto,
+.topo,
+.lado {
+  position: sticky;
+  z-index: 1;
+}
+.canto {
+  top: 0;
+  left: 0;
+  z-index: 2;
+  background: var(--surface-subtle);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  text-align: center;
+}
+.topo {
+  top: 0;
+}
+.lado {
+  left: 0;
+}
+.papel {
+  display: block;
+  user-select: none;
+  touch-action: none;
+  font-family: 'DejaVu Sans', Verdana, sans-serif;
+}
+.fundo {
+  fill: var(--editor-papel);
+}
+.elemento {
+  cursor: move;
+  outline: none;
+}
+.elemento:focus-visible .alvo {
+  stroke: var(--editor-selecao);
+  stroke-width: 8;
+}
+.alvo {
+  fill: transparent;
+}
+.alvo.vazado {
+  fill: none;
+  pointer-events: stroke;
+  stroke: transparent;
+  stroke-width: 48;
+}
+.traco {
+  fill: var(--editor-tinta);
+}
+.cinza {
+  fill: var(--editor-tinta-cinza);
+}
+.regiao {
+  fill: var(--editor-regiao);
+  stroke: var(--editor-guia);
+  stroke-width: 3;
+  stroke-dasharray: 16 12;
+}
+.logo {
+  fill: var(--editor-mesa);
+}
+.bolha {
+  fill: none;
+  stroke: var(--editor-tinta);
+}
+text {
+  dominant-baseline: central;
+}
+.impresso {
+  fill: var(--editor-tinta);
+}
+.na-bolha {
+  fill: var(--editor-letra-na-bolha);
+}
+.guia {
+  fill: var(--editor-guia);
+}
+.com-problema .alvo {
+  stroke: var(--editor-problema);
+  stroke-width: 8;
+  stroke-dasharray: 24 14;
+}
+.contorno {
+  fill: none;
+  stroke: var(--editor-selecao);
+  stroke-width: 5;
+  pointer-events: none;
+}
+.alca {
+  fill: var(--editor-papel);
+  stroke: var(--editor-selecao);
+  stroke-width: 5;
+}
+.alca-n,
+.alca-s {
+  cursor: ns-resize;
+}
+.alca-e,
+.alca-w {
+  cursor: ew-resize;
+}
+.alca-nw,
+.alca-se {
+  cursor: nwse-resize;
+}
+.alca-ne,
+.alca-sw {
+  cursor: nesw-resize;
+}

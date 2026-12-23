@@ -2,6 +2,7 @@
  * Templates de cartão (contrato 3.2, itens 18 a 35). Extração, prévia e master são
  * fictícios: as bolhas saem de uma grade calculada e o PNG é gerado aqui, sem canvas.
  * Quem escreve é AdminCliente ou acima, sem escopo de unidade (contrato 8.2, item 5).
+ * O desenho de layout fica em `desenhos.mock.ts`.
  *
  * Atalhos para demonstrar erros da extração:
  * - `minimoAlternativas` acima das alternativas do cadastro: a extração falha;
@@ -19,6 +20,8 @@ import {
   TipoTemplate,
   VERSOES_TXT,
 } from '@features/templates/models/templates.model';
+import { DocumentoDesenho, PerfilDoDesenho } from '@features/templates/models/desenho.model';
+import { impedePublicar } from '@features/templates/utils/avisos';
 import { duplicado, invalido, MockErro, naoEncontrado, negado } from '../mock-erro';
 import { IDS } from '../mock-dados';
 import {
@@ -34,20 +37,36 @@ import {
   por,
   RotaPiloto,
 } from './apoio-mock';
+import { desenharDesenho } from './desenho-png.mock';
+import { perfilDaVersao, perfilEfetivo } from './perfil.mock';
+import { Tela } from './png.mock';
 import { DATA_PILOTO, IDS_PILOTO, TENANT_PILOTO } from './base';
 import { criarJob } from './jobs.mock';
 
 export type TemplateMock = TemplateDetalhe & {
   clienteId: string;
   /** Sem `dataUrl`, o `GET .../master` gera a imagem. */
-  master?: { largura: number; altura: number; dataUrl?: string } | null;
+  master?: {
+    largura: number;
+    altura: number;
+    dataUrl?: string;
+    /** Master desenhado: foto do documento publicado. */
+    desenho?: FotoDoDesenho;
+  } | null;
   calibracao?: CalibracaoValores;
 };
+
+export interface FotoDoDesenho {
+  documento: DocumentoDesenho;
+  perfil: PerfilDoDesenho;
+}
 
 export type LayoutMock = LayoutDetalhe & {
   templateId: string;
   criadoEm: string;
   jobId: string | null;
+  /** Versões de origem `Desenho`. */
+  desenho?: FotoDoDesenho;
 };
 
 export interface EstadoTemplates {
@@ -55,8 +74,8 @@ export interface EstadoTemplates {
   layouts: LayoutMock[];
 }
 
-const LARGURA_MASTER = 2480;
-const ALTURA_MASTER = 3508;
+export const LARGURA_MASTER = 2480;
+export const ALTURA_MASTER = 3508;
 const QR_PADRAO: Regiao = { x: 100, y: 100, largura: 540, altura: 540 };
 const LIMITE_MASTER = 20 * 1024 * 1024;
 /** Acima disto o upload não é guardado, para caber no `localStorage`. */
@@ -91,7 +110,7 @@ interface GradeMock {
   numeros: { x: number; y: number; numero: number }[];
 }
 
-const linhasPorColuna = (questoes: number) => Math.ceil(questoes / (questoes > 26 ? 2 : 1));
+export const linhasPorColuna = (questoes: number) => Math.ceil(questoes / (questoes > 26 ? 2 : 1));
 
 export function gradeDoLayout(questoes: number, alternativas: number): GradeMock {
   const linhas = linhasPorColuna(questoes);
@@ -111,79 +130,6 @@ export function gradeDoLayout(questoes: number, alternativas: number): GradeMock
   return grade;
 }
 
-/* ---------- PNG em tons de cinza, com deflate sem compressão ---------- */
-
-const TABELA_CRC = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-
-function crc32(bytes: Uint8Array): number {
-  let c = 0xffffffff;
-  for (let i = 0; i < bytes.length; i++) c = TABELA_CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-function bloco(tipo: string, dados: Uint8Array): Uint8Array {
-  const saida = new Uint8Array(dados.length + 12);
-  const visao = new DataView(saida.buffer);
-  visao.setUint32(0, dados.length);
-  for (let i = 0; i < 4; i++) saida[4 + i] = tipo.charCodeAt(i);
-  saida.set(dados, 8);
-  visao.setUint32(8 + dados.length, crc32(saida.subarray(4, 8 + dados.length)));
-  return saida;
-}
-
-function zlibSemCompressao(dados: Uint8Array): Uint8Array {
-  const partes = Math.ceil(dados.length / 0xffff);
-  const saida = new Uint8Array(dados.length + partes * 5 + 6);
-  saida.set([0x78, 0x01]);
-  let posicao = 2;
-  for (let i = 0; i < partes; i++) {
-    const parte = dados.subarray(i * 0xffff, (i + 1) * 0xffff);
-    const n = parte.length;
-    saida.set([i === partes - 1 ? 1 : 0, n & 0xff, n >> 8, ~n & 0xff, (~n >> 8) & 0xff], posicao);
-    saida.set(parte, posicao + 5);
-    posicao += 5 + n;
-  }
-  let a = 1;
-  let b = 0;
-  for (let i = 0; i < dados.length; i++) {
-    a = (a + dados[i]) % 65521;
-    b = (b + a) % 65521;
-  }
-  new DataView(saida.buffer).setUint32(posicao, ((b << 16) | a) >>> 0);
-  return saida;
-}
-
-function png(largura: number, altura: number, pixels: Uint8Array): Uint8Array<ArrayBuffer> {
-  const linhas = new Uint8Array((largura + 1) * altura);
-  for (let y = 0; y < altura; y++) {
-    linhas.set(pixels.subarray(y * largura, (y + 1) * largura), y * (largura + 1) + 1);
-  }
-  const cabecalho = new Uint8Array(13);
-  const visao = new DataView(cabecalho.buffer);
-  visao.setUint32(0, largura);
-  visao.setUint32(4, altura);
-  cabecalho.set([8, 0, 0, 0, 0], 8);
-  const partes = [
-    new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
-    bloco('IHDR', cabecalho),
-    bloco('IDAT', zlibSemCompressao(linhas)),
-    bloco('IEND', new Uint8Array()),
-  ];
-  const saida = new Uint8Array(partes.reduce((soma, p) => soma + p.length, 0));
-  partes.reduce((posicao, p) => {
-    saida.set(p, posicao);
-    return posicao + p.length;
-  }, 0);
-  return saida;
-}
-
-/* Algarismos 3x5, um bit por ponto, de cima para baixo. */
-const ALGARISMOS = [31599, 11415, 29671, 29647, 23497, 31183, 31215, 29257, 31727, 31695];
-
 /** Desenha o cartão fictício em 1240 px (metade do master). */
 function desenharCartao(
   questoes: number,
@@ -191,56 +137,22 @@ function desenharCartao(
   qr: Regiao,
   destacarQr: boolean,
 ): Uint8Array<ArrayBuffer> {
-  const largura = LARGURA_MASTER / 2;
-  const altura = ALTURA_MASTER / 2;
-  const pixels = new Uint8Array(largura * altura).fill(255);
-  const retangulo = (x: number, y: number, w: number, h: number, tom: number) => {
-    for (let j = Math.max(0, y); j < Math.min(altura, y + h); j++) {
-      pixels.fill(tom, j * largura + Math.max(0, x), j * largura + Math.min(largura, x + w));
-    }
-  };
+  const tela = new Tela(LARGURA_MASTER / 2, ALTURA_MASTER / 2);
   for (const [x, y] of [
     [20, 20],
-    [largura - 50, 20],
-    [20, altura - 50],
-    [largura - 50, altura - 50],
+    [tela.largura - 50, 20],
+    [20, tela.altura - 50],
+    [tela.largura - 50, tela.altura - 50],
   ]) {
-    retangulo(x, y, 30, 30, 0);
+    tela.retangulo(x, y, 30, 30, 0);
   }
-  const q = {
-    x: qr.x >> 1,
-    y: qr.y >> 1,
-    w: qr.largura >> 1,
-    h: qr.altura >> 1,
-  };
-  retangulo(q.x, q.y, q.w, q.h, destacarQr ? 90 : 200);
-  retangulo(q.x + 6, q.y + 6, q.w - 12, q.h - 12, destacarQr ? 225 : 240);
+  const q = { x: qr.x >> 1, y: qr.y >> 1, w: qr.largura >> 1, h: qr.altura >> 1 };
+  tela.retangulo(q.x, q.y, q.w, q.h, destacarQr ? 90 : 200);
+  tela.retangulo(q.x + 6, q.y + 6, q.w - 12, q.h - 12, destacarQr ? 225 : 240);
   const grade = gradeDoLayout(questoes, alternativas);
-  for (const { x, y, raio } of grade.bolhas) {
-    const r = raio >> 1;
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        const d = Math.hypot(dx, dy);
-        if (d <= r && d > r - 2) retangulo((x >> 1) + dx, (y >> 1) + dy, 1, 1, 40);
-      }
-    }
-  }
-  for (const { x, y, numero } of grade.numeros) {
-    [...String(numero)].forEach((algarismo, i) => {
-      for (let bit = 0; bit < 15; bit++) {
-        if ((ALGARISMOS[Number(algarismo)] >> (14 - bit)) & 1) {
-          retangulo(
-            (x >> 1) + i * 12 + (bit % 3) * 3,
-            (y >> 1) - 7 + Math.floor(bit / 3) * 3,
-            3,
-            3,
-            0,
-          );
-        }
-      }
-    });
-  }
-  return png(largura, altura, pixels);
+  for (const { x, y, raio } of grade.bolhas) tela.anel(x >> 1, y >> 1, raio >> 1, 2, 40);
+  for (const { x, y, numero } of grade.numeros) tela.numero(numero, x >> 1, (y >> 1) - 7, 3);
+  return tela.png();
 }
 
 /** Largura e altura do IHDR; `null` se o conteúdo não é PNG. */
@@ -310,7 +222,15 @@ const CONJUNTO_DO_CLIENTE: Record<string, ConjuntoCargaInicial> = {
   [IDS.meriti]: 'sjm',
 };
 
-const posicoesPadrao = (qr: Regiao): Posicao[] => [
+/** Cadastro de um template com master enviado por arquivo. */
+const SEM_DESENHO = {
+  origemMaster: 'Arquivo',
+  temDesenho: false,
+  qtdFlags: null,
+  qtdCodigoDeficiencia: null,
+} as const;
+
+export const posicoesPadrao = (qr: Regiao): Posicao[] => [
   { campo: 'Qr', ...qr },
   { campo: 'Nome', x: 700, y: 180, largura: 1600, altura: 70, tamanhoFonte: 11 },
   { campo: 'Matricula', x: 700, y: 270, largura: 700, altura: 60, tamanhoFonte: 11 },
@@ -318,7 +238,7 @@ const posicoesPadrao = (qr: Regiao): Posicao[] => [
   { campo: 'Unidade', x: 700, y: 430, largura: 1600, altura: 60, tamanhoFonte: 11 },
 ];
 
-const layoutNovo = (
+export const layoutNovo = (
   template: Pick<TemplateMock, 'id' | 'qtdQuestoes' | 'qtdAlternativas'>,
   dados: Pick<LayoutMock, 'id' | 'versao' | 'situacao' | 'origem' | 'motivo'> & Partial<LayoutMock>,
 ): LayoutMock => ({
@@ -336,11 +256,15 @@ const layoutNovo = (
   divergencias: [],
   qr: { ...QR_PADRAO },
   publicadoEm: null,
+  avisos: [],
+  importado: false,
+  posicoes: null,
   ...dados,
 });
 
 function semear(): EstadoTemplates {
   const objetiva44: TemplateMock = {
+    ...SEM_DESENHO,
     clienteId: TENANT_PILOTO,
     id: IDS_PILOTO.template44,
     tipo: 'Prova',
@@ -363,6 +287,7 @@ function semear(): EstadoTemplates {
     templates: [
       objetiva44,
       {
+        ...SEM_DESENHO,
         clienteId: TENANT_PILOTO,
         id: '0193f5a0-0000-7000-a000-000000002002',
         tipo: 'Prova',
@@ -370,6 +295,28 @@ function semear(): EstadoTemplates {
         nome: 'Objetiva 20 (A–E)',
         qtdQuestoes: 20,
         qtdAlternativas: 5,
+        versaoTxt: null,
+        situacao: 'Rascunho',
+        temMaster: false,
+        master: null,
+        emUso: false,
+        layoutPublicado: null,
+        calibracaoVersao: 0,
+        posicoes: posicoesPadrao(QR_PADRAO),
+        criadoEm: DATA_PILOTO,
+        atualizadoEm: DATA_PILOTO,
+      },
+      {
+        ...SEM_DESENHO,
+        origemMaster: 'Desenho',
+        qtdCodigoDeficiencia: 0,
+        clienteId: TENANT_PILOTO,
+        id: IDS_PILOTO.templateDesenhado,
+        tipo: 'Prova',
+        codigoQr: 70,
+        nome: 'Cartão desenhado (demonstração)',
+        qtdQuestoes: 40,
+        qtdAlternativas: 4,
         versaoTxt: null,
         situacao: 'Rascunho',
         temMaster: false,
@@ -399,19 +346,19 @@ function semear(): EstadoTemplates {
 
 type Pedido = PedidoPiloto<EstadoTemplates>;
 
-function escrever(p: Pedido): void {
+export function escrever(p: PedidoPiloto<unknown>): void {
   if (p.ator.unidadeId) throw negado();
 }
 
-function doTenant(p: Pedido): TemplateMock {
+export function doTenant(p: Pedido, id = p.ids[0]): TemplateMock {
   const achado = p.estado.templates.find(
-    (t) => t.id === p.ids[0] && t.clienteId === p.ator.clienteId,
+    (t) => t.id === id && t.clienteId === p.ator.clienteId,
   );
   if (!achado) throw naoEncontrado();
   return achado;
 }
 
-const layoutsDe = (p: Pedido, template: TemplateMock) =>
+export const layoutsDe = (p: Pedido, template: TemplateMock) =>
   p.estado.layouts.filter((l) => l.templateId === template.id).sort((a, b) => b.versao - a.versao);
 
 function layoutDe(p: Pedido, template: TemplateMock): LayoutMock {
@@ -428,6 +375,7 @@ function publicar({
 }: TemplateMock): TemplateDetalhe {
   // Estado salvo antes destes campos não os tem.
   return {
+    ...SEM_DESENHO,
     ...template,
     criadoEm: template.criadoEm ?? DATA_PILOTO,
     atualizadoEm: template.atualizadoEm ?? DATA_PILOTO,
@@ -438,8 +386,14 @@ const publicarLayout = ({
   templateId: _t,
   criadoEm: _c,
   jobId: _j,
+  desenho: _d,
   ...layout
-}: LayoutMock): LayoutDetalhe => layout;
+}: LayoutMock): LayoutDetalhe => ({
+  ...layout,
+  avisos: layout.avisos ?? [],
+  importado: layout.importado ?? false,
+  posicoes: layout.posicoes ?? null,
+});
 
 const inteiroEntre = (v: unknown, minimo: number, maximo: number): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= minimo && v <= maximo;
@@ -460,6 +414,30 @@ function validarTemplate(p: Pedido, corpo: TemplatePayload, id: string | null): 
     !corpo.versaoTxt || VERSOES_TXT.includes(corpo.versaoTxt),
     'Versão do .txt desconhecida.',
   );
+  const perfil = perfilDaVersao(corpo.versaoTxt ?? null);
+  const semValor = (v: unknown) => v === undefined || v === null;
+  exigir(
+    'qtdFlags',
+    semValor(corpo.qtdFlags) || (!!perfil && inteiroEntre(corpo.qtdFlags, 0, 8)),
+    perfil ? 'Use um número de 0 a 8.' : 'Esta versão do .txt não aceita a quantidade.',
+  );
+  exigir(
+    'qtdCodigoDeficiencia',
+    semValor(corpo.qtdCodigoDeficiencia) ||
+      (!!perfil &&
+        inteiroEntre(corpo.qtdCodigoDeficiencia, 0, 12) &&
+        corpo.qtdCodigoDeficiencia % perfil.porLinha === 0),
+    perfil
+      ? `Use de 0 a 12, em linhas de ${perfil.porLinha}.`
+      : 'Esta versão do .txt não aceita a quantidade.',
+  );
+  exigir(
+    'origemMaster',
+    corpo.origemMaster === undefined ||
+      corpo.origemMaster === 'Arquivo' ||
+      (corpo.origemMaster === 'Desenho' && corpo.tipo === 'Prova' && !!perfil),
+    'O desenho vale para templates de prova com .txt de 1.0 a 1.4.',
+  );
   if (Object.keys(erros).length) throw invalido(erros);
   if (
     p.estado.templates.some(
@@ -475,12 +453,66 @@ function validarTemplate(p: Pedido, corpo: TemplatePayload, id: string | null): 
     qtdQuestoes: corpo.qtdQuestoes,
     qtdAlternativas: corpo.qtdAlternativas,
     versaoTxt: corpo.versaoTxt ?? null,
+    origemMaster: corpo.origemMaster,
+    qtdFlags: corpo.qtdFlags ?? null,
+    qtdCodigoDeficiencia: corpo.qtdCodigoDeficiencia ?? null,
   };
+}
+
+/** Regras de `Template.ConfigurarCartao` (data-model.md, `template`). */
+function configurarCartao(
+  template: TemplateMock,
+  payload: TemplatePayload,
+  travado: boolean,
+): Pick<TemplateMock, 'origemMaster' | 'qtdFlags' | 'qtdCodigoDeficiencia'> {
+  const origemMaster = payload.origemMaster ?? template.origemMaster ?? 'Arquivo';
+  if (template.emUso && origemMaster !== (template.origemMaster ?? 'Arquivo')) {
+    throw estadoInvalido('Template em uso não muda a origem do master.');
+  }
+  if (origemMaster === 'Desenho' && (payload.tipo !== 'Prova' || !perfilDaVersao(payload.versaoTxt ?? null))) {
+    throw invalido({
+      origemMaster: ['O desenho vale para templates de prova com .txt de 1.0 a 1.4.'],
+    });
+  }
+  const flags = payload.qtdFlags ?? null;
+  const codigo = payload.qtdCodigoDeficiencia ?? null;
+  if (!travado) {
+    return {
+      origemMaster,
+      qtdFlags: flags,
+      qtdCodigoDeficiencia: origemMaster === 'Desenho' ? (codigo ?? 0) : codigo,
+    };
+  }
+  const antes = perfilEfetivo(template.versaoTxt, template.qtdFlags, template.qtdCodigoDeficiencia);
+  const depois = perfilEfetivo(
+    template.versaoTxt,
+    flags ?? template.qtdFlags,
+    codigo ?? template.qtdCodigoDeficiencia,
+  );
+  if (
+    antes.flags.length !== depois.flags.length ||
+    antes.letrasCodigo.length !== depois.letrasCodigo.length
+  ) {
+    throw estadoInvalido('Depois de publicado ou em uso, as quantidades não mudam.');
+  }
+  return {
+    origemMaster,
+    qtdFlags: template.qtdFlags,
+    qtdCodigoDeficiencia: template.qtdCodigoDeficiencia,
+  };
+}
+
+/** Upload, extração e posições manuais só valem para master enviado por arquivo. */
+function exigirArquivo(template: TemplateMock): void {
+  if (template.origemMaster === 'Desenho') {
+    throw estadoInvalido('O cartão deste template é desenhado no sistema.');
+  }
 }
 
 function enviarMaster(p: Pedido) {
   escrever(p);
   const template = doTenant(p);
+  exigirArquivo(template);
   const arquivo: ArquivoEnviadoMock | undefined = (p.corpo as CorpoMultipart).arquivo;
   if (!arquivo) throw invalido({ arquivo: ['Envie o PNG do master.'] });
   if (template.emUso && template.temMaster) {
@@ -516,6 +548,7 @@ function enviarMaster(p: Pedido) {
 function extrair(p: Pedido) {
   escrever(p);
   const template = doTenant(p);
+  exigirArquivo(template);
   const corpo = p.corpo ?? {};
   const motivo = String(corpo.motivo ?? '').trim();
   if (motivo.length < 3 || motivo.length > 300) {
@@ -603,6 +636,7 @@ const sobrepoe = (a: Regiao, b: BolhaMock) =>
 function gravarPosicoes(p: Pedido) {
   escrever(p);
   const template = doTenant(p);
+  exigirArquivo(template);
   const enviadas: Posicao[] = p.corpo?.posicoes ?? [];
   const publicado = layoutsDe(p, template).find((l) => l.situacao === 'Publicada');
   const altura = publicado?.altura ?? template.master?.altura ?? ALTURA_MASTER;
@@ -655,6 +689,7 @@ function cargaInicial(p: Pedido) {
     const temMaster = !semMaster.includes(m.codigoQr);
     const layoutId = novoId();
     const template: TemplateMock = {
+      ...SEM_DESENHO,
       ...m,
       clienteId: p.ator.clienteId,
       id: novoId(),
@@ -751,7 +786,9 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
         escrever(p);
         const payload = validarTemplate(p, p.corpo, null);
         const template: TemplateMock = {
+          ...SEM_DESENHO,
           ...payload,
+          ...configurarCartao({ ...SEM_DESENHO } as unknown as TemplateMock, payload, false),
           versaoTxt: payload.versaoTxt ?? null,
           clienteId: p.ator.clienteId,
           id: novoId(),
@@ -782,16 +819,20 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
       if (travado && mudou) {
         throw estadoInvalido('Depois de publicado ou em uso, só o nome pode mudar.');
       }
-      Object.assign(template, payload, { atualizadoEm: agora() });
+      const cartao = configurarCartao(template, payload, travado);
+      Object.assign(template, payload, cartao, { atualizadoEm: agora() });
       return publicar(template);
     }),
     rota('PUT', /^\/templates\/([^/]+)\/master$/, (p) => enviarMaster(p)),
     rota('GET', /^\/templates\/([^/]+)\/master$/, (p) => {
       const template = doTenant(p);
       if (!template.temMaster) throw naoEncontrado();
-      const conteudo = template.master?.dataUrl
-        ? doDataUrl(template.master.dataUrl)
-        : desenharCartao(template.qtdQuestoes, template.qtdAlternativas, QR_PADRAO, false);
+      const { dataUrl, desenho } = template.master ?? {};
+      const conteudo = dataUrl
+        ? doDataUrl(dataUrl)
+        : desenho
+          ? desenharDesenho(desenho.documento, desenho.perfil)
+          : desenharCartao(template.qtdQuestoes, template.qtdAlternativas, QR_PADRAO, false);
       return new ArquivoResposta(conteudo, 'image/png');
     }),
     rota('POST', /^\/templates\/([^/]+)\/layouts$/, (p) => extrair(p), 202),
@@ -804,6 +845,7 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
         consistente: l.consistente,
         motivo: l.motivo,
         criadoEm: l.criadoEm ?? DATA_PILOTO,
+        bloqueios: impedePublicar(l.avisos ?? []) ? ['alinhamento-fraco'] : [],
       })),
     ),
     rota('GET', /^\/templates\/([^/]+)\/layouts\/(\d+)$/, (p) =>
@@ -815,7 +857,9 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
         throw estadoInvalido('Este layout não tem pré-visualização.');
       }
       return new ArquivoResposta(
-        desenharCartao(layout.qtdQuestoes, layout.qtdAlternativas, layout.qr, true),
+        layout.desenho
+          ? desenharDesenho(layout.desenho.documento, layout.desenho.perfil, { destacar: true })
+          : desenharCartao(layout.qtdQuestoes, layout.qtdAlternativas, layout.qr, true),
         'image/png',
       );
     }),
@@ -825,6 +869,22 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
       const layout = layoutDe(p, template);
       if (layout.situacao !== 'Rascunho' || !layout.consistente) {
         throw estadoInvalido('Só um rascunho consistente pode ser publicado.');
+      }
+      if (layout.desenho) {
+        if (template.origemMaster !== 'Desenho') {
+          throw estadoInvalido('A origem do master deste template voltou a ser arquivo.');
+        }
+        if (template.emUso) throw estadoInvalido('Template em uso não troca o master.');
+        if (impedePublicar(layout.avisos ?? [])) {
+          throw new MockErro(
+            409,
+            'alinhamento-fraco',
+            'O cartão tem pouca estrutura para o alinhamento da leitura.',
+          );
+        }
+        template.temMaster = true;
+        template.master = { largura: layout.largura, altura: layout.altura, desenho: layout.desenho };
+        template.posicoes = layout.posicoes!;
       }
       for (const anterior of layoutsDe(p, template)) {
         if (anterior.situacao === 'Publicada') anterior.situacao = 'Arquivada';

@@ -57,6 +57,23 @@ public sealed class CargaInicialTestes(ApiFixture api) : TesteDeTemplates(api)
         Assert.Equal(Embutido.ReferenciaPng, carregado.ReferenciaPng);
     }
 
+    [Fact]
+    public async Task Master_enviado_depois_da_carga_sem_master_aparece_na_previa()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(await M.AdminEmpresaEmAsync(M.X, M.A1.Id));
+        await http.Enviar("POST", "/templates/carga-inicial", new { conjunto = "semed-manaus" }).Json(200);
+        var id = (await http.Enviar("GET", "/templates?tamanho=100").Json(200)).Em("itens").EnumerateArray()
+            .Single(t => t.Em("codigoQr").GetInt32() == 32).Texto("id");
+        var previa = $"/templates/{id}/layouts/1/previa";
+        // Sobre a referência, e guardada.
+        Assert.False(await TemMarcaAsync(http, previa));
+
+        await http.Enviar("PUT", $"/templates/{id}/master", Png(MasterMarcado())).Json(200);
+
+        Assert.True(await TemMarcaAsync(http, previa));
+    }
+
     [Theory]
     [InlineData("seduc-pa", 4)]
     [InlineData("saquarema", 4)]

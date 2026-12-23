@@ -1,8 +1,11 @@
 using SkiaSharp;
 
-namespace SistemaCorrecao.Avaliacoes.Infra.Documentos;
+namespace SistemaCorrecao.Comum.Fontes;
 
-/// <summary>Fontes dos documentos: as DejaVu da imagem Docker (ou da distribuição), embutidas no PDF.</summary>
+/// <summary>
+/// Fontes dos documentos e do cartão desenhado: as DejaVu da imagem Docker (ou da distribuição). Código comum incluído
+/// por link nos projetos <c>Infra</c> que desenham com SkiaSharp (cada um compila a própria cópia).
+/// </summary>
 internal static class FontesDejaVu
 {
     private static readonly string[] Pastas =

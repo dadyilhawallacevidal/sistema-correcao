@@ -1,0 +1,12 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+/* Sem avisos, não ocupa uma linha da grade do editor. */
+:host:empty {
+  display: none;
+}
+app-aviso {
+  margin-bottom: 0;
+}

@@ -22,5 +22,10 @@ public sealed class RotasTemplates : CoberturaDeRotas
         "POST templates/{id}/ativar",
         "POST templates/{id}/arquivar",
         "POST templates/carga-inicial",
+        "GET templates/{id}/desenho",
+        "PUT templates/{id}/desenho",
+        "GET templates/{id}/desenho/previa",
+        "POST templates/{id}/desenho/renderizar",
+        "POST templates/{id}/desenho/importar-de/{origemTemplateId}",
     ];
 }

@@ -81,6 +81,8 @@ export class DynamicFormComponent {
   readonly formulario = input.required<FormGroup>();
   readonly campos = input.required<CampoConfig[]>();
   readonly colunas = input<1 | 2>(2);
+  /** Antecede os ids, quando a tela tem mais de um formulário com os mesmos campos. */
+  readonly prefixo = input('');
 
   constructor() {
     acompanharFormulario(() => this.formulario());
@@ -95,6 +97,6 @@ export class DynamicFormComponent {
   }
 
   protected idDe(campo: CampoConfig): string {
-    return 'campo-' + campo.nome.replaceAll('.', '-');
+    return this.prefixo() + 'campo-' + campo.nome.replaceAll('.', '-');
   }
 }

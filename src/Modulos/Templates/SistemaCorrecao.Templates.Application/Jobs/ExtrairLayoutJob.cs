@@ -57,7 +57,9 @@ public sealed class ExtrairLayoutJob(
                     template.QtdAlternativas,
                     layout.Qr,
                     parametros.MinimoAlternativas,
-                    parametros.MinimoLinhasPorColuna));
+                    parametros.MinimoLinhasPorColuna,
+                    template.QtdFlags,
+                    template.QtdCodigoDeficiencia));
         }
         catch (FalhaPermanenteException erro)
         {

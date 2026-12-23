@@ -2,6 +2,8 @@ import { Component, computed, input } from '@angular/core';
 import { AvisoComponent } from '@shared/components/aviso';
 import { Marcacao, VisualizadorImagemComponent } from '@shared/components/visualizador-imagem';
 import { LayoutDetalhe, Posicao } from '../../models/templates.model';
+import { impedePublicar } from '../../utils/avisos';
+import { ROTULO_ORIGEM } from '../../utils/rotulos';
 
 const ROTULO_CAMPO = {
   Qr: 'QR',
@@ -12,8 +14,9 @@ const ROTULO_CAMPO = {
 };
 
 /**
- * A imagem com as bolhas vem do servidor (`.../previa`); por cima vão a região do
- * QR do JSON do layout e as posições de impressão do template.
+ * A imagem com as bolhas vem do servidor (`.../previa`); por cima vão a região do QR do
+ * JSON do layout e as posições de impressão: as da própria versão, quando desenhada, ou as
+ * do template.
  */
 @Component({
   selector: 'app-previa-layout',
@@ -22,6 +25,14 @@ const ROTULO_CAMPO = {
   styles: `
     :host {
       display: block;
+    }
+    .selos {
+      display: flex;
+      gap: 0.5rem;
+    }
+    app-aviso {
+      display: block;
+      margin-bottom: 0.5rem;
     }
     dl {
       display: grid;
@@ -44,12 +55,18 @@ export class PreviaLayoutComponent {
   readonly previa = input<Blob | null>(null);
   readonly posicoes = input<Posicao[]>([]);
 
+  protected readonly origens = ROTULO_ORIGEM;
+  protected readonly bloqueio = computed(() => {
+    const d = this.detalhe();
+    return !!d && d.situacao === 'Rascunho' && impedePublicar(d.avisos);
+  });
+
   protected readonly marcacoes = computed<Marcacao[]>(() => {
     const d = this.detalhe();
     if (!d) return [];
     return [
       { id: 'qr', ...d.qr, tipo: 'info', rotulo: 'Região do QR (layout)' },
-      ...this.posicoes()
+      ...(d.posicoes ?? this.posicoes())
         .filter((p) => p.campo !== 'Qr')
         .map(({ campo, x, y, largura, altura }) => ({
           id: campo,

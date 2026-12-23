@@ -48,6 +48,21 @@
   --layout-content-padding: 1.5rem;
   --layout-content-max: 1480px;
 
+  /* Editor de layout master (`features/templates/desenho/`). */
+  --editor-paleta-w: 11.5rem;
+  --editor-propriedades-w: 17rem;
+  --editor-regua: 1.5rem;
+  --editor-altura: max(28rem, calc(100vh - var(--layout-header-h) - 11rem));
+  --editor-mesa: #dde3ee;
+  --editor-papel: #ffffff;
+  --editor-tinta: #000000;
+  --editor-tinta-cinza: #808080;
+  --editor-letra-na-bolha: #aaaaaa;
+  --editor-guia: #7385a3;
+  --editor-regiao: rgba(13, 99, 153, 0.08);
+  --editor-selecao: #1467d6;
+  --editor-problema: var(--danger);
+
   /* Tema de empresa/cliente. O TemaService sobrescreve em tempo de execução. */
   --brand-primary: #1f3b5a;
   --brand-primary-strong: #2a5079;

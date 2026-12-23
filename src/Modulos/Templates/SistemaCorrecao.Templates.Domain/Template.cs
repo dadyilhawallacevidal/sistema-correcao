@@ -50,6 +50,17 @@ public sealed class Template : EntidadeDeTenant
 
     public bool TemMaster => ArquivoMaster is not null;
 
+    public OrigemDoMaster OrigemMaster { get; private set; } = OrigemDoMaster.Arquivo;
+
+    /// <summary>Flags do cartão; nulo = padrão da <see cref="VersaoTxtEfetiva"/>.</summary>
+    public int? QtdFlags { get; private set; }
+
+    /// <summary>Letras do código de deficiência; nulo = padrão da <see cref="VersaoTxtEfetiva"/>.</summary>
+    public int? QtdCodigoDeficiencia { get; private set; }
+
+    /// <summary>Flags e código efetivos do cartão (versão do <c>.txt</c> com as quantidades do cadastro).</summary>
+    public PerfilDeVersao PerfilEfetivo() => PerfilDeVersao.PerfilEfetivo(VersaoTxtEfetiva, QtdFlags, QtdCodigoDeficiencia);
+
     /// <summary>
     /// O nome é sempre editável; os demais campos, só antes da primeira publicação e sem uso em prova
     /// (contrato, item 21).
@@ -74,6 +85,63 @@ public sealed class Template : EntidadeDeTenant
         QtdQuestoes = qtdQuestoes;
         QtdAlternativas = qtdAlternativas;
         VersaoTxt = versaoTxt;
+    }
+
+    /// <summary>
+    /// Origem do master e quantidades de flags e de letras do código (editor de layout master). Antes da primeira
+    /// publicação e sem uso, o pedido substitui os valores (nulo = padrão da versão, exceto o código de um cartão
+    /// desenhado, que nasce 0). Depois, a quantidade omitida mantém a gravada e um valor efetivo diferente é recusado.
+    /// A origem pode mudar depois de publicado, nunca em uso.
+    /// </summary>
+    public void ConfigurarCartao(OrigemDoMaster origemMaster, int? qtdFlags, int? qtdCodigoDeficiencia, bool emUso)
+    {
+        ValidarCartao(origemMaster, qtdFlags, qtdCodigoDeficiencia);
+        if (origemMaster != OrigemMaster && emUso)
+        {
+            throw Erro.EstadoInvalido("Template em uso não troca a origem do master.");
+        }
+
+        if (PrimeiraPublicacaoEm is null && !emUso)
+        {
+            QtdFlags = qtdFlags;
+            QtdCodigoDeficiencia = qtdCodigoDeficiencia ?? (origemMaster == OrigemDoMaster.Desenho ? 0 : null);
+        }
+        else
+        {
+            var atual = PerfilEfetivo();
+            if ((qtdFlags is { } flags && flags != atual.Flags.Count)
+                || (qtdCodigoDeficiencia is { } codigo && codigo != atual.LetrasCodigo.Length))
+            {
+                throw Erro.EstadoInvalido(
+                    "Depois de publicado ou em uso, as quantidades de flags e de código não mudam.",
+                    "O template já teve um layout publicado ou é usado por uma prova.");
+            }
+        }
+
+        OrigemMaster = origemMaster;
+    }
+
+    /// <summary>A operação só vale para a origem atual do master.</summary>
+    public void ExigirOrigem(OrigemDoMaster origem)
+    {
+        if (OrigemMaster != origem)
+        {
+            throw Erro.EstadoInvalido(OrigemMaster == OrigemDoMaster.Desenho
+                ? "O cartão deste template é desenhado no sistema."
+                : "O cartão deste template é enviado como arquivo.");
+        }
+    }
+
+    private void ValidarCartao(OrigemDoMaster origemMaster, int? qtdFlags, int? qtdCodigoDeficiencia)
+    {
+        var erros = RegrasTemplate
+            .ValidarCartao(Tipo, VersaoTxtEfetiva, origemMaster == OrigemDoMaster.Desenho, qtdFlags, qtdCodigoDeficiencia)
+            .ToDictionary(e => char.ToLowerInvariant(e.Campo[0]) + e.Campo[1..], e => new[] { e.Mensagem });
+
+        if (erros.Count > 0)
+        {
+            throw Erro.Validacao(erros);
+        }
     }
 
     /// <summary>Um template em uso que já tem master não o troca (contrato, item 22).</summary>

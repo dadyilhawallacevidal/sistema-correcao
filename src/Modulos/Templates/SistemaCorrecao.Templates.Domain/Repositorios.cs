@@ -1,5 +1,6 @@
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Compartilhado.Paginacao;
+using SistemaCorrecao.Templates.Domain.Desenho;
 
 namespace SistemaCorrecao.Templates.Domain;
 
@@ -34,8 +35,11 @@ public interface IVersaoLayoutRepositorio
 
     Task<VersaoLayout?> PublicadaAsync(long templateId, CancellationToken ct);
 
-    /// <summary>A publicada ou, sem ela, o rascunho mais novo: a geometria usada para conferir posições.</summary>
-    Task<VersaoLayout?> DeReferenciaAsync(long templateId, CancellationToken ct);
+    /// <summary>
+    /// A publicada ou, sem ela, o rascunho mais novo: a geometria usada para conferir posições. Com o master enviado
+    /// como arquivo, o rascunho desenhado não vale: ele é de outro cartão.
+    /// </summary>
+    Task<VersaoLayout?> DeReferenciaAsync(long templateId, OrigemDoMaster origemDoMaster, CancellationToken ct);
 
     /// <summary>Versão decrescente.</summary>
     Task<IReadOnlyList<VersaoLayout>> ListarAsync(long templateId, CancellationToken ct);
@@ -45,6 +49,17 @@ public interface IVersaoLayoutRepositorio
     Task<bool> ExtracaoEmAndamentoAsync(long templateId, CancellationToken ct);
 
     void Adicionar(VersaoLayout layout);
+}
+
+public interface IDesenhoLayoutRepositorio
+{
+    /// <summary>O desenho do template; nulo quando nunca foi gravado.</summary>
+    Task<DesenhoLayout?> ObterAsync(long templateId, CancellationToken ct);
+
+    /// <summary>Quais dos templates informados têm desenho.</summary>
+    Task<IReadOnlySet<long>> ComDesenhoAsync(IReadOnlyCollection<long> templateIds, CancellationToken ct);
+
+    void Adicionar(DesenhoLayout desenho);
 }
 
 public interface ICalibracaoRepositorio

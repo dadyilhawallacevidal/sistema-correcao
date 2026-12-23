@@ -2,10 +2,25 @@
   <section class="card">
     <div class="card-head">
       <h3>Versão {{ d.versao }}: pré-visualização</h3>
+      <span class="selos">
+        <span class="pill pill-neutral" data-teste="origem">{{ origens[d.origem] }}</span>
+        @if (d.importado) {
+          <span class="pill pill-info" data-teste="importado">Importado</span>
+        }
+      </span>
     </div>
     <div class="card-body">
       @if (d.divergencias.length) {
         <app-aviso tipo="danger">{{ d.divergencias.join(' ') }}</app-aviso>
+      }
+      @if (bloqueio()) {
+        <app-aviso tipo="danger">
+          Esta versão não pode ser publicada: o alinhamento da leitura é fraco. Inclua no desenho
+          uma moldura, uma linha ou um texto e renderize de novo.
+        </app-aviso>
+      }
+      @for (a of d.avisos; track $index) {
+        <app-aviso tipo="warning">{{ a.mensagem }}</app-aviso>
       }
       @if (d.situacao === 'Extraindo') {
         <p class="muted">Extração em andamento.</p>
@@ -27,10 +42,12 @@
             <dt>Código de deficiência</dt>
             <dd>{{ d.qtdCodigoDeficiencia }}</dd>
           </div>
-          <div>
-            <dt>Círculos ignorados</dt>
-            <dd>{{ d.circulosIgnorados }}</dd>
-          </div>
+          @if (d.origem !== 'Desenho') {
+            <div>
+              <dt>Círculos ignorados</dt>
+              <dd>{{ d.circulosIgnorados }}</dd>
+            </div>
+          }
           <div>
             <dt>Master</dt>
             <dd>{{ d.largura }} × {{ d.altura }}</dd>

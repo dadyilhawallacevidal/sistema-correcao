@@ -89,6 +89,24 @@ public abstract class TesteDeTemplates(ApiFixture api) : TesteDeApi(api)
         }
     }
 
+    /// <summary>O master com um bloco preto numa área livre abaixo das questões, para reconhecer sobre o que a prévia sai.</summary>
+    protected static byte[] MasterMarcado(int x = 900, int y = 2850)
+    {
+        using var imagem = Cv2.ImDecode(Master, ImreadModes.Grayscale);
+        Cv2.Rectangle(imagem, new Rect(x, y, 300, 200), Scalar.Black, thickness: -1);
+        Cv2.ImEncode(".png", imagem, out var png);
+        return png;
+    }
+
+    /// <summary>A prévia (metade da escala do master) tem o bloco de <see cref="MasterMarcado"/>.</summary>
+    protected static async Task<bool> TemMarcaAsync(HttpClient http, string rota, int x = 900, int y = 2850)
+    {
+        using var resposta = await http.Enviar("GET", rota);
+        Assert.Equal(200, (int)resposta.StatusCode);
+        using var imagem = Cv2.ImDecode(await resposta.Content.ReadAsByteArrayAsync(Ct), ImreadModes.Grayscale);
+        return imagem.At<byte>((y + 100) / 2, (x + 150) / 2) < 64;
+    }
+
     /// <summary>Baixa um PNG e devolve largura e altura do cabeçalho.</summary>
     protected static async Task<(int Largura, int Altura)> PngAsync(HttpClient http, string rota)
     {

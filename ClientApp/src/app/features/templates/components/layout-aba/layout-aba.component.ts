@@ -22,16 +22,21 @@ import {
   TemplateDetalhe,
 } from '../../models/templates.model';
 import { TemplatesService } from '../../services/templates.service';
+import { DesenhoDoCartaoComponent } from '../desenho-do-cartao/desenho-do-cartao.component';
 import { ExtracaoLayoutComponent } from '../extracao-layout/extracao-layout.component';
 import { MasterEnvioComponent } from '../master-envio/master-envio.component';
 import { PreviaLayoutComponent } from '../previa-layout/previa-layout.component';
 import { VersoesLayoutComponent } from '../versoes-layout/versoes-layout.component';
 
-/** Master, extração (job), versões e prévia do layout de um template. */
+/**
+ * Versões e prévia do layout de um template, com o master e a extração (origem `Arquivo`)
+ * ou o editor (origem `Desenho`), e o job da geração em andamento.
+ */
 @Component({
   selector: 'app-layout-aba',
   imports: [
     AcompanharJobComponent,
+    DesenhoDoCartaoComponent,
     MasterEnvioComponent,
     ExtracaoLayoutComponent,
     VersoesLayoutComponent,
@@ -67,6 +72,7 @@ export class LayoutAbaComponent implements OnInit {
   protected readonly extraindo = computed(
     () => !!this.versoes()?.some((v) => v.situacao === 'Extraindo'),
   );
+  protected readonly desenhado = computed(() => this.template().origemMaster === 'Desenho');
 
   private readonly escolhas = new Subject<number>();
 
@@ -156,10 +162,12 @@ export class LayoutAbaComponent implements OnInit {
     });
   }
 
-  /** Recarregou a página durante uma extração: volta a acompanhar o job. */
+  /** Recarregou a página durante uma extração ou geração: volta a acompanhar o job. */
   private retomar(): void {
+    const origem = this.versoes()?.find((v) => v.situacao === 'Extraindo')?.origem;
+    const tipo = origem === 'Desenho' ? 'RenderizarDesenho' : 'ExtrairLayout';
     this.jobs
-      .listar({ tipo: 'ExtrairLayout', referenciaId: this.template().id, tamanho: 1 })
+      .listar({ tipo, referenciaId: this.template().id, tamanho: 1 })
       .subscribe((pagina) => this.jobId.set(pagina.itens[0]?.id ?? null));
   }
 }

@@ -14,4 +14,12 @@ public enum OrigemLayout
 {
     Extracao,
     CargaInicial,
+    Desenho,
+}
+
+/// <summary>De onde vem o master do template: arquivo enviado ou desenho feito no sistema.</summary>
+public enum OrigemDoMaster
+{
+    Arquivo,
+    Desenho,
 }

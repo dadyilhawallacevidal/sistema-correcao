@@ -1,5 +1,6 @@
 using System.Globalization;
 using SistemaCorrecao.Avaliacoes.Application.Portas;
+using SistemaCorrecao.Comum.Fontes;
 using SistemaCorrecao.Compartilhado.Dominio;
 using SistemaCorrecao.Templates.Contracts;
 using SkiaSharp;

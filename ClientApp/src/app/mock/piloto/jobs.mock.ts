@@ -155,7 +155,10 @@ export const jobsMock: ModuloMock<EstadoJobs> = {
         if (job.estado !== 'Falhou' && !(job.estado === 'Concluido' && job.falhas > 0)) {
           throw estadoInvalido('Não há nada a reprocessar.');
         }
-        if (job.tipo === 'ExtrairLayout' && p.ator.perfil === 'Operador') {
+        if (
+          (job.tipo === 'ExtrairLayout' || job.tipo === 'RenderizarDesenho') &&
+          p.ator.perfil === 'Operador'
+        ) {
           throw new MockErro(403, 'acesso-negado', 'Você não tem permissão para esta ação.');
         }
         Object.assign(job, {

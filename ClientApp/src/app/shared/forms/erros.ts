@@ -20,7 +20,8 @@ const MENSAGENS: Record<string, (p: Record<string, number>) => string> = {
 export function mensagemErro(controle: AbstractControl | null): string {
   if (!controle?.errors || !controle.touched) return '';
   const [chave, valor] = Object.entries(controle.errors)[0];
-  if (chave === 'servidor') return valor as string;
+  // Erros que já vêm com o texto: do servidor ou de um validador próprio.
+  if (chave === 'servidor' || chave === 'mensagem') return valor as string;
   return MENSAGENS[chave]?.(valor as Record<string, number>) ?? 'Valor inválido.';
 }
 

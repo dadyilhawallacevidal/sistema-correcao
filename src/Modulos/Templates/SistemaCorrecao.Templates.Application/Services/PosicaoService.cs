@@ -3,7 +3,6 @@ using SistemaCorrecao.Compartilhado.Auditoria;
 using SistemaCorrecao.Compartilhado.Erros;
 using SistemaCorrecao.Compartilhado.Persistencia;
 using SistemaCorrecao.Templates.Application.Extensions.DomainExtensions;
-using SistemaCorrecao.Templates.Application.Factories;
 using SistemaCorrecao.Templates.Application.Helpers;
 using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Contracts;
@@ -24,7 +23,8 @@ public sealed class PosicaoService(
     {
         var template = await acesso.ObterAsync(templateId, ct);
         acesso.ExigirEscrita();
-        var referencia = await layouts.DeReferenciaAsync(template.Id, ct);
+        template.ExigirOrigem(OrigemDoMaster.Arquivo);
+        var referencia = await layouts.DeReferenciaAsync(template.Id, template.OrigemMaster, ct);
         var informadas = request.Posicoes!.Select(p => p.ToDomain()).ToList();
 
         var geometria = await GeometriaDaPaginaHelper.LerAsync(armazenamento, motor, template, referencia, ct);
@@ -34,24 +34,7 @@ public sealed class PosicaoService(
             throw Erro.Validacao(erros.ToDictionary(e => e.Key, e => new[] { e.Value }));
         }
 
-        var gravadas = (await posicoes.ListarAsync(template.Id, ct)).ToDictionary(p => p.Campo);
-        foreach (var posicao in informadas)
-        {
-            if (gravadas.Remove(posicao.Campo, out var existente))
-            {
-                existente.Definir(posicao);
-            }
-            else
-            {
-                posicoes.Adicionar(PosicaoTemplateFactory.Create(template.Id, posicao));
-            }
-        }
-
-        foreach (var sobra in gravadas.Values)
-        {
-            posicoes.Remover(sobra);
-        }
-
+        await PosicoesHelper.SubstituirAsync(posicoes, template.Id, informadas, ct);
         await unidadeDeTrabalho.SalvarAsync(ct);
         await acesso.AuditarAsync(TiposAuditoria.Alteracao, $"template {template.CodigoQr}: posições", ct);
 

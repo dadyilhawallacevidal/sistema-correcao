@@ -1,0 +1,385 @@
+/*
+ * Geometria do desenho: mm ↔ pontos, posição das bolhas e caixas de tinta, como em
+ * specs/001-editor-layout-master/contracts/desenho-v1.md. O servidor é quem vale; o editor
+ * repete as mesmas contas para desenhar na tela.
+ */
+import {
+  Bolha,
+  Elemento,
+  ElementoCaixaDeTexto,
+  ElementoCodigoDeficiencia,
+  ElementoGradeDeQuestoes,
+  ElementoLinha,
+  ElementoQuadroDeFlags,
+  ElementoTexto,
+  PerfilDoDesenho,
+} from '../../models/desenho.model';
+
+export const LARGURA_PAGINA = 2480;
+export const ALTURA_PAGINA = 3508;
+export const LARGURA_PAGINA_MM = 210;
+export const PONTOS_POR_MM = LARGURA_PAGINA / LARGURA_PAGINA_MM;
+/** Margem interna de `Texto` e `CaixaDeTexto`: 2 mm. */
+export const MARGEM_DO_TEXTO = 24;
+export const ENTRELINHA = 1.2;
+export const LETRAS = 'ABCDEFGHIJ';
+
+/** Regra única de arredondamento do contrato: meio para longe do zero. */
+export function arredondar(valor: number): number {
+  return Math.sign(valor) * Math.round(Math.abs(valor)) || 0;
+}
+
+export const mmParaPontos = (mm: number): number =>
+  arredondar((mm * LARGURA_PAGINA) / LARGURA_PAGINA_MM);
+
+export const pontosParaMm = (pontos: number, casas = 2): number => {
+  const fator = 10 ** casas;
+  return arredondar((pontos / PONTOS_POR_MM) * fator) / fator;
+};
+
+/** Pixels de um texto de `pt` pontos na página de 300 dpi. */
+export const ptParaPontos = (pt: number): number => (pt * 300) / 72;
+
+/** O encaixe é calculado em mm e o resultado convertido pela regra única. */
+export function encaixar(pontos: number, passoMm: number): number {
+  return mmParaPontos(arredondar(pontos / PONTOS_POR_MM / passoMm) * passoMm);
+}
+
+export interface Caixa {
+  x: number;
+  y: number;
+  largura: number;
+  altura: number;
+}
+
+export interface BolhaPosicionada {
+  x: number;
+  y: number;
+  elementoId: string;
+  tipo: 'questao' | 'flag' | 'codigo';
+  /** Número da questão (só `questao`). */
+  questao?: number;
+  /** Alternativa (`questao`), item do quadro (`flag`) ou posição no código, base 0. */
+  indice: number;
+  letra: string;
+}
+
+export const totalDeQuestoes = (g: ElementoGradeDeQuestoes): number =>
+  Math.min(g.quantidade ?? g.colunas * g.questoesPorColuna, g.colunas * g.questoesPorColuna);
+
+/** Número, coluna e linha de cada questão da grade. */
+export function questoesDaGrade(g: ElementoGradeDeQuestoes) {
+  return Array.from({ length: totalDeQuestoes(g) }, (_, k) => {
+    const coluna = Math.floor(k / g.questoesPorColuna);
+    const linha = k % g.questoesPorColuna;
+    return { numero: g.primeiraQuestao + k, coluna, linha };
+  });
+}
+
+export function bolhasDoElemento(e: Elemento, perfil: PerfilDoDesenho): BolhaPosicionada[] {
+  switch (e.tipo) {
+    case 'GradeDeQuestoes':
+      return questoesDaGrade(e).flatMap(({ numero, coluna, linha }) =>
+        Array.from({ length: e.alternativas }, (_, a) => ({
+          x: e.x + coluna * e.passoColuna + a * e.passoAlternativa,
+          y: e.y + linha * e.passoQuestao,
+          elementoId: e.id,
+          tipo: 'questao' as const,
+          questao: numero,
+          indice: a,
+          letra: LETRAS[a] ?? '',
+        })),
+      );
+    case 'QuadroDeFlags':
+      return e.itens.map((_, i) => ({
+        x: e.x,
+        y: e.y + i * e.passoY,
+        elementoId: e.id,
+        tipo: 'flag' as const,
+        indice: i,
+        letra: '',
+      }));
+    case 'CodigoDeficiencia': {
+      const porLinha = Math.max(1, perfil.porLinha);
+      return [...perfil.letrasCodigo].map((letra, i) => ({
+        x: e.x + (i % porLinha) * e.passoX,
+        y: e.y + Math.floor(i / porLinha) * e.passoY,
+        elementoId: e.id,
+        tipo: 'codigo' as const,
+        indice: i,
+        letra,
+      }));
+    }
+    default:
+      return [];
+  }
+}
+
+export interface RotuloImpresso {
+  texto: string;
+  caixa: Caixa;
+  ancora: 'start' | 'middle' | 'end';
+}
+
+/** Número da questão: 3,2R × 1,2R, borda direita em `cx − 1,7R`. */
+export function numerosDaGrade(g: ElementoGradeDeQuestoes, raio: number): RotuloImpresso[] {
+  if (!g.numeracao) return [];
+  return questoesDaGrade(g).map(({ numero, coluna, linha }) => {
+    const cx = g.x + coluna * g.passoColuna;
+    const cy = g.y + linha * g.passoQuestao;
+    return {
+      texto: String(numero),
+      ancora: 'end',
+      caixa: {
+        x: cx - 1.7 * raio - 3.2 * raio,
+        y: cy - 0.6 * raio,
+        largura: 3.2 * raio,
+        altura: 1.2 * raio,
+      },
+    };
+  });
+}
+
+/** Letras acima da primeira linha de cada coluna: 1,6R × 1,2R, borda inferior em `cy − 1,7R`. */
+export function letrasDoCabecalho(g: ElementoGradeDeQuestoes, raio: number): RotuloImpresso[] {
+  if (!g.cabecalhoDeLetras) return [];
+  const colunas = Math.ceil(totalDeQuestoes(g) / Math.max(1, g.questoesPorColuna));
+  return Array.from({ length: colunas }, (_, c) =>
+    Array.from({ length: g.alternativas }, (_, a): RotuloImpresso => {
+      const cx = g.x + c * g.passoColuna + a * g.passoAlternativa;
+      return {
+        texto: LETRAS[a] ?? '',
+        ancora: 'middle',
+        caixa: {
+          x: cx - 0.8 * raio,
+          y: g.y - 1.7 * raio - 1.2 * raio,
+          largura: 1.6 * raio,
+          altura: 1.2 * raio,
+        },
+      };
+    }),
+  ).flat();
+}
+
+/** Rótulo de flag: `larguraRotulo` × 1,4R, a partir de `cx + 1,7R`. Vazio não gera tinta. */
+export function rotulosDeFlags(q: ElementoQuadroDeFlags, raio: number): RotuloImpresso[] {
+  return q.itens.flatMap((item, i): RotuloImpresso[] =>
+    item.rotulo.trim()
+      ? [
+          {
+            texto: item.rotulo,
+            ancora: 'start',
+            caixa: {
+              x: q.x + 1.7 * raio,
+              y: q.y + i * q.passoY - 0.7 * raio,
+              largura: q.larguraRotulo,
+              altura: 1.4 * raio,
+            },
+          },
+        ]
+      : [],
+  );
+}
+
+export function caixaDaLinha(l: ElementoLinha): Caixa {
+  return l.orientacao === 'horizontal'
+    ? { x: l.x, y: l.y, largura: l.comprimento, altura: l.espessura }
+    : { x: l.x, y: l.y, largura: l.espessura, altura: l.comprimento };
+}
+
+/** Largura média de um caractere (DejaVu Sans), em múltiplos do corpo. Só para a tela. */
+const larguraDoCaractere = (negrito: boolean) => (negrito ? 0.64 : 0.58);
+
+export const larguraEstimada = (texto: string, corpo: number, negrito = false): number =>
+  texto.length * corpo * larguraDoCaractere(negrito);
+
+/** Quebra por palavra; palavra maior que a linha é partida. */
+export function quebrarTexto(
+  texto: string,
+  largura: number,
+  corpo: number,
+  negrito: boolean,
+): string[] {
+  const porLinha = Math.max(1, Math.floor(largura / (corpo * larguraDoCaractere(negrito))));
+  return texto.split('\n').flatMap((paragrafo) => {
+    const linhas: string[] = [];
+    let atual = '';
+    for (let palavra of paragrafo.split(' ')) {
+      const junta = atual ? `${atual} ${palavra}` : palavra;
+      if (junta.length <= porLinha) {
+        atual = junta;
+        continue;
+      }
+      if (atual) linhas.push(atual);
+      while (palavra.length > porLinha) {
+        linhas.push(palavra.slice(0, porLinha));
+        palavra = palavra.slice(porLinha);
+      }
+      atual = palavra;
+    }
+    linhas.push(atual);
+    return linhas;
+  });
+}
+
+export interface LinhaDeTexto {
+  texto: string;
+  /** Ponto de ancoragem: `x` conforme o alinhamento; `y` é o topo da linha. */
+  x: number;
+  y: number;
+  caixa: Caixa;
+}
+
+/** Linhas que cabem na caixa, com margem de 2 mm, entrelinha 1,2 e alinhadas ao topo. */
+export function linhasDoTexto(e: ElementoTexto | ElementoCaixaDeTexto): {
+  linhas: LinhaDeTexto[];
+  cortado: boolean;
+} {
+  const corpo = ptParaPontos(e.tamanhoFonte);
+  const util = e.largura - 2 * MARGEM_DO_TEXTO;
+  const alturaUtil = e.altura - 2 * MARGEM_DO_TEXTO;
+  if (!e.texto.trim()) return { linhas: [], cortado: false };
+  const todas = quebrarTexto(e.texto, util, corpo, e.negrito);
+  const cabem = Math.max(0, Math.floor(alturaUtil / (corpo * ENTRELINHA)));
+  const linhas = todas.slice(0, cabem).map((texto, i): LinhaDeTexto => {
+    const largura = Math.min(util, larguraEstimada(texto, corpo, e.negrito));
+    const topo = e.y + MARGEM_DO_TEXTO + i * corpo * ENTRELINHA;
+    const esquerda = e.x + MARGEM_DO_TEXTO;
+    const x =
+      e.alinhamento === 'esquerda'
+        ? esquerda
+        : e.alinhamento === 'centro'
+          ? esquerda + util / 2
+          : esquerda + util;
+    const inicio =
+      e.alinhamento === 'esquerda' ? x : e.alinhamento === 'centro' ? x - largura / 2 : x - largura;
+    return { texto, x, y: topo, caixa: { x: inicio, y: topo, largura, altura: corpo } };
+  });
+  return { linhas, cortado: todas.length > cabem };
+}
+
+export interface Tinta extends Caixa {
+  elementoId: string;
+  tipo:
+    | 'borda'
+    | 'preenchimento'
+    | 'linha'
+    | 'logo'
+    | 'glifos'
+    | 'numero'
+    | 'letra-cabecalho'
+    | 'rotulo';
+}
+
+/** Traço interno: as quatro faixas da borda, para dentro da caixa. */
+function borda(c: Caixa, espessura: number, elementoId: string): Tinta[] {
+  if (espessura <= 0) return [];
+  const e = Math.min(espessura, c.largura, c.altura);
+  const faixa = (x: number, y: number, largura: number, altura: number): Tinta => ({
+    x,
+    y,
+    largura,
+    altura,
+    elementoId,
+    tipo: 'borda',
+  });
+  return [
+    faixa(c.x, c.y, c.largura, e),
+    faixa(c.x, c.y + c.altura - e, c.largura, e),
+    faixa(c.x, c.y, e, c.altura),
+    faixa(c.x + c.largura - e, c.y, e, c.altura),
+  ];
+}
+
+/** O que o elemento imprime além das bolhas (usado nas regras de folga e de região do QR). */
+export function caixasDeTinta(e: Elemento, bolha: Bolha): Tinta[] {
+  const marcar = (tipo: Tinta['tipo'], c: Caixa): Tinta => ({ ...c, elementoId: e.id, tipo });
+  const caixa = (l: { x: number; y: number; largura: number; altura: number }): Caixa => ({
+    x: l.x,
+    y: l.y,
+    largura: l.largura,
+    altura: l.altura,
+  });
+  switch (e.tipo) {
+    case 'Retangulo':
+      return e.preenchimento === 'cinza'
+        ? [marcar('preenchimento', caixa(e))]
+        : borda(e, e.espessura, e.id);
+    case 'CaixaDeTexto':
+      return [
+        ...borda(e, e.espessura, e.id),
+        ...linhasDoTexto(e).linhas.map((l) => marcar('glifos', l.caixa)),
+      ];
+    case 'Texto':
+      return linhasDoTexto(e).linhas.map((l) => marcar('glifos', l.caixa));
+    case 'Linha':
+      return [marcar('linha', caixaDaLinha(e))];
+    case 'Logo':
+      return [marcar('logo', caixa(e))];
+    case 'GradeDeQuestoes':
+      return [
+        ...numerosDaGrade(e, bolha.raio).map((r) => marcar('numero', r.caixa)),
+        ...letrasDoCabecalho(e, bolha.raio).map((r) => marcar('letra-cabecalho', r.caixa)),
+      ];
+    case 'QuadroDeFlags':
+      return rotulosDeFlags(e, bolha.raio).map((r) => marcar('rotulo', r.caixa));
+    default:
+      return [];
+  }
+}
+
+export function unir(caixas: Caixa[]): Caixa | null {
+  if (!caixas.length) return null;
+  const x = Math.min(...caixas.map((c) => c.x));
+  const y = Math.min(...caixas.map((c) => c.y));
+  return {
+    x,
+    y,
+    largura: Math.max(...caixas.map((c) => c.x + c.largura)) - x,
+    altura: Math.max(...caixas.map((c) => c.y + c.altura)) - y,
+  };
+}
+
+/** Contorno do elemento na página, com bolhas, números e rótulos. */
+export function caixaDoElemento(e: Elemento, bolha: Bolha, perfil: PerfilDoDesenho): Caixa {
+  switch (e.tipo) {
+    case 'Linha':
+      return caixaDaLinha(e);
+    case 'GradeDeQuestoes':
+    case 'QuadroDeFlags':
+    case 'CodigoDeficiencia': {
+      const r = bolha.raio;
+      const circulos = bolhasDoElemento(e, perfil).map((b) => ({
+        x: b.x - r,
+        y: b.y - r,
+        largura: 2 * r,
+        altura: 2 * r,
+      }));
+      return (
+        unir([...circulos, ...caixasDeTinta(e, bolha)]) ?? {
+          x: e.x - r,
+          y: e.y - r,
+          largura: 2 * r,
+          altura: 2 * r,
+        }
+      );
+    }
+    default:
+      return { x: e.x, y: e.y, largura: e.largura, altura: e.altura };
+  }
+}
+
+/** Distância do ponto à caixa (0 dentro dela). */
+export function distanciaAteCaixa(x: number, y: number, c: Caixa): number {
+  return Math.hypot(Math.max(c.x - x, 0, x - c.x - c.largura), Math.max(c.y - y, 0, y - c.y - c.altura));
+}
+
+export const sobrepoem = (a: Caixa, b: Caixa): boolean =>
+  a.x < b.x + b.largura &&
+  b.x < a.x + a.largura &&
+  a.y < b.y + b.altura &&
+  b.y < a.y + a.altura;
+
+/** Passos entre linhas e colunas de uma grade de código, no perfil. */
+export const linhasDoCodigo = (e: ElementoCodigoDeficiencia, perfil: PerfilDoDesenho): number =>
+  Math.ceil(perfil.letrasCodigo.length / Math.max(1, perfil.porLinha));

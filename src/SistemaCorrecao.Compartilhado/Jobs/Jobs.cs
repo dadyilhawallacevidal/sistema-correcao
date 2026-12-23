@@ -15,6 +15,7 @@ public enum TipoJob
     ProcessarLote,
     LerCartao,
     CorrigirSimulado,
+    RenderizarDesenho,
 }
 
 public enum EstadoJob
