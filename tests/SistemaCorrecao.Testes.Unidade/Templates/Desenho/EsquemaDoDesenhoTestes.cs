@@ -301,6 +301,10 @@ public sealed class EsquemaDoDesenhoTestes
         TipoDeFundo.Imagem, null, IdDaImagem, 0.3)]
     [InlineData("""{ "tipo": "imagem", "imagemId": "7b1c9c0e-0000-4000-8000-000000000001", "opacidade": 0 }""",
         TipoDeFundo.Imagem, null, IdDaImagem, 0.0)]
+    [InlineData("""{ "tipo": "cor", "cor": "#ffffff", "imagemId": "", "opacidade": "x" }""",
+        TipoDeFundo.Cor, "#ffffff", null, null)]
+    [InlineData("""{ "tipo": "imagem", "imagemId": "7b1c9c0e-0000-4000-8000-000000000001", "cor": 3 }""",
+        TipoDeFundo.Imagem, null, IdDaImagem, 0.3)]
     public void Ler_Fundo_DeveNormalizarSoOsCamposDoTipo(
         string fundo, TipoDeFundo tipo, string? cor, string? imagemId, double? opacidade)
     {
@@ -311,6 +315,7 @@ public sealed class EsquemaDoDesenhoTestes
 
     [Theory]
     [InlineData("""{ "tipo": "nenhum", "cor": "#000000" }""")]
+    [InlineData("""{ "tipo": "nenhum", "imagemId": "", "opacidade": null }""")]
     [InlineData("null")]
     public void Ler_SemFundo_NaoGravaFundo(string fundo)
     {

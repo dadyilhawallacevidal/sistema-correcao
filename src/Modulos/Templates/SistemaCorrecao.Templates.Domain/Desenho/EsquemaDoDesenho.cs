@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using SistemaCorrecao.Compartilhado.Dominio;
@@ -55,14 +56,45 @@ public static partial class EsquemaDoDesenho
             leitor.Documento(documento);
             return leitor.Erros.Count > 0
                 ? new ResultadoDoEsquema(null, leitor.Erros)
-                : new ResultadoDoEsquema(Completar(documento.Deserialize<DocumentoDesenho>(Opcoes)!), leitor.Erros);
+                : new ResultadoDoEsquema(Completar(Interpretar(documento)), leitor.Erros);
         }
         // Chave ou "tipo" repetidos, "$id"/"$ref" e texto com metade de um par substituto: só o leitor de JSON os vê.
-        catch (Exception erro) when (erro is JsonException or InvalidOperationException)
+        catch (Exception erro) when (erro is JsonException or InvalidOperationException or ArgumentException)
         {
             leitor.Erros["documento"] = "O documento não é um desenho válido: há chaves repetidas ou texto inválido.";
             return new ResultadoDoEsquema(null, leitor.Erros);
         }
+    }
+
+    /// <summary>
+    /// Deserializa sem os campos que o tipo do fundo ignora: o contrato manda ignorá-los, ainda que o valor não seja
+    /// legível (<c>"imagemId": ""</c> num fundo em cor).
+    /// </summary>
+    private static DocumentoDesenho Interpretar(JsonElement documento)
+    {
+        if (documento.GetProperty("pagina").TryGetProperty("fundo", out var fundo) && fundo.ValueKind == JsonValueKind.Object)
+        {
+            string[] ignorados = fundo.GetProperty("tipo").GetString() switch
+            {
+                "imagem" => ["cor"],
+                "cor" => ["imagemId", "opacidade"],
+                _ => ["cor", "imagemId", "opacidade"],
+            };
+            if (ignorados.Any(nome => fundo.TryGetProperty(nome, out _)))
+            {
+                var copia = JsonNode.Parse(
+                    documento.GetRawText(), documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false })!;
+                var alvo = copia["pagina"]!["fundo"]!.AsObject();
+                foreach (var nome in ignorados)
+                {
+                    alvo.Remove(nome);
+                }
+
+                return copia.Deserialize<DocumentoDesenho>(Opcoes)!;
+            }
+        }
+
+        return documento.Deserialize<DocumentoDesenho>(Opcoes)!;
     }
 
     /// <summary>Promove a versão 1, normaliza o que o contrato manda e descarta o que não vale para o tipo do fundo.</summary>
@@ -160,29 +192,10 @@ public static partial class EsquemaDoDesenho
             {
                 Cor(fundo, caminho, "cor", obrigatorio: true);
             }
-            else
-            {
-                TipoDoQueNaoSeAplica(fundo, caminho, "cor", JsonValueKind.String);
-            }
-
             if (valor == "imagem")
             {
                 IdDeImagem(fundo, caminho);
                 Decimal(fundo, caminho, "opacidade", 0, FundoDaPagina.OpacidadeMaxima);
-            }
-            else
-            {
-                TipoDoQueNaoSeAplica(fundo, caminho, "imagemId", JsonValueKind.String);
-                TipoDoQueNaoSeAplica(fundo, caminho, "opacidade", JsonValueKind.Number);
-            }
-        }
-
-        /// <summary>Campo que o tipo do fundo ignora: o valor não importa, mas o tipo tem de ser legível.</summary>
-        private void TipoDoQueNaoSeAplica(JsonElement objeto, string caminho, string nome, JsonValueKind tipo)
-        {
-            if (objeto.TryGetProperty(nome, out var valor) && valor.ValueKind != JsonValueKind.Null && valor.ValueKind != tipo)
-            {
-                Erros[$"{caminho}.{nome}"] = "Valor inválido.";
             }
         }
 

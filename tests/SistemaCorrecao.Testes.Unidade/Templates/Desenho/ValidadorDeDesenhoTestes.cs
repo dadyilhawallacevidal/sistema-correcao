@@ -424,11 +424,11 @@ public sealed class ValidadorDeDesenhoTestes
     }
 
     [Theory]
-    [InlineData("#000000", true)]
-    [InlineData("#e6e6e6", true)]
-    [InlineData("#fafafa", false)]
-    [InlineData("#ffffff", false)]
-    public void Validar_TextoQuaseBranco_NaoDeveContarComoTinta(string cor, bool conta)
+    [InlineData("#000000")]
+    [InlineData("#e6e6e6")]
+    [InlineData("#fafafa")]
+    [InlineData("#ffffff")]
+    public void Validar_TextoQuaseBranco_DeveContinuarSujeitoAFolgaDaBolha(string cor)
     {
         var texto = new ElementoTexto("t", 300, 860, 300, 100, "a", 10, Cor: cor);
         var caixa = new ElementoCaixaDeTexto("cx", 300, 1040, 300, 100, 3, "a", 10, Cor: cor);
@@ -442,9 +442,8 @@ public sealed class ValidadorDeDesenhoTestes
 
         var problemas = ValidadorDeDesenho.Validar(documento, template, template.PerfilEfetivo(), glifos);
 
-        Assert.Equal(conta, problemas.Any(p => p.Codigo == "folga-da-bolha" && p.ElementoId == "t"));
-        // A borda da caixa de texto é preta e passa a 40 pontos da bolha: conta sempre.
-        Assert.Contains(CaixasDeTinta.Listar(documento, glifos), t => t.ElementoId == "cx");
-        Assert.Equal(conta ? 5 : 4, CaixasDeTinta.Listar(documento, glifos).Count(t => t.ElementoId == "cx"));
+        // Pintado por cima de uma bolha ou de um anel, o branco também apaga: a cor só tira o texto do alinhamento.
+        Assert.Contains(problemas, p => p.Codigo == "folga-da-bolha" && p.ElementoId == "t");
+        Assert.Equal(5, CaixasDeTinta.Listar(documento, glifos).Count(t => t.ElementoId == "cx"));
     }
 }

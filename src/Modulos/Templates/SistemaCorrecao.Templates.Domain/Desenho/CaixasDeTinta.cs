@@ -63,7 +63,8 @@ public static class CaixasDeTinta
 
     /// <summary>
     /// Toda a tinta que não é bolha. Os textos entram pelas caixas de glifos medidas pelo desenhista do servidor
-    /// (<paramref name="caixasDeTexto"/>, por id do elemento), salvo o texto quase branco (luminância acima de 0,85);
+    /// (<paramref name="caixasDeTexto"/>, por id do elemento), em qualquer cor: o texto quase branco só não conta como
+    /// estrutura de alinhamento, e continua sujeito à folga das bolhas;
     /// para um logo ou uma imagem, a caixa já ajustada, quando informada, ou a do elemento.
     /// </summary>
     public static IEnumerable<TintaDoElemento> Listar(
@@ -81,19 +82,16 @@ public static class CaixasDeTinta
             ? linhas.Select(Caixa.Da)
             : [];
 
-        // O texto quase branco não marca o papel: não entra nas regras (a borda da caixa de texto entra).
-        IEnumerable<Caixa> Legiveis(string cor) => CorDoDesenho.Visivel(cor) ? Textos() : [];
-
         return elemento switch
         {
             ElementoRetangulo r => r.Preenchimento == PreenchimentoDoRetangulo.Cinza
                 ? [Caixa.Da(new Area(r.X, r.Y, r.Largura, r.Altura))]
                 : Contorno(new Area(r.X, r.Y, r.Largura, r.Altura), r.Espessura),
             ElementoCaixaDeTexto c => c.Espessura > 0
-                ? [.. Contorno(new Area(c.X, c.Y, c.Largura, c.Altura), c.Espessura), .. Legiveis(c.Cor)]
-                : Legiveis(c.Cor),
+                ? [.. Contorno(new Area(c.X, c.Y, c.Largura, c.Altura), c.Espessura), .. Textos()]
+                : Textos(),
             ElementoLinha l => [Caixa.Da(new Area(l.X, l.Y, l.Largura, l.Altura))],
-            ElementoTexto t => Legiveis(t.Cor),
+            ElementoTexto => Textos(),
             ElementoLogo g => caixasDeTexto.ContainsKey(g.Id)
                 ? Textos()
                 : [Caixa.Da(new Area(g.X, g.Y, g.Largura, g.Altura))],

@@ -276,3 +276,6 @@ Re-revisão aprovada com ressalvas.
 
 - `GET /fontes/{arquivo}.ttf` fica **fora de `/api/v1`** por ser arquivo estático do mesmo host, como o SPA.
   Desvio consciente da restrição "rotas sob `/api/v1`" da constituição, documentado no guia (T041).
+- FR-033, precisão: o texto quase branco só deixa de contar como **estrutura de alinhamento**
+  (`alinhamento-fraco`). Ele continua sujeito à folga das bolhas (`folga-da-bolha`), porque pintado sobre a bolha
+  ou o anel também apaga o que a leitura precisa ver.

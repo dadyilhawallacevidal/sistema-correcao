@@ -510,6 +510,26 @@ public sealed class DesenhistaDeMasterTestes
     }
 
     [Fact]
+    public void Desenhar_ComFundo_DeveLimparODiscoSobAsBolhasDaGradeEDoCodigo()
+    {
+        var grade = DesenhosDeTeste.Grade();
+        var codigo = DesenhosDeTeste.Codigo(x: 1400, y: 945);
+        var documento = ComPagina(new FundoDaPagina(TipoDeFundo.Cor, "#f0f0f0"), elementos: [grade, codigo]);
+        var perfil = DesenhosDeTeste.Template(codigo: 10).PerfilEfetivo();
+
+        using var imagem = Cv2.ImDecode(
+            Desenhista.Desenhar(documento, perfil, LogosDoDesenho.Nenhum).Png, ImreadModes.Grayscale);
+
+        // Raio 23: disco de 44,8 pontos à volta do centro de cada bolha, e fundo logo fora dele.
+        foreach (var (x, y) in new[] { (grade.X, grade.Y), (codigo.X, codigo.Y) })
+        {
+            Assert.Equal(255, Pixel(imagem, x - 40, y));
+            Assert.Equal(255, Pixel(imagem, x, y - 43));
+            Assert.Equal(240, Pixel(imagem, x - 30, y - 45));
+        }
+    }
+
+    [Fact]
     public void Desenhar_FundoEmImagem_DeveCobrirAPaginaCortandoOExcesso()
     {
         // Imagem deitada: metade esquerda preta. Cobrindo a página em pé, só o meio aparece.

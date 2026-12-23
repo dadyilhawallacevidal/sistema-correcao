@@ -76,8 +76,10 @@ grava PNG sem metadados.
 - `ValidadorDeDesenho.Validar` recebe, opcionais, as dimensões das imagens existentes (nulo = nenhuma) e a
   medida do fundo (nulo = não medida).
 - `IImagemDeTemplateRepositorio` (domínio).
-- `IRecuperadorDeConteudo.RecuperarAsync(master, documentoConvertido, vagasDeImagem, ct)` →
-  `ConteudoRecuperado(Elementos, Recortes, Contagem, Avisos)`.
+- `IRecuperadorDeConteudo.RecuperarAsync(master, documentoConvertido, geometria, vagasDeImagem, ct)` →
+  `ConteudoRecuperado(Elementos, Recortes, Contagem, Avisos)`; `geometria` é a do layout: dá as bolhas impressas
+  (as do código dependem do perfil e não saem só do documento).
+- `ITratadorDeImagem.Normalizar(bytes)` → `ImagemDoDesenho?` (envio de imagem).
 - `IReconhecedorDeTexto.ReconhecerAsync(png, ct)` → `(Texto, ConfiancaMedia)?`; indica indisponível.
 
 ## Resultado da importação (só na resposta)
