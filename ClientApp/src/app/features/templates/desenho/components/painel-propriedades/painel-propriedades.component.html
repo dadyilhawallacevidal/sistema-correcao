@@ -10,6 +10,11 @@
   @if (formulario().errors?.['razaoDoTraco']) {
     <app-aviso tipo="danger">O traço deve ficar entre 6% e 25% do raio.</app-aviso>
   }
+  @if (formulario().errors?.['faixaDoTotal']; as faixa) {
+    <app-aviso tipo="danger">
+      O total de questões deve ficar entre {{ faixa.minimo }} e {{ faixa.maximo }}.
+    </app-aviso>
+  }
   <app-dynamic-form [formulario]="formulario()" [campos]="formulario().campos" [colunas]="1" />
   @if (quadro(); as q) {
     @for (item of q.itens.controls; track $index) {

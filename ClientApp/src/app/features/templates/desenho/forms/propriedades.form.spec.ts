@@ -50,6 +50,44 @@ describe('propriedades forms', () => {
     expect(grade.controls['colunas'].valid).toBe(false);
   });
 
+  const grade = (colunas: number, questoesPorColuna: number, quantidade?: number) =>
+    formularioDoElemento(
+      { ...novo('grade'), colunas, questoesPorColuna, quantidade } as Elemento,
+      perfil,
+    );
+
+  it('brings the total into range when the questions per column change', () => {
+    const form = grade(2, 25, 40);
+    expect(form.valid).toBe(true);
+    form.controls['questoesPorColuna'].setValue(15);
+    form.normalizar();
+    expect(form.valid).toBe(true);
+    expect(form.alteracoes()).toMatchObject({ questoesPorColuna: 15, quantidade: 30 });
+  });
+
+  it('accepts a total only when it leaves just the last column incomplete', () => {
+    const form = grade(3, 20);
+    form.controls['quantidade'].setValue(5);
+    form.normalizar();
+    expect(form.controls['quantidade'].value).toBe(5);
+    expect(form.errors).toEqual({ faixaDoTotal: { minimo: 41, maximo: 60 } });
+    form.controls['quantidade'].setValue(41);
+    expect(form.valid).toBe(true);
+    form.controls['quantidade'].setValue(61);
+    expect(form.valid).toBe(false);
+  });
+
+  it('follows the number of columns, keeping an empty total empty', () => {
+    const uma = grade(1, 20, 5);
+    uma.controls['colunas'].setValue(3);
+    uma.normalizar();
+    expect(uma.alteracoes()).toMatchObject({ colunas: 3, quantidade: 41 });
+    const cheia = grade(1, 20);
+    cheia.controls['colunas'].setValue(3);
+    cheia.normalizar();
+    expect(cheia.alteracoes()['quantidade']).toBeUndefined();
+  });
+
   it('adds and removes flag items with the next free name of the profile', () => {
     const quadro = { ...novo('flags'), itens: [{ nome: 'ausente', rotulo: 'Faltou' }] } as Elemento;
     const form = formularioDoElemento(quadro, perfil) as QuadroDeFlagsForm;

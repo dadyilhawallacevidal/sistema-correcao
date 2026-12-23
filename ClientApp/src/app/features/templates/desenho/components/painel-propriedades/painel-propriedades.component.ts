@@ -45,6 +45,7 @@ export class PainelPropriedadesComponent {
   aplicar(): void {
     const form = this.formulario();
     if (this.editor.somenteLeitura()) return;
+    form.normalizar();
     if (form.invalid) {
       form.markAllAsTouched();
       return;

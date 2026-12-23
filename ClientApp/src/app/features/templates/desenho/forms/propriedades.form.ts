@@ -80,7 +80,7 @@ const ALINHAMENTOS: Opcao[] = [
 export class PropriedadesForm extends FormGroup<Record<string, AbstractControl>> {
   readonly campos: CampoConfig[];
   private readonly definicoes: Definicao[];
-  private readonly originais: Record<string, unknown>;
+  protected readonly originais: Record<string, unknown>;
 
   constructor(definicoes: Definicao[], valores: Record<string, unknown>) {
     super(
@@ -115,6 +115,9 @@ export class PropriedadesForm extends FormGroup<Record<string, AbstractControl>>
     }));
   }
 
+  /** Antes de aplicar: acerta o valor que depende de outros campos. */
+  normalizar(): void {}
+
   /** Valores no formato do documento. */
   alteracoes(): Record<string, unknown> {
     return Object.fromEntries(
@@ -128,6 +131,38 @@ export class PropriedadesForm extends FormGroup<Record<string, AbstractControl>>
         return [d.nome, valor ?? (d.opcional ? undefined : valor)];
       }),
     );
+  }
+}
+
+/** Só a última coluna pode ficar incompleta: (colunas − 1) × porColuna + 1 até colunas × porColuna. */
+const faixaDoTotal = (colunas: number, porColuna: number) => ({
+  minimo: (colunas - 1) * porColuna + 1,
+  maximo: colunas * porColuna,
+});
+
+const totalNaFaixa: ValidatorFn = (grupo) => {
+  const { colunas, questoesPorColuna, quantidade } = grupo.value as Record<string, number | null>;
+  if (!colunas || !questoesPorColuna || quantidade === null) return null;
+  const faixa = faixaDoTotal(colunas, questoesPorColuna);
+  return quantidade < faixa.minimo || quantidade > faixa.maximo ? { faixaDoTotal: faixa } : null;
+};
+
+export class GradeForm extends PropriedadesForm {
+  constructor(definicoes: Definicao[], valores: Record<string, unknown>) {
+    super(definicoes, valores);
+    this.addValidators(totalNaFaixa);
+    this.updateValueAndValidity();
+  }
+
+  /** Mudaram as colunas ou as questões por coluna: o total vai para a faixa nova. */
+  override normalizar(): void {
+    const { colunas, questoesPorColuna, quantidade } = this.controls;
+    const mudou =
+      colunas.value !== this.originais['colunas'] ||
+      questoesPorColuna.value !== this.originais['questoesPorColuna'];
+    if (!mudou || quantidade.value === null || colunas.invalid || questoesPorColuna.invalid) return;
+    const { minimo, maximo } = faixaDoTotal(colunas.value, questoesPorColuna.value);
+    quantidade.setValue(Math.min(maximo, Math.max(minimo, quantidade.value)));
   }
 }
 
@@ -232,7 +267,7 @@ const POSICAO = (centroDaBolha: boolean): Definicao[] => {
 
 const CAIXA: Definicao[] = [medida('largura', 'Largura'), medida('altura', 'Altura')];
 
-function definicoesDe(tipo: TipoElemento, e: Elemento): Definicao[] {
+function definicoesDe(tipo: TipoElemento): Definicao[] {
   const fonte = (limites: readonly [number, number]) =>
     numero('tamanhoFonte', 'Tamanho da fonte (pt)', limites);
   const texto = (opcional: boolean): Definicao => ({
@@ -292,13 +327,15 @@ function definicoesDe(tipo: TipoElemento, e: Elemento): Definicao[] {
         ...CAIXA,
         fonte(LIMITES.fonteDoCampo),
       ];
-    case 'GradeDeQuestoes': {
-      const g = e as Extract<Elemento, { tipo: 'GradeDeQuestoes' }>;
+    case 'GradeDeQuestoes':
       return [
         numero('colunas', 'Colunas', LIMITES.colunas),
         numero('questoesPorColuna', 'Questões por coluna', LIMITES.questoesPorColuna),
         {
-          ...numero('quantidade', 'Total de questões', [1, g.colunas * g.questoesPorColuna]),
+          // A faixa depende das colunas: quem confere é o validador do grupo.
+          nome: 'quantidade',
+          rotulo: 'Total de questões',
+          tipo: 'inteiro',
           opcional: true,
           ajuda: 'Vazio = colunas × questões por coluna.',
         },
@@ -311,7 +348,6 @@ function definicoesDe(tipo: TipoElemento, e: Elemento): Definicao[] {
         logico('cabecalhoDeLetras', 'Cabeçalho de letras'),
         logico('letraNaBolha', 'Letra dentro da bolha'),
       ];
-    }
     case 'QuadroDeFlags':
       return [medida('passoY', 'Passo entre linhas'), medida('larguraRotulo', 'Largura do texto')];
     case 'CodigoDeficiencia':
@@ -325,9 +361,12 @@ function definicoesDe(tipo: TipoElemento, e: Elemento): Definicao[] {
 
 export function formularioDoElemento(e: Elemento, perfil: PerfilDoDesenho): PropriedadesForm {
   const porBolhas = ['GradeDeQuestoes', 'QuadroDeFlags', 'CodigoDeficiencia'].includes(e.tipo);
-  const definicoes = [...POSICAO(porBolhas), ...definicoesDe(e.tipo, e)];
+  const definicoes = [...POSICAO(porBolhas), ...definicoesDe(e.tipo)];
   const valores = { ...e } as unknown as Record<string, unknown>;
-  return e.tipo === 'QuadroDeFlags'
-    ? new QuadroDeFlagsForm(definicoes, valores, e.itens, perfil.flags)
+  if (e.tipo === 'QuadroDeFlags') {
+    return new QuadroDeFlagsForm(definicoes, valores, e.itens, perfil.flags);
+  }
+  return e.tipo === 'GradeDeQuestoes'
+    ? new GradeForm(definicoes, valores)
     : new PropriedadesForm(definicoes, valores);
 }

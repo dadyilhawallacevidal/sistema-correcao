@@ -61,6 +61,19 @@ describe('PainelPropriedadesComponent', () => {
     expect(textoDe(fixture)).toContain('O mínimo é 25.4');
   });
 
+  it('adjusts the total of a grid when the questions per column change', async () => {
+    editor.inserir(item('grade'));
+    editor.atualizar('grade', { colunas: 2, questoesPorColuna: 25, quantidade: 40 });
+    const fixture = await montar();
+    digitar(elemento<HTMLInputElement>(fixture, '#campo-questoesPorColuna'), '15');
+    await atualizar(fixture);
+    expect(editor.documento().elementos[0]).toMatchObject({ questoesPorColuna: 15, quantidade: 30 });
+    digitar(elemento<HTMLInputElement>(fixture, '#campo-quantidade'), '5');
+    await atualizar(fixture);
+    expect(editor.documento().elementos[0]).toMatchObject({ quantidade: 30 });
+    expect(textoDe(fixture)).toContain('entre 16 e 30');
+  });
+
   it('adds flag items and duplicates or deletes the element', async () => {
     editor.inserir(item('flags'));
     editor.atualizar('flags', { itens: [{ nome: 'ausente', rotulo: 'Ausente' }] } as Partial<
