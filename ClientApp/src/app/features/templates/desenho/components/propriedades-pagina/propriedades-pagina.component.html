@@ -1,0 +1,67 @@
+<!-- O `change` para aqui: o de cima aplica o raio e o traço das bolhas. -->
+<fieldset data-bloco="fundo" (change)="$event.stopPropagation(); aplicarFundo()">
+  <legend>Fundo da página</legend>
+  <app-dynamic-form
+    [formulario]="formularioDoFundo()"
+    [campos]="formularioDoFundo().campos"
+    [colunas]="1"
+    prefixo="fundo-"
+  />
+  @if (formularioDoFundo().controls['cor']; as cor) {
+    <label class="seletor-de-cor">
+      Escolher a cor
+      <input
+        type="color"
+        data-teste="cor-do-fundo"
+        [value]="cor.valid ? cor.value : '#ffffff'"
+        [disabled]="editor.somenteLeitura()"
+        (change)="escolherCor($event)"
+      />
+    </label>
+  }
+  @if (corEscura()) {
+    <app-aviso tipo="warning">A cor é escura demais para a leitura das bolhas.</app-aviso>
+  }
+  @if (formularioDoFundo().tipoEscolhido === 'imagem' && !editor.somenteLeitura()) {
+    <button
+      type="button"
+      class="btn btn-sm btn-secondary"
+      [attr.aria-expanded]="escolhendoFundo()"
+      (click)="escolhendoFundo.set(!escolhendoFundo())"
+    >
+      Escolher imagem de fundo
+    </button>
+    @if (escolhendoFundo()) {
+      <app-imagens-do-template (escolhida)="usarNoFundo($event)" />
+    }
+  }
+</fieldset>
+
+<fieldset data-bloco="marca" (change)="$event.stopPropagation(); aplicarMarca()">
+  <legend>Marca d’água</legend>
+  @if (formularioDaMarca(); as form) {
+    <app-dynamic-form [formulario]="form" [campos]="form.campos" [colunas]="1" prefixo="marca-" />
+  } @else {
+    <small>Sem marca d’água.</small>
+  }
+  @if (!editor.somenteLeitura()) {
+    <div class="row">
+      <button
+        type="button"
+        class="btn btn-sm btn-secondary"
+        [attr.aria-expanded]="escolhendoMarca()"
+        (click)="escolhendoMarca.set(!escolhendoMarca())"
+      >
+        {{ marca() ? 'Trocar imagem da marca' : 'Adicionar marca d’água' }}
+      </button>
+      @if (marca()) {
+        <button type="button" class="btn btn-sm btn-ghost" (click)="editor.definirMarcaDagua(null)">
+          Remover marca
+        </button>
+      }
+    </div>
+    @if (escolhendoMarca()) {
+      <app-imagens-do-template (escolhida)="usarNaMarca($event)" />
+    }
+  }
+</fieldset>

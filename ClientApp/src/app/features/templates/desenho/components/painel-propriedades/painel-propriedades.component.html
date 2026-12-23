@@ -28,6 +28,9 @@
       />
     </label>
   }
+  @if (!elemento()) {
+    <app-propriedades-pagina />
+  }
   @if (quadro(); as q) {
     @for (item of q.itens.controls; track $index) {
       <fieldset>

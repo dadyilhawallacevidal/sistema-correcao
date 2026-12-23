@@ -23,7 +23,7 @@ import { mmParaPontos, pontosParaMm } from '../utils/geometria';
 
 export type Valor = string | number | boolean | null;
 
-interface Definicao {
+export interface Definicao {
   nome: string;
   rotulo: string;
   /** `percentual`: fração no documento (0,15), inteiro na tela (15). */
