@@ -110,6 +110,7 @@ public sealed class LayoutService(
         {
             if (desenhada)
             {
+                layout.ExigirAlinhamento();
                 doDesenho = await PosicoesDoDesenhoAsync(template, layout, ct);
             }
             else

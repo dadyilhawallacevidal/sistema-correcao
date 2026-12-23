@@ -19,7 +19,8 @@ public static class CodigosDeAviso
 }
 
 /// <summary>
-/// Confere o master gerado: o que a detecção do motor achou contra o desenho. Só avisa, nunca bloqueia. O aviso
+/// Confere o master gerado: o que a detecção do motor achou contra o desenho. Aqui tudo é aviso;
+/// <c>alinhamento-fraco</c> impede publicar a versão (<see cref="VersaoLayout.ExigirAlinhamento"/>). O aviso
 /// <c>texto-cortado</c> vem do desenhista.
 /// </summary>
 public static class ConferenciaDoDesenho

@@ -91,6 +91,14 @@ public static class Erro
         string titulo, string? detalhe = null, IReadOnlyDictionary<string, string[]>? errors = null)
         => new(409, "estado-invalido", titulo, detalhe, errors);
 
+    /// <summary>Cartão desenhado sem estrutura para a leitura se alinhar: a versão não é publicada.</summary>
+    public static ErroAplicacaoException AlinhamentoFraco()
+        => new(
+            409,
+            "alinhamento-fraco",
+            "O cartão tem pouca estrutura para o alinhamento da leitura.",
+            "Inclua uma moldura, uma linha ou um texto no desenho e renderize de novo.");
+
     /// <summary>Desativar turma que ainda tem aluno ativo (adendo 1 do piloto).</summary>
     public static ErroAplicacaoException TurmaComAlunos()
         => new(409, "turma-com-alunos", "A turma tem alunos ativos.");
