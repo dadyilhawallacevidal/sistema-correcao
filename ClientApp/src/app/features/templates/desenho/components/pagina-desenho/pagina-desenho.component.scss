@@ -127,3 +127,11 @@ text {
 .alca-sw {
   cursor: nesw-resize;
 }
+
+/* Fundo e marca ficam sob tudo; o branco da limpeza é o do papel, também no tema escuro. */
+.camada {
+  pointer-events: none;
+}
+.limpeza {
+  fill: #fff;
+}

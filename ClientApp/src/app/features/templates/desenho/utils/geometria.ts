@@ -14,6 +14,9 @@ import {
   ElementoTexto,
   FamiliaDeFonte,
   PerfilDoDesenho,
+  DocumentoDesenho,
+  MarcaDagua,
+  Pagina,
 } from '../../models/desenho.model';
 
 export const LARGURA_PAGINA = 2480;
@@ -123,6 +126,8 @@ export function bolhasDoElemento(e: Elemento, perfil: PerfilDoDesenho): BolhaPos
         letra,
       }));
     }
+    case 'Imagem':
+      return [];
     default:
       return [];
   }
@@ -301,6 +306,7 @@ export interface Tinta extends Caixa {
     | 'preenchimento'
     | 'linha'
     | 'logo'
+    | 'imagem'
     | 'glifos'
     | 'numero'
     | 'letra-cabecalho'
@@ -352,6 +358,9 @@ export function caixasDeTinta(e: Elemento, bolha: Bolha): Tinta[] {
       return [marcar('linha', caixaDaLinha(e))];
     case 'Logo':
       return [marcar('logo', caixa(e))];
+    // A caixa toda: ajustada à proporção, a imagem só ocupa menos do que isto.
+    case 'Imagem':
+      return [marcar('imagem', caixa(e))];
     case 'GradeDeQuestoes':
       return [
         ...numerosDaGrade(e, bolha.raio).map((r) => marcar('numero', r.caixa)),
@@ -381,6 +390,8 @@ export function caixaDoElemento(e: Elemento, bolha: Bolha, perfil: PerfilDoDesen
   switch (e.tipo) {
     case 'Linha':
       return caixaDaLinha(e);
+    case 'Imagem':
+      return { x: e.x, y: e.y, largura: e.largura, altura: e.altura };
     case 'GradeDeQuestoes':
     case 'QuadroDeFlags':
     case 'CodigoDeficiencia': {
@@ -419,3 +430,41 @@ export const sobrepoem = (a: Caixa, b: Caixa): boolean =>
 /** Passos entre linhas e colunas de uma grade de código, no perfil. */
 export const linhasDoCodigo = (e: ElementoCodigoDeficiencia, perfil: PerfilDoDesenho): number =>
   Math.ceil(perfil.letrasCodigo.length / Math.max(1, perfil.porLinha));
+
+/** Folga do disco branco sob cada bolha quando há fundo ou marca d'água (contrato). */
+export const raioDeLimpeza = (bolha: Bolha): number => 1.6 * bolha.raio + 8;
+
+export interface Limpeza {
+  discos: { x: number; y: number; raio: number }[];
+  regioes: Caixa[];
+}
+
+/**
+ * O que é apagado do fundo e da marca antes dos componentes: um disco sob cada bolha e a região
+ * do QR. Sem fundo nem marca não há o que limpar.
+ */
+export function limpeza(documento: DocumentoDesenho, perfil: PerfilDoDesenho): Limpeza {
+  const { fundo, marcaDagua } = documento.pagina;
+  if ((!fundo || fundo.tipo === 'nenhum') && !marcaDagua) return { discos: [], regioes: [] };
+  const raio = raioDeLimpeza(documento.bolha);
+  return {
+    discos: documento.elementos.flatMap((e) =>
+      bolhasDoElemento(e, perfil).map((b) => ({ x: b.x, y: b.y, raio })),
+    ),
+    regioes: documento.elementos.flatMap((e) =>
+      e.tipo === 'Qr' ? [{ x: e.x, y: e.y, largura: e.largura, altura: e.altura }] : [],
+    ),
+  };
+}
+
+/** Caixa da marca d'água antes da rotação: largura em % da página, altura pela proporção. */
+export function caixaDaMarca(
+  marca: MarcaDagua,
+  pagina: Pagina,
+  imagem: { largura: number; altura: number },
+): Caixa {
+  const largura = (pagina.largura * marca.escala) / 100;
+  const altura = (largura * imagem.altura) / Math.max(1, imagem.largura);
+  const centro = marca.centro ?? { x: pagina.largura / 2, y: pagina.altura / 2 };
+  return { x: centro.x - largura / 2, y: centro.y - altura / 2, largura, altura };
+}

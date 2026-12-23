@@ -51,7 +51,14 @@ export interface Escrita {
 /** `font-family` da fonte servida pelo backend, com a instalada como reserva. */
 export const familiaCss = (familia: FamiliaDeFonte): string => `'SC ${familia}', '${familia}'`;
 
+export interface Figura extends Caixa {
+  imagemId: string;
+  opacidade: number;
+  proporcao: 'xMidYMid meet' | 'none';
+}
+
 export interface Primitivas {
+  imagens: Figura[];
   retangulos: Retangulo[];
   circulos: Circulo[];
   textos: Escrita[];
@@ -97,7 +104,7 @@ const guia = (c: Caixa, texto: string): Escrita => ({
 });
 
 export function primitivas(e: Elemento, bolha: Bolha, perfil: PerfilDoDesenho): Primitivas {
-  const p: Primitivas = { retangulos: [], circulos: [], textos: [] };
+  const p: Primitivas = { imagens: [], retangulos: [], circulos: [], textos: [] };
   switch (e.tipo) {
     // QR e campos do aluno não saem no master: aparecem só como região.
     case 'Qr':
@@ -147,6 +154,18 @@ export function primitivas(e: Elemento, bolha: Bolha, perfil: PerfilDoDesenho): 
     case 'Logo':
       p.retangulos.push(retangulo(e, 'logo'));
       p.textos.push(guia(e, NOME_DO_DONO[e.dono]));
+      break;
+    // Explícito: no padrão, a imagem viraria um grupo de bolhas vazio e sumiria da página.
+    case 'Imagem':
+      p.imagens.push({
+        x: e.x,
+        y: e.y,
+        largura: e.largura,
+        altura: e.altura,
+        imagemId: e.imagemId,
+        opacidade: e.opacidade,
+        proporcao: e.manterProporcao ? 'xMidYMid meet' : 'none',
+      });
       break;
     default: {
       const { raio, espessura } = bolha;

@@ -125,6 +125,8 @@ export function nomeDoElemento(e: Elemento): string {
       return NOME_DO_DONO[e.dono];
     case 'GradeDeQuestoes':
       return `Grade ${e.primeiraQuestao}–${e.primeiraQuestao + totalDeQuestoes(e) - 1}`;
+    case 'Imagem':
+      return NOME_DO_TIPO.Imagem;
     default:
       return NOME_DO_TIPO[e.tipo];
   }
