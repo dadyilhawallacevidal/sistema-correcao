@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 (2026-12-23)
+
+Estilo de texto, fundo, marca d'água e recuperação do master (`specs/002-editor-estilo-fundo-importacao`).
+
+- Textos com família (DejaVu e Liberation), tamanho, negrito, itálico, sublinhado e cor, desenhados no editor com as
+  mesmas fontes do cartão impresso.
+- Fundo da página (cor ou imagem) e marca d'água, com limpeza branca em volta das bolhas e conferência que bloqueia a
+  publicação quando a leitura ficaria comprometida.
+- Imagens do template: enviar, inserir, usar como fundo ou marca d'água e apagar as que não estão em uso.
+- "Editar no sistema": o cartão enviado como arquivo vai para o editor com bolhas, textos, imagens, linhas e
+  retângulos recuperados (melhor esforço, com OCR em português). "Partir de um template existente" também recupera.
+- Documento de desenho na versão 2; os desenhos da 0.3.0 abrem e geram o mesmo master.
+
 ## 0.3.0 (2026-12-23)
 
 Editor de layout master (`specs/001-editor-layout-master`).
