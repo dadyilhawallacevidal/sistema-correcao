@@ -18,7 +18,7 @@ public sealed class DesenhoJobEPublicacaoTestes(ApiFixture api) : TesteDeDesenho
         await using var fabrica = Fabrica();
         var http = fabrica.Como(M.A1.Admin.Http);
         var id = await CriarDesenhadoAsync(http);
-        await SalvarAsync(http, id, 0, Desenhos.Padrao());
+        await SalvarAsync(http, id, 0, Desenhos.Padrao(Desenhos.Adornos()));
 
         var jobId = await RenderizarAsync(http, id, 1);
 
@@ -32,8 +32,7 @@ public sealed class DesenhoJobEPublicacaoTestes(ApiFixture api) : TesteDeDesenho
         Assert.Equal((20, 4, 4, 0), (
             versao.Em("qtdQuestoes").GetInt32(), versao.Em("qtdAlternativas").GetInt32(),
             versao.Em("qtdFlags").GetInt32(), versao.Em("qtdCodigoDeficiencia").GetInt32()));
-        // Sem moldura nem texto, o alinhamento é fraco: avisa e não impede publicar (US2.5).
-        Assert.Equal(["alinhamento-fraco"], Codigos(versao, "avisos"));
+        Assert.Empty(Codigos(versao, "avisos"));
         Assert.Equal(5, versao.Em("posicoes").GetArrayLength());
         Assert.Equal((1240, 1754), await PngAsync(http, $"/templates/{id}/layouts/1/previa"));
         var antes = await http.Enviar("GET", $"/templates/{id}").Json(200);
@@ -50,6 +49,26 @@ public sealed class DesenhoJobEPublicacaoTestes(ApiFixture api) : TesteDeDesenho
         var nome = depois.Em("posicoes").EnumerateArray().Single(p => p.Texto("campo") == "Nome");
         Assert.Equal((700, 180), (nome.Em("x").GetInt32(), nome.Em("y").GetInt32()));
         await http.Enviar("POST", $"/templates/{id}/ativar").Json(200);
+    }
+
+    [Fact]
+    public async Task Cartao_sem_estrutura_fica_em_rascunho_e_nao_publica()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(M.A1.Admin.Http);
+        var id = await CriarDesenhadoAsync(http);
+        await SalvarAsync(http, id, 0, Desenhos.Padrao());
+        await RenderizarAsync(http, id, 1);
+
+        var versao = await http.Enviar("GET", $"/templates/{id}/layouts/1").Json(200);
+        var recusa = await http.Enviar("POST", $"/templates/{id}/layouts/1/publicar").Json(409);
+
+        Assert.Equal(["alinhamento-fraco"], Codigos(versao, "avisos"));
+        Assert.Equal("alinhamento-fraco", recusa.Texto("codigo"));
+        var depois = await http.Enviar("GET", $"/templates/{id}/layouts/1").Json(200);
+        Assert.Equal("Rascunho", depois.Texto("situacao"));
+        var template = await http.Enviar("GET", $"/templates/{id}").Json(200);
+        Assert.False(template.Em("temMaster").GetBoolean());
     }
 
     [Fact]

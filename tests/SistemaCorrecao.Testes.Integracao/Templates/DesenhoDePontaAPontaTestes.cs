@@ -8,9 +8,20 @@ public sealed class DesenhoDePontaAPontaTestes(ApiFixture api) : TesteDeDesenho(
 {
     private const string Matricula = "2027009001";
 
-    [Fact]
-    public async Task Cartao_desenhado_e_publicado_e_lido_sem_divergencia()
+    /// <summary>
+    /// Com os adornos de um cartão completo e só com a moldura e a linha do desenho novo do editor, que precisam bastar
+    /// para o alinhamento (sem elas, este mesmo cartão é lido deslocado).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cartao_desenhado_e_publicado_e_lido_sem_divergencia(bool soComAEstruturaDoDesenhoNovo)
     {
+        var desenho = soComAEstruturaDoDesenhoNovo
+            ? Desenhos.Documento([
+                Desenhos.QrDoDesenhoNovo(), .. Desenhos.Campos(), Desenhos.Grade(), Desenhos.Flags(),
+                .. Desenhos.EstruturaDoDesenhoNovo()])
+            : Desenhos.Padrao(Desenhos.Adornos());
         await using var fabrica = Api.CriarFabrica(new()
         {
             ["Jobs:Servidor"] = "true", ["Jobs:Fila"] = $"ponta-{Guid.NewGuid():N}",
@@ -19,7 +30,7 @@ public sealed class DesenhoDePontaAPontaTestes(ApiFixture api) : TesteDeDesenho(
 
         // Desenhar, gerar, publicar e ativar.
         var template = await CriarDesenhadoAsync(gestor);
-        await SalvarAsync(gestor, template, 0, Desenhos.Padrao(Desenhos.Adornos()));
+        await SalvarAsync(gestor, template, 0, desenho);
         await RenderizarAsync(gestor, template, 1);
         var versao = await gestor.Enviar("GET", $"/templates/{template}/layouts/1").Json(200);
         Assert.Empty(versao.Em("avisos").EnumerateArray());

@@ -60,6 +60,25 @@ public sealed class PublicacaoDoDesenhoTestes
         Assert.NotNull(_template.PrimeiraPublicacaoEm);
     }
 
+    [Fact]
+    public async Task Publicar_com_alinhamento_fraco_e_recusado_sem_tocar_no_template()
+    {
+        var fraca = VersaoLayout.Desenho(5, 3, "Motivo", new Area(100, 100, 540, 540), 1, importado: false);
+        fraca.ConcluirExtracao(
+            new ResumoLayout(2480, 3508, 20, 4, 4, 0, 0, new Area(100, 100, 540, 540)),
+            new ArquivosDoLayout("l.json", "ref.png", "h", "hash-do-master"), _template,
+            [new AvisoDeLayout(CodigosDeAviso.AlinhamentoFraco, "Pouca estrutura.")]);
+        _falsos.Layouts.ObterAsync(5, 3, Ct).Returns(fraca);
+
+        var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(
+            () => Layouts.PublicarAsync(_template.PublicId, 3, Ct));
+
+        Assert.Equal("alinhamento-fraco", erro.Codigo);
+        Assert.False(_template.TemMaster);
+        Assert.Equal(SituacaoLayout.Rascunho, fraca.Situacao);
+        _falsos.Posicoes.DidNotReceiveWithAnyArgs().Adicionar(default!);
+    }
+
     [Theory]
     [InlineData(true, OrigemDoMaster.Desenho)]
     [InlineData(false, OrigemDoMaster.Arquivo)]
