@@ -21,17 +21,33 @@ RUN dotnet publish src/SistemaCorrecao.Api -c Release -r linux-x64 --self-contai
     -p:MinVerSkip=true -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
-# curl: HEALTHCHECK. fontes DejaVu: texto nos PDFs. O restante é exigido pelo libOpenCvSharpExtern.so,
+# curl: HEALTHCHECK. Fontes DejaVu e Liberation: texto nos PDFs e no cartão desenhado. tesseract (português):
+# recuperação do texto de um cartão enviado como arquivo. O restante é exigido pelo libOpenCvSharpExtern.so,
 # cujo runtime oficial é compilado com GTK.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        curl fonts-dejavu-core \
+        curl fonts-dejavu-core fonts-dejavu-extra fonts-liberation tesseract-ocr tesseract-ocr-por \
         libatk1.0-0t64 libatomic1 libcairo-gobject2 libcairo2 libdrm2 libfreetype6 libgdk-pixbuf-2.0-0 \
         libglib2.0-0t64 libgtk-3-0t64 libharfbuzz0b libpango-1.0-0 libpangocairo-1.0-0 libx11-6 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=publicacao /app ./
 COPY --from=cliente /cliente/dist/ClientApp/browser ./wwwroot
+# Falta de fonte ou do idioma do OCR quebra aqui (os 24 arquivos das seis famílias, research R2 da feature 002).
+RUN for familia in DejaVuSans DejaVuSansMono; do \
+        for estilo in "" -Bold -Oblique -BoldOblique; do \
+            test -n "$(find /usr/share/fonts -name "$familia$estilo.ttf")" || { echo "fonte ausente: $familia$estilo.ttf"; exit 1; }; \
+        done; \
+    done \
+    && for estilo in "" -Bold -Italic -BoldItalic; do \
+        test -n "$(find /usr/share/fonts -name "DejaVuSerif$estilo.ttf")" || { echo "fonte ausente: DejaVuSerif$estilo.ttf"; exit 1; }; \
+    done \
+    && for familia in LiberationSans LiberationSerif LiberationMono; do \
+        for estilo in Regular Bold Italic BoldItalic; do \
+            test -n "$(find /usr/share/fonts -name "$familia-$estilo.ttf")" || { echo "fonte ausente: $familia-$estilo.ttf"; exit 1; }; \
+        done; \
+    done \
+    && tesseract --list-langs | grep -qx por || { echo "tesseract sem o idioma por"; exit 1; }
 # Falta de biblioteca nativa quebra aqui, não na primeira leitura de cartão.
 RUN for f in libOpenCvSharpExtern.so libpdfium.so libSkiaSharp.so; do \
         test -f "$f" || { echo "ausente: $f"; exit 1; }; \
