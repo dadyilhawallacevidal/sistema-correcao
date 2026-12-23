@@ -162,29 +162,46 @@ describe('EditorDesenhoComponent', () => {
     expect(editor.documento()).toBe(inicio);
   });
 
-  it('saves, renders, follows the job and opens the preview of the new version', async () => {
-    await abrir();
-    for (const chave of ['qr', 'nome', 'matricula', 'turma', 'unidade', 'grade', 'flags']) {
-      editor.inserir(item(chave));
-    }
-    await atualizar(fixture);
+  /** O acompanhamento do job é por polling: o relógio é do teste. */
+  async function comTimersFalsos(cenario: () => Promise<void>) {
     vi.useFakeTimers();
     try {
-      botao(tela, 'Renderizar e extrair').click();
-      expect(dialogos.atual()!.mensagem).toContain('será salvo antes');
-      dialogos.atual()!.responder(true, 'Primeiro cartão');
-      await vi.advanceTimersByTimeAsync(0);
-      fixture.detectChanges();
-      expect(editor.alterado()).toBe(false);
-      expect(textoDe(fixture)).toContain('Gerando…');
-      await vi.advanceTimersByTimeAsync(10_000);
-      fixture.detectChanges();
+      await cenario();
     } finally {
       // Timers agendados pelo Angular enquanto falsos precisam rodar, senão `whenStable` trava.
       await vi.runOnlyPendingTimersAsync();
       vi.useRealTimers();
     }
     await atualizar(fixture);
+  }
+
+  async function passar(ms: number) {
+    await vi.advanceTimersByTimeAsync(ms);
+    fixture.detectChanges();
+  }
+
+  /** Monta um desenho sem problemas e manda salvar e renderizar pela tela, até o job acabar. */
+  async function renderizarPelaTela(motivo: string, aoPedir: () => void = () => undefined) {
+    for (const chave of ['qr', 'nome', 'matricula', 'turma', 'unidade', 'grade', 'flags']) {
+      editor.inserir(item(chave));
+    }
+    await atualizar(fixture);
+    await comTimersFalsos(async () => {
+      botao(tela, 'Renderizar e extrair').click();
+      expect(dialogos.atual()!.mensagem).toContain('será salvo antes');
+      dialogos.atual()!.responder(true, motivo);
+      await passar(0);
+      aoPedir();
+      await passar(10_000);
+    });
+  }
+
+  it('saves, renders, follows the job and opens the preview of the new version', async () => {
+    await abrir();
+    await renderizarPelaTela('Primeiro cartão', () => {
+      expect(editor.alterado()).toBe(false);
+      expect(textoDe(fixture)).toContain('Gerando…');
+    });
     expect(textoDe(fixture)).toContain('Versão 1 gerada em rascunho.');
     await clicar('Ver prévia da versão 1');
     await atualizar(fixture);
@@ -201,6 +218,21 @@ describe('EditorDesenhoComponent', () => {
     await clicar('Tentar novamente');
     expect(textoDe(fixture)).not.toContain('Falha ao abrir.');
     expect(elemento(fixture, 'app-pagina-desenho svg')).toBeTruthy();
+  });
+
+  it('blocks a new render again while a failed job is reprocessed', async () => {
+    await abrir();
+    await renderizarPelaTela('Motivo para falhar');
+    expect(textoDe(fixture)).toContain('Não foi possível gravar o master.');
+    expect(botao(tela, 'Renderizar e extrair').disabled).toBe(false);
+    await comTimersFalsos(async () => {
+      botao(tela, 'Reprocessar').click();
+      await passar(0);
+      expect(botao(tela, 'Gerando…').disabled).toBe(true);
+      await passar(10_000);
+    });
+    expect(botao(tela, 'Renderizar e extrair').disabled).toBe(false);
+    expect(textoDe(fixture)).toContain('Versão 1 gerada em rascunho.');
   });
 
   it('opens read only for the operator', async () => {

@@ -47,8 +47,8 @@
     class="inteira"
     [jobId]="jobId()"
     [permiteReprocessar]="podeReprocessar()"
+    (atualizado)="acompanhado($event)"
     (concluido)="concluido()"
-    (falhou)="gerando.set(false)"
   />
   @if (versaoGerada(); as v) {
     <app-aviso class="inteira">

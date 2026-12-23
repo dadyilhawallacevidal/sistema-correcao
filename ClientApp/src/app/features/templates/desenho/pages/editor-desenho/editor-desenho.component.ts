@@ -6,7 +6,7 @@ import { SEM_TOAST } from '@core/interceptors/contexto';
 import { AcompanharJobComponent } from '@shared/components/acompanhar-job';
 import { AvisoComponent } from '@shared/components/aviso';
 import { PageHeaderComponent } from '@shared/components/page-header';
-import { jobTerminado } from '@shared/models/job.model';
+import { Job, jobTerminado } from '@shared/models/job.model';
 import { Problema, lerProblema } from '@shared/models/problema.model';
 import { DialogoService } from '@shared/services/dialogo.service';
 import { JobService } from '@shared/services/job.service';
@@ -215,6 +215,11 @@ export class EditorDesenhoComponent {
       this.gerando.set(false);
       this.mostrar(lerProblema(erro));
     }
+  }
+
+  /** Cada consulta do job: cobre também o reprocessamento depois de uma falha. */
+  protected acompanhado(job: Job): void {
+    this.gerando.set(!jobTerminado(job));
   }
 
   protected concluido(): void {
