@@ -2,12 +2,12 @@
 @if (envio.erros()) {
   <app-aviso tipo="danger">{{ envio.erros() }}</app-aviso>
 }
-@if (travado()) {
-  <app-aviso tipo="warning"> Template publicado ou em uso: só o nome pode mudar. </app-aviso>
+@if (bloqueio(); as motivo) {
+  <app-aviso tipo="warning">{{ motivo }}</app-aviso>
 }
 <form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
   <app-form-secao titulo="Dados do template">
-    <app-dynamic-form [formulario]="form" [campos]="campos" />
+    <app-dynamic-form [formulario]="form" [campos]="campos()" />
   </app-form-secao>
   <app-form-acoes>
     <a class="btn btn-secondary" [routerLink]="voltar()">Voltar</a>
