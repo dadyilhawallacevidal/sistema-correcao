@@ -1,0 +1,50 @@
+:host {
+  display: block;
+}
+section {
+  padding: 0.75rem 1rem;
+}
+header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+h3 {
+  font-size: var(--fs-base);
+}
+ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  color: var(--danger);
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button:hover,
+button.ativo {
+  text-decoration: underline;
+}
+code {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+p {
+  margin: 0.25rem 0 0;
+}

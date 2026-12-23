@@ -11,6 +11,7 @@ export const IDS_PILOTO = {
   alunoBruno: id(1102),
   alunoCarla: id(1103),
   template44: id(2001),
+  templateDesenhado: id(2070),
   simulado7: id(3001),
   lote1: id(4001),
   jobConcluido: id(5001),

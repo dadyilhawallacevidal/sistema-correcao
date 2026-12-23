@@ -104,6 +104,11 @@ export class MockApi {
           estado: this.fatia(alvo),
           estadoDe: (outro) => this.fatia(outro),
           unidades: () => this.unidadesVisiveis(p).map((u) => this.publicarUnidade(u)),
+          logos: () => {
+            const cliente = this.banco.clientes.find((c) => c.id === clienteId);
+            const empresa = this.banco.empresas.find((e) => e.id === cliente?.empresaId);
+            return { cliente: cliente?.logoUrl ?? null, empresa: empresa?.logoUrl ?? null };
+          },
           jobTerminado: (job) => {
             for (const ouvinte of MODULOS_PILOTO) {
               ouvinte.aoTerminarJob?.[job.tipo]?.(job, contexto(ouvinte));

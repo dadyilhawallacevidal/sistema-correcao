@@ -1,0 +1,39 @@
+:host {
+  display: block;
+}
+section {
+  height: 100%;
+  padding: 0.75rem;
+  overflow-y: auto;
+}
+h3 {
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+  margin: 0.5rem 0 0.35rem;
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+button {
+  width: 100%;
+  justify-content: flex-start;
+  cursor: grab;
+  touch-action: none;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+.cdk-drag-preview {
+  box-shadow: var(--shadow-md);
+  cursor: grabbing;
+}
+.cdk-drag-placeholder {
+  opacity: 0.4;
+}

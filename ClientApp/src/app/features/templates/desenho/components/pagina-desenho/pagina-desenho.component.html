@@ -1,0 +1,97 @@
+<div class="mesa" #mesa (pointerdown)="selecionar(null, $event)">
+  <div class="quadro">
+    <div class="canto">mm</div>
+    <app-regua class="topo" eixo="x" [escala]="escala()" />
+    <app-regua class="lado" eixo="y" [escala]="escala()" />
+    <svg
+      #pagina
+      class="papel"
+      viewBox="0 0 2480 3508"
+      [attr.width]="largura()"
+      [attr.height]="altura()"
+      aria-label="Página do cartão"
+    >
+      <rect class="fundo" x="0" y="0" width="2480" height="3508" />
+      @for (d of elementos(); track d.elemento.id) {
+        <g
+          class="elemento"
+          cdkDrag
+          tabindex="0"
+          role="button"
+          [attr.aria-label]="d.nome"
+          [attr.aria-pressed]="editor.selecionadoId() === d.elemento.id"
+          [cdkDragDisabled]="editor.somenteLeitura()"
+          [class.com-problema]="destacados().has(d.elemento.id)"
+          [attr.data-id]="d.elemento.id"
+          [attr.data-tipo]="d.elemento.tipo"
+          (pointerdown)="selecionar(d.elemento.id, $event)"
+          (keydown.enter)="selecionarPeloTeclado(d.elemento.id, $event)"
+          (cdkDragStarted)="arrastando.set(d.elemento.id)"
+          (cdkDragEnded)="aoSoltar(d.elemento.id, $event)"
+        >
+          <title>{{ d.nome }}</title>
+          <rect
+            class="alvo"
+            [attr.x]="d.caixa.x"
+            [attr.y]="d.caixa.y"
+            [attr.width]="d.caixa.largura"
+            [attr.height]="d.caixa.altura"
+          />
+          @for (r of d.retangulos; track $index) {
+            <rect
+              [attr.class]="r.classe"
+              [attr.x]="r.x"
+              [attr.y]="r.y"
+              [attr.width]="r.largura"
+              [attr.height]="r.altura"
+            />
+          }
+          @for (c of d.circulos; track $index) {
+            <circle
+              class="bolha"
+              [attr.cx]="c.x"
+              [attr.cy]="c.y"
+              [attr.r]="c.raio - c.espessura / 2"
+              [attr.stroke-width]="c.espessura"
+            />
+          }
+          @for (t of d.textos; track $index) {
+            <text
+              [attr.class]="t.classe"
+              [attr.x]="t.x"
+              [attr.y]="t.y"
+              [attr.font-size]="t.corpo"
+              [attr.text-anchor]="t.ancora"
+              [attr.font-weight]="t.negrito ? 700 : 400"
+            >
+              {{ t.texto }}
+            </text>
+          }
+        </g>
+      }
+      @if (selecao(); as s) {
+        <g class="selecao">
+          <rect
+            class="contorno"
+            [attr.x]="s.caixa.x"
+            [attr.y]="s.caixa.y"
+            [attr.width]="s.caixa.largura"
+            [attr.height]="s.caixa.altura"
+          />
+          @for (a of s.alcas; track a.alca) {
+            <rect
+              class="alca"
+              [attr.data-alca]="a.alca"
+              [class]="'alca alca-' + a.alca"
+              [attr.x]="a.x - s.lado / 2"
+              [attr.y]="a.y - s.lado / 2"
+              [attr.width]="s.lado"
+              [attr.height]="s.lado"
+              (pointerdown)="iniciarAlca(a.alca, $event)"
+            />
+          }
+        </g>
+      }
+    </svg>
+  </div>
+</div>

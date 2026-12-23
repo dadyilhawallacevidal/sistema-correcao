@@ -71,18 +71,18 @@ unidade e o teste da migração. Ao fim, a solução compila e os testes atuais 
 
 **Meta**: editor completo no modo mock. **Independente**: `npm test` e `npm run start:mock`.
 
-- [ ] T035 `ClientApp/package.json` e `package-lock.json`: `@angular/cdk` ^22.3.
-- [ ] T036 [P] [US1] `F/models/desenho.model.ts` (todos os tipos e campos de contracts/desenho-v1.md e api-desenho.md), campos novos em `F/models/templates.model.ts` e `RenderizarDesenho` em `C/shared/models/job.model.ts`.
-- [ ] T037 [US1] [US4] `F/desenho/services/desenho.service.ts` e spec: os cinco endpoints.
-- [ ] T038 [US1] [US2] [US4] `C/mock/piloto/desenhos.mock.ts` (novo), `index.ts`, `templates.mock.ts` e `jobs.mock.ts`: endpoints, erros, revisão, problemas principais, job de renderização, publicação da versão desenhada, recusas por origem e quantidades padrão do template desenhado.
-- [ ] T039 [US3] `F/desenho/estado/editor-desenho.ts` e spec: documento imutável em signals, seleção, inserir, mover, redimensionar, duplicar, excluir, encaixe com passo em mm, zoom 25–200%, desfazer/refazer com ao menos 50 passos (US3.4, US3.5, US3.6).
-- [ ] T040 [P] [US1] `F/desenho/utils/geometria.ts` e spec: mm ↔ pontos, posição das bolhas (número por linha do código vindo de `perfil.porLinha`), caixas de tinta e arredondamento iguais aos de contracts/desenho-v1.md.
-- [ ] T041 [US1] [US3] `F/desenho/components/pagina-desenho/`: SVG 2480 × 3508 com todos os elementos, régua em mm, zoom, mover com CDK DragDrop e alças de redimensionamento; specs (US3.1, US3.6).
-- [ ] T042 [US1] [US3] `F/desenho/components/paleta-componentes/`: os componentes de FR-006, arrastar e soltar convertendo o ponto para a página; specs (US1.3, US3.1).
-- [ ] T043 [US1] [US3] `F/desenho/components/painel-propriedades/` e `F/desenho/forms/` (classes que herdam de `FormGroup`): todas as propriedades de cada tipo, em mm quando medida e gravadas em pontos inteiros, mais o raio (14..44) e o traço do cartão; specs (US1.3, US3.1).
-- [ ] T044 [US2] [US3] `F/desenho/components/lista-problemas/`: problemas do servidor e destaque do componente, aviso de logo indisponível (US2.4, US3.3); specs.
-- [ ] T045 [US4] `F/desenho/components/partir-de-template/`: lista templates Prova com desenho ou layout publicado (inclusive o próprio), confirma substituição quando há componentes, mostra a recusa (US4.1, US4.4, US4.5); specs.
-- [ ] T046 [US1] [US2] [US3] `F/desenho/pages/editor-desenho/` e `F/templates.routes.ts` (rota `:id/desenho`): carregar, salvar com conflito, confirmar saída com alteração, prévia do servidor, "Renderizar e extrair" com acompanhamento do job e atalho para a prévia da versão, marca "importado", somente leitura para Operador; specs (US1.1, US1.3, US1.4, US3.7).
+- [x] T035 `ClientApp/package.json` e `package-lock.json`: `@angular/cdk` ^22.3.
+- [x] T036 [P] [US1] `F/models/desenho.model.ts` (todos os tipos e campos de contracts/desenho-v1.md e api-desenho.md), campos novos em `F/models/templates.model.ts` e `RenderizarDesenho` em `C/shared/models/job.model.ts`.
+- [x] T037 [US1] [US4] `F/desenho/services/desenho.service.ts` e spec: os cinco endpoints.
+- [x] T038 [US1] [US2] [US4] `C/mock/piloto/desenhos.mock.ts` (novo), `index.ts`, `templates.mock.ts` e `jobs.mock.ts`: endpoints, erros, revisão, problemas principais, job de renderização, publicação da versão desenhada, recusas por origem e quantidades padrão do template desenhado.
+- [x] T039 [US3] `F/desenho/estado/editor-desenho.ts` e spec: documento imutável em signals, seleção, inserir, mover, redimensionar, duplicar, excluir, encaixe com passo em mm, zoom 25–200%, desfazer/refazer com ao menos 50 passos (US3.4, US3.5, US3.6).
+- [x] T040 [P] [US1] `F/desenho/utils/geometria.ts` e spec: mm ↔ pontos, posição das bolhas (número por linha do código vindo de `perfil.porLinha`), caixas de tinta e arredondamento iguais aos de contracts/desenho-v1.md.
+- [x] T041 [US1] [US3] `F/desenho/components/pagina-desenho/`: SVG 2480 × 3508 com todos os elementos, régua em mm, zoom, mover com CDK DragDrop e alças de redimensionamento; specs (US3.1, US3.6).
+- [x] T042 [US1] [US3] `F/desenho/components/paleta-componentes/`: os componentes de FR-006, arrastar e soltar convertendo o ponto para a página; specs (US1.3, US3.1).
+- [x] T043 [US1] [US3] `F/desenho/components/painel-propriedades/` e `F/desenho/forms/` (classes que herdam de `FormGroup`): todas as propriedades de cada tipo, em mm quando medida e gravadas em pontos inteiros, mais o raio (14..44) e o traço do cartão; specs (US1.3, US3.1).
+- [x] T044 [US2] [US3] `F/desenho/components/lista-problemas/`: problemas do servidor e destaque do componente, aviso de logo indisponível (US2.4, US3.3); specs.
+- [x] T045 [US4] `F/desenho/components/partir-de-template/`: lista templates Prova com desenho ou layout publicado (inclusive o próprio), confirma substituição quando há componentes, mostra a recusa (US4.1, US4.4, US4.5); specs.
+- [x] T046 [US1] [US2] [US3] `F/desenho/pages/editor-desenho/` e `F/templates.routes.ts` (rota `:id/desenho`): carregar, salvar com conflito, confirmar saída com alteração, prévia do servidor, "Renderizar e extrair" com acompanhamento do job e atalho para a prévia da versão, marca "importado", somente leitura para Operador; specs (US1.1, US1.3, US1.4, US3.7).
 
 **Checkpoint**: `npm test` e `npm run build` verdes (orçamento de estilos respeitado).
 

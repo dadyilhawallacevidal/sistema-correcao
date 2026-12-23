@@ -1,0 +1,34 @@
+:host {
+  display: grid;
+  grid-template-columns: var(--editor-paleta-w) minmax(0, 1fr) var(--editor-propriedades-w);
+  gap: 0.75rem;
+  align-items: stretch;
+}
+app-page-header,
+.inteira {
+  grid-column: 1 / -1;
+}
+/* O espaçamento vem do `gap`; componentes vazios não ocupam linha. */
+app-aviso,
+app-page-header ::ng-deep .cabeca {
+  margin-bottom: 0;
+}
+app-acompanhar-job:empty {
+  display: none;
+}
+app-paleta-componentes,
+app-pagina-desenho,
+app-painel-propriedades {
+  height: var(--editor-altura);
+  min-height: 0;
+}
+@media (max-width: 1100px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  app-paleta-componentes,
+  app-painel-propriedades {
+    height: auto;
+    max-height: var(--editor-altura);
+  }
+}

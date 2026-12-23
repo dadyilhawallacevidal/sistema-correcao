@@ -1,0 +1,74 @@
+<app-page-header titulo="Editor de layout" [descricao]="descricao()">
+  @if (dados()?.importado) {
+    <span class="pill pill-info" data-teste="importado">
+      Importado
+      @if (dados()?.importadoDe; as origem) {
+        de {{ origem.codigoQr }} · {{ origem.nome }}
+      }
+    </span>
+  }
+  <a class="btn btn-secondary" [routerLink]="['/templates', id()]">Voltar ao template</a>
+</app-page-header>
+<app-avisos-editor
+  class="inteira"
+  [templateId]="id()"
+  [falhaAoCarregar]="erroAoCarregar()"
+  [motivoDeLeitura]="motivoDeLeitura()"
+  [emUso]="template()?.emUso ?? false"
+  [conflito]="conflito()"
+  [erros]="erros()"
+  [versaoGerada]="versaoGerada()"
+  (tentarNovamente)="carregar()"
+  (recarregar)="recarregar()"
+  (verVersao)="verVersao($event)"
+/>
+@if (template(); as t) {
+  <app-barra-editor
+    class="inteira"
+    [revisao]="dados()!.revisao"
+    [salvando]="salvando()"
+    [gerando]="gerando()"
+    [emUso]="t.emUso"
+    (salvar)="salvar()"
+    (verPrevia)="verPrevia()"
+    (partir)="partindo.set(!partindo())"
+    (renderizar)="renderizar()"
+  />
+  <app-acompanhar-job
+    class="inteira"
+    [jobId]="jobId()"
+    [permiteReprocessar]="podeReprocessar()"
+    (atualizado)="acompanhado($event)"
+    (concluido)="concluido($event)"
+  />
+  @if (partindo()) {
+    <app-partir-de-template
+      class="inteira"
+      [templateId]="id()"
+      [revisao]="dados()!.revisao"
+      (importado)="importado($event)"
+      (fechar)="partindo.set(false)"
+    />
+  }
+  @if (previa(); as p) {
+    <app-previa-desenho
+      class="inteira"
+      [titulo]="p.titulo"
+      [imagem]="p.imagem"
+      [avisos]="p.avisos"
+      (fechar)="previa.set(null)"
+    />
+  }
+  <app-paleta-componentes (soltar)="soltar($event)" />
+  <app-pagina-desenho [destacados]="destacados()" />
+  <app-painel-propriedades />
+  <app-lista-problemas
+    class="inteira"
+    [problemas]="dados()!.problemas"
+    [logos]="dados()!.logos"
+    [salvo]="dados()!.revisao > 0"
+    (selecionar)="editor.selecionar($event)"
+  />
+} @else if (!erroAoCarregar()) {
+  <app-aviso class="inteira">Carregando o desenho…</app-aviso>
+}
