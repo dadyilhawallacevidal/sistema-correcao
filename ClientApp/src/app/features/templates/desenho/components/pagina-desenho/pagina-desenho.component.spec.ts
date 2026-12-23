@@ -11,6 +11,14 @@ const item = (chave: string) => PALETA.flatMap((g) => g.itens).find((i) => i.cha
 const retangulo = (left: number, top: number, width: number, height: number) =>
   ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
 
+/** O jsdom não tem `PointerEvent`. */
+const ponteiro = (tipo: string, clientX: number, button = 0) =>
+  Object.assign(new Event(tipo, { bubbles: true, cancelable: true }), {
+    clientX,
+    clientY: 0,
+    button,
+  });
+
 describe('PaginaDesenhoComponent', () => {
   let editor: EditorDesenho;
 
@@ -114,16 +122,33 @@ describe('PaginaDesenhoComponent', () => {
     editor.encaixe.set(false);
     editor.selecionar('retangulo');
     await atualizar(fixture);
-    const evento = (tipo: string, clientX: number) =>
-      Object.assign(new Event(tipo, { bubbles: true, cancelable: true }), { clientX, clientY: 0 });
-    raiz.querySelector('.alca-e')!.dispatchEvent(evento('pointerdown', 500));
-    window.dispatchEvent(evento('pointermove', 520));
-    window.dispatchEvent(evento('pointermove', 550));
-    window.dispatchEvent(evento('pointerup', 550));
-    window.dispatchEvent(evento('pointermove', 900));
+    raiz.querySelector('.alca-e')!.dispatchEvent(ponteiro('pointerdown', 500));
+    window.dispatchEvent(ponteiro('pointermove', 520));
+    window.dispatchEvent(ponteiro('pointermove', 550));
+    window.dispatchEvent(ponteiro('pointerup', 550));
+    window.dispatchEvent(ponteiro('pointermove', 900));
     const retang = () => editor.documento().elementos[1] as { largura: number };
     expect(retang().largura).toBe(700);
     editor.desfazer();
     expect(retang().largura).toBe(600);
+  });
+
+  it('commits what is being typed and ignores other buttons on a handle', async () => {
+    const { fixture, raiz } = await montar();
+    editor.selecionar('retangulo');
+    await atualizar(fixture);
+    const campo = document.body.appendChild(document.createElement('input'));
+    campo.focus();
+    const antes = editor.documento();
+    const alca = () => raiz.querySelector('.alca-e')!;
+    alca().dispatchEvent(ponteiro('pointerdown', 500, 2));
+    window.dispatchEvent(ponteiro('pointermove', 900));
+    expect(editor.documento()).toBe(antes);
+    expect(document.activeElement).toBe(campo);
+    expect(editor.selecionadoId()).toBe('retangulo');
+    alca().dispatchEvent(ponteiro('pointerdown', 500));
+    expect(document.activeElement).not.toBe(campo);
+    window.dispatchEvent(ponteiro('pointerup', 500));
+    campo.remove();
   });
 });

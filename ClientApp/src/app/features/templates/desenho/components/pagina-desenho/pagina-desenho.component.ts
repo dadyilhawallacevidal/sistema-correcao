@@ -120,9 +120,13 @@ export class PaginaDesenhoComponent {
 
   protected selecionar(id: string | null, evento: Event): void {
     evento.stopPropagation();
-    // O CDK impede o `blur` no mousedown: sem isto, o que se digitava no painel se perderia.
-    (document.activeElement as HTMLElement | null)?.blur?.();
+    this.confirmarDigitacao();
     this.editor.selecionar(id);
+  }
+
+  /** O CDK e as alças impedem o `blur` no mousedown: sem isto, o que se digitava se perderia. */
+  private confirmarDigitacao(): void {
+    (document.activeElement as HTMLElement | null)?.blur?.();
   }
 
   aoSoltar(id: string, evento: Pick<CdkDragEnd, 'distance'> & { source: { reset(): void } }): void {
@@ -135,6 +139,8 @@ export class PaginaDesenhoComponent {
   protected iniciarAlca(alca: Alca, evento: PointerEvent): void {
     evento.stopPropagation();
     evento.preventDefault();
+    if (evento.button !== 0) return;
+    this.confirmarDigitacao();
     const id = this.editor.selecionadoId();
     if (!id) return;
     const inicio = this.pontoNaPagina(evento.clientX, evento.clientY);
