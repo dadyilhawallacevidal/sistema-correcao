@@ -31,12 +31,20 @@ export class PartirDeTemplateComponent implements OnInit {
 
   protected readonly origens = signal<Template[] | null>(null);
   protected readonly erro = signal('');
+  protected readonly erroAoListar = signal('');
   protected readonly enviando = signal(false);
 
   ngOnInit(): void {
-    this.templates.listarTodos({ tipo: 'Prova' }).subscribe((todos) =>
-      this.origens.set(todos.filter((t) => t.temDesenho || t.versaoLayoutPublicada !== null)),
-    );
+    this.listar();
+  }
+
+  protected listar(): void {
+    this.erroAoListar.set('');
+    this.templates.listarTodos({ tipo: 'Prova' }).subscribe({
+      next: (todos) =>
+        this.origens.set(todos.filter((t) => t.temDesenho || t.versaoLayoutPublicada !== null)),
+      error: (e) => this.erroAoListar.set(lerProblema(e).title),
+    });
   }
 
   protected async usar(origem: Template): Promise<void> {

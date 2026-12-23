@@ -89,6 +89,13 @@
     [salvo]="dados()!.revisao > 0"
     (selecionar)="editor.selecionar($event)"
   />
+} @else if (erroAoCarregar()) {
+  <app-aviso class="inteira" tipo="danger">
+    {{ erroAoCarregar() }}
+    <button type="button" class="btn btn-sm btn-secondary" (click)="carregar()">
+      Tentar novamente
+    </button>
+  </app-aviso>
 } @else {
   <app-aviso class="inteira">Carregando o desenho…</app-aviso>
 }

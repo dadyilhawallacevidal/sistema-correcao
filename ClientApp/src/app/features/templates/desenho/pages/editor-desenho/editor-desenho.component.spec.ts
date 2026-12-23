@@ -1,5 +1,6 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, throwError } from 'rxjs';
 import { DialogoService } from '@shared/services/dialogo.service';
 import {
   GESTOR,
@@ -13,6 +14,7 @@ import {
 } from '../../../../../../testing/apoio';
 import { IDS } from '../../../../../mock/mock-dados';
 import { IDS_PILOTO } from '../../../../../mock/piloto/base';
+import { TemplatesService } from '../../../services/templates.service';
 import { EditorDesenho } from '../../estado/editor-desenho';
 import { DesenhoService } from '../../services/desenho.service';
 import { PALETA } from '../../utils/elementos';
@@ -167,6 +169,18 @@ describe('EditorDesenhoComponent', () => {
     await clicar('Ver prévia da versão 1');
     await atualizar(fixture);
     expect(textoDe(fixture)).toContain('Versão 1: pré-visualização');
+  });
+
+  it('shows a failure to load and opens the editor on a new attempt', async () => {
+    vi.spyOn(TestBed.inject(TemplatesService), 'detalhar').mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 500, error: { title: 'Falha ao abrir.' } })),
+    );
+    await abrir();
+    expect(textoDe(fixture)).toContain('Falha ao abrir.');
+    expect(textoDe(fixture)).not.toContain('Carregando o desenho');
+    await clicar('Tentar novamente');
+    expect(textoDe(fixture)).not.toContain('Falha ao abrir.');
+    expect(elemento(fixture, 'app-pagina-desenho svg')).toBeTruthy();
   });
 
   it('opens read only for the operator', async () => {

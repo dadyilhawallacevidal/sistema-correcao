@@ -1,8 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { throwError } from 'rxjs';
 import { DialogoService } from '@shared/services/dialogo.service';
 import {
   GESTOR,
   atualizar,
+  botao,
   configurarComMock,
   elemento,
   entrar,
@@ -11,6 +14,7 @@ import {
 } from '../../../../../../testing/apoio';
 import { IDS_PILOTO } from '../../../../../mock/piloto/base';
 import { DesenhoResponse } from '../../../models/desenho.model';
+import { TemplatesService } from '../../../services/templates.service';
 import { EditorDesenho, documentoVazio } from '../../estado/editor-desenho';
 import { PALETA } from '../../utils/elementos';
 import { PartirDeTemplateComponent } from './partir-de-template.component';
@@ -59,6 +63,19 @@ describe('PartirDeTemplateComponent', () => {
     dialogos.atual()!.responder(true);
     await atualizar(fixture);
     expect(importados).toHaveLength(1);
+  });
+
+  it('shows a failure to list the templates and tries again', async () => {
+    vi.spyOn(TestBed.inject(TemplatesService), 'listarTodos').mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 500, error: { title: 'Falha ao listar.' } })),
+    );
+    const { fixture } = await montar();
+    expect(textoDe(fixture)).toContain('Falha ao listar.');
+    expect(textoDe(fixture)).not.toContain('Carregando…');
+    botao(fixture.nativeElement, 'Tentar novamente').click();
+    await atualizar(fixture);
+    expect(textoDe(fixture)).not.toContain('Falha ao listar.');
+    expect(textoDe(fixture)).toContain('34 · Objetiva 44');
   });
 
   it('shows why the server refused', async () => {

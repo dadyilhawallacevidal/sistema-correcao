@@ -77,6 +77,7 @@ export class EditorDesenhoComponent {
   protected readonly template = signal<TemplateDetalhe | null>(null);
   protected readonly dados = signal<DesenhoResponse | null>(null);
   protected readonly salvando = signal(false);
+  protected readonly erroAoCarregar = signal('');
   protected readonly conflito = signal(false);
   protected readonly erros = signal<string[]>([]);
   protected readonly jobId = signal<string | null>(null);
@@ -119,6 +120,7 @@ export class EditorDesenhoComponent {
     const id = this.id();
     this.template.set(null);
     this.dados.set(null);
+    this.erroAoCarregar.set('');
     this.limparAvisos();
     this.previa.set(null);
     this.partindo.set(false);
@@ -128,14 +130,17 @@ export class EditorDesenhoComponent {
     forkJoin({
       template: this.templates.detalhar(id),
       desenho: this.desenhos.obter(id),
-    }).subscribe(({ template, desenho }) => {
-      this.template.set(template);
-      this.dados.set(desenho);
-      this.editor.cartao.set(template);
-      this.editor.perfil.set(desenho.perfil);
-      this.editor.somenteLeitura.set(!!this.motivoDeLeitura());
-      this.editor.carregar(desenho.documento);
-      if (template.origemMaster === 'Desenho') this.retomar();
+    }).subscribe({
+      next: ({ template, desenho }) => {
+        this.template.set(template);
+        this.dados.set(desenho);
+        this.editor.cartao.set(template);
+        this.editor.perfil.set(desenho.perfil);
+        this.editor.somenteLeitura.set(!!this.motivoDeLeitura());
+        this.editor.carregar(desenho.documento);
+        if (template.origemMaster === 'Desenho') this.retomar();
+      },
+      error: (erro) => this.erroAoCarregar.set(lerProblema(erro).title),
     });
   }
 
