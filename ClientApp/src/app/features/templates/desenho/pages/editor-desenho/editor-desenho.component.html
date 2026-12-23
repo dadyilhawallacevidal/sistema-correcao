@@ -64,7 +64,7 @@
   <app-painel-propriedades />
   <app-lista-problemas
     class="inteira"
-    [problemas]="dados()!.problemas"
+    [problemas]="problemas()"
     [logos]="dados()!.logos"
     [salvo]="dados()!.revisao > 0"
     (selecionar)="editor.selecionar($event)"
