@@ -208,7 +208,8 @@ Desvios aceitos no piloto, achados na revisão do backend.
   regiões, 200 componentes, 2000 caracteres por texto e 20.000 no documento.
 - **Qual master.** O conteúdo sai do master atual quando o hash é o da versão. Se a versão não tem hash (carga
   inicial) ou o master foi reenviado, ele é conferido pelas bolhas (0.4.1): 98% das do layout a até meio raio de um
-  anel detectado dão `master-conferido`; menos que isso, `master-diferente` e só a geometria.
+  anel detectado, com os anéis sem bolha no layout em no máximo 10% do total dele, dão `master-conferido`; senão,
+  `master-diferente` e só a geometria.
 - **Aparência da grade (0.4.1).** `fundoNumeracao`, `corBolha` e `corNumeracao` são opcionais; a recuperação os tira
   do master (`EstilosDoMaster`). A referência de alinhamento é o próprio master impresso: o scanner em preto e
   branco guarda o cinza em retícula (nos testes, `Digitalizacao.Reticula`), não o corta num limiar.

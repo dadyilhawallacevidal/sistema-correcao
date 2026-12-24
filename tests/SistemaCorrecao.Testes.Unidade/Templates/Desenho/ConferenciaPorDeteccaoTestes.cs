@@ -45,6 +45,36 @@ public sealed class ConferenciaPorDeteccaoTestes
         Assert.Equal(confere, ConferenciaPorDeteccao.Confere(geometria, detectados));
     }
 
+    /// <summary>50 bolhas no layout: sobram até 5 anéis do master sem bolha correspondente.</summary>
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(6, false)]
+    public void Confere_ComAneisAMais_DeveTolerarAteDezPorCento(int sobras, bool confere)
+    {
+        var geometria = Fileira(50);
+
+        var detectados = geometria.Circulos()
+            .Concat(Enumerable.Range(0, sobras).Select(i => new Circulo(100 + (i * 45), 900, 20)))
+            .ToList();
+
+        Assert.Equal(confere, ConferenciaPorDeteccao.Confere(geometria, detectados));
+    }
+
+    [Fact]
+    public void Confere_ComMasterDeMaisQuestoes_NaoDeveAceitarOLayoutMenor()
+    {
+        static DocumentoDesenho Cartao(int porColuna) => DesenhosDeTeste.Documento(
+            new ElementoQr("qr", 200, 200, 540, 540),
+            new ElementoGradeDeQuestoes("g", 330, 1350, 4, porColuna, 1, 4, 80, 90, 520));
+        var (menor, maior) = (
+            CartaoSintetico.Renderizar(Cartao(8), DesenhosDeTeste.Template(32, 4)),
+            CartaoSintetico.Renderizar(Cartao(11), DesenhosDeTeste.Template(44, 4)));
+        var detectados = new MotorDoDesenho().DetectarBolhas(maior.Master);
+
+        Assert.True(ConferenciaPorDeteccao.Confere(maior.Geometria, detectados));
+        Assert.False(ConferenciaPorDeteccao.Confere(menor.Geometria, detectados));
+    }
+
     [Fact]
     public void Confere_SemBolhasNoLayout_NaoDeveAceitar()
         => Assert.False(ConferenciaPorDeteccao.Confere(Fileira(0), [new Circulo(10, 10, 20)]));

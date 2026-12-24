@@ -285,8 +285,9 @@ A regra do item 5 da Revisão 1 (e a resposta "de qual master sai o conteúdo") 
 - Senão: só a geometria, com `master-diferente` e a orientação de extrair e publicar uma versão do master atual.
 
 A detecção vale para as duas rotas de importação, só com "recuperar conteúdo", e conta no prazo total de 60 s.
-Falha na detecção conta como não conferido. A conferência olha só se as bolhas do layout estão no master: um master
-com as mesmas e outras a mais é aceito.
+Falha na detecção conta como não conferido. Os anéis do master sem bolha no layout não podem passar de 10% do total
+de bolhas dele: um master de 44 ou 50 questões contém as bolhas do layout de 32 e não pode conferir. Limitação:
+layouts quase iguais (37 e 38 questões) conferem entre si.
 
 **Fidelidade da grade.** O cartão recuperado saía sem a aparência do impresso. A grade ganha `fundoNumeracao`,
 `corBolha` e `corNumeracao` (flags e código, `corBolha`), a recuperação passa a preencher esses campos e

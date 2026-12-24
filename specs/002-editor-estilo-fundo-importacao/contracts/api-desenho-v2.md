@@ -76,7 +76,7 @@ Avisos sobre o master (com `recuperarConteudo`), pelo `MasterHash` da versão em
 | `codigo` | Quando | Conteúdo |
 |---|---|---|
 | (nenhum) | hash igual | recuperado |
-| `master-conferido` (informativo, 0.4.1) | hash nulo ou diferente, e ≥ 98% das bolhas do layout a até 0,5 raio de um anel do master | recuperado |
+| `master-conferido` (informativo, 0.4.1) | hash nulo ou diferente, e ≥ 98% das bolhas do layout a até 0,5 raio de um anel do master, com os anéis que sobram em no máximo 10% do total do layout | recuperado |
 | `master-diferente` | hash nulo ou diferente, sem essa correspondência (ou a detecção falhou) | só a geometria |
 | `master-indisponivel` | a origem não tem master | só a geometria |
 
