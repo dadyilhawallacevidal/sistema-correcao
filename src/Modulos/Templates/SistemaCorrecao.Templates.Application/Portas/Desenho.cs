@@ -132,12 +132,7 @@ public interface IRecuperadorDeConteudo
 }
 
 /// <summary>Master desenhado, em PNG (tons de cinza; colorido quando o desenho usa cor), com os avisos do desenho (<c>texto-cortado</c>).</summary>
-/// <param name="Referencia">
-/// A imagem de onde sai a referência de alinhamento quando ela não pode ser o próprio master (bolhas coloridas ou fundo
-/// cinza na numeração); nulo quando é o master.
-/// </param>
-public sealed record MasterDesenhado(
-    byte[] Png, int Largura, int Altura, IReadOnlyList<AvisoDeLayout> Avisos, byte[]? Referencia = null);
+public sealed record MasterDesenhado(byte[] Png, int Largura, int Altura, IReadOnlyList<AvisoDeLayout> Avisos);
 
 /// <summary>Desenha o cartão do documento (o que o servidor imprime) e mede os textos.</summary>
 public interface IDesenhistaDeMaster

@@ -42,7 +42,12 @@ internal sealed record Preenchimento(
 }
 
 /// <summary>Onde o papel caiu no scanner. Deslocamentos em pontos do master.</summary>
-internal sealed record Digitalizacao(double Escala, double Graus, double Dx, double Dy, bool Binaria = true)
+/// <remarks>
+/// <paramref name="Reticula"/> imita o scanner real em preto e branco, que guarda o cinza como pontos (matriz de
+/// Bayer 4×4) em vez de cortá-lo num limiar; vale sobre <paramref name="Binaria"/>.
+/// </remarks>
+internal sealed record Digitalizacao(
+    double Escala, double Graus, double Dx, double Dy, bool Binaria = true, bool Reticula = false)
 {
     public static Digitalizacao Reta { get; } = new(1.0, 0, 0, 0);
 }
@@ -84,7 +89,7 @@ internal static class CartaoSintetico
         var master = Desenhista.Desenhar(documento, perfil, LogosDoDesenho.Nenhum, imagens: imagens);
         var geometria = GeometriaDoDesenho.Bolhas(documento, perfil);
         var json = Motor.SerializarLayout("1", template.VersaoTxtEfetiva, geometria);
-        var layout = TemplateLayoutJson.Desserializar(json) with { ReferenciaPng = Motor.GerarReferencia(master.Referencia ?? master.Png) };
+        var layout = TemplateLayoutJson.Desserializar(json) with { ReferenciaPng = Motor.GerarReferencia(master.Png) };
         var detectados = Motor.DetectarBolhas(master.Png);
         var avisos = ConferenciaDoDesenho.Conferir(documento, geometria, detectados, caixas, Motor.ContarQuestoes);
         return new CartaoRenderizado(master.Png, geometria, layout, detectados, [.. master.Avisos, .. avisos]);
@@ -168,7 +173,11 @@ internal static class CartaoSintetico
         using var scan = new Mat();
         Cv2.Resize(folha, scan, new Size(LarguraDoScan, AlturaDoScan), 0, 0, InterpolationFlags.Area);
         using var final = new Mat();
-        if (d.Binaria)
+        if (d.Reticula)
+        {
+            Reticular(scan, final);
+        }
+        else if (d.Binaria)
         {
             Cv2.Threshold(scan, final, LimiarDoScanner, 255, ThresholdTypes.Binary);
         }
@@ -189,6 +198,21 @@ internal static class CartaoSintetico
 
         Cv2.ImEncode(".png", final, out var png);
         return png;
+    }
+
+    private static void Reticular(Mat cinza, Mat saida)
+    {
+        byte[] bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+        cinza.CopyTo(saida);
+        var (largura, altura) = (saida.Width, saida.Height);
+        for (var y = 0; y < altura; y++)
+        {
+            for (var x = 0; x < largura; x++)
+            {
+                var limiar = (bayer[((y % 4) * 4) + (x % 4)] * 16) + 8;
+                saida.Set(y, x, saida.At<byte>(y, x) > limiar ? (byte)255 : (byte)0);
+            }
+        }
     }
 
     private static void Pintar(Mat papel, Circulo bolha)

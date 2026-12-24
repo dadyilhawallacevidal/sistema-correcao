@@ -24,13 +24,6 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
     private static readonly SKColor Cinza = new(0x80, 0x80, 0x80);
     private static readonly SKColor CinzaDaLetra = new(0xAA, 0xAA, 0xAA);
 
-    /// <summary>
-    /// O fundo da numeração na referência de alinhamento. O scanner em preto e branco apaga o cinza do cartão e o de
-    /// tons de cinza o mantém: a referência com o cinza cheio perde o primeiro, sem cinza nenhum perde o segundo.
-    /// Calibrado com cartões sintéticos: este nível alinha os dois.
-    /// </summary>
-    private static readonly SKColor FundoDaNumeracaoNaReferencia = new(0xF4, 0xF4, 0xF4);
-
     public MasterDesenhado Desenhar(
         DocumentoDesenho documento,
         PerfilDeVersao perfil,
@@ -44,70 +37,25 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         // Cada logo e cada imagem são decodificados uma vez, por mais componentes que os usem.
         using var figuras = new Figuras(logos);
         using var imagensDecodificadas = Decodificadas.De(documento, imagens ?? ImagensDoDesenho.Nenhuma, escala);
-        var png = Png(
-            documento, perfil, figuras, imagensDecodificadas, (largura, altura),
-            Cor(CorDoDesenho.CinzaDaNumeracao), avisos);
-        // A referência de alinhamento só é gerada na largura do master.
-        var referencia = largura == RegrasTemplate.LarguraNormalizada && MudaNaReferencia(documento)
-            ? Png(
-                ParaReferencia(documento), perfil, figuras, imagensDecodificadas, (largura, altura),
-                FundoDaNumeracaoNaReferencia, [])
-            : null;
-        return new MasterDesenhado(png, largura, altura, avisos, referencia);
-    }
-
-    private static byte[] Png(
-        DocumentoDesenho documento,
-        PerfilDeVersao perfil,
-        Figuras figuras,
-        Decodificadas imagens,
-        (int Largura, int Altura) tamanho,
-        SKColor fundoDaNumeracao,
-        List<AvisoDeLayout> avisos)
-    {
         // Sem cor, o master continua exatamente o da 0.3.0.
         var cores = documento.UsaCor() ? SKColorType.Rgba8888 : SKColorType.Gray8;
-        using var bitmap = new SKBitmap(new SKImageInfo(tamanho.Largura, tamanho.Altura, cores, SKAlphaType.Opaque));
+        using var bitmap = new SKBitmap(new SKImageInfo(largura, altura, cores, SKAlphaType.Opaque));
         using var tela = new SKCanvas(bitmap);
         tela.Clear(SKColors.White);
-        tela.Scale((float)tamanho.Largura / documento.Pagina.Largura);
+        tela.Scale(escala);
 
-        Camada(tela, documento, imagens);
+        Camada(tela, documento, imagensDecodificadas);
         Limpeza(tela, documento, perfil);
         foreach (var elemento in documento.Elementos)
         {
-            Desenhar(tela, elemento, documento.Bolha, perfil, figuras, imagens, fundoDaNumeracao, avisos);
+            Desenhar(tela, elemento, documento.Bolha, perfil, figuras, imagensDecodificadas, avisos);
         }
 
         tela.Flush();
         using var imagem = SKImage.FromBitmap(bitmap);
         using var png = imagem.Encode(SKEncodedImageFormat.Png, 100);
-        return png.ToArray();
+        return new MasterDesenhado(png.ToArray(), largura, altura, avisos);
     }
-
-    private static bool MudaNaReferencia(DocumentoDesenho documento)
-        => documento.Elementos.Any(e =>
-            (DocumentoDesenho.CorDaBolha(e) is { } cor && cor != CorDoDesenho.Preto)
-            || e is ElementoGradeDeQuestoes { FundoNumeracao: FundoDaNumeracao.Cinza });
-
-    /// <summary>
-    /// O desenho como o alinhamento o compara com o scan: anéis em preto (a tinta colorida chega mais clara em tons de
-    /// cinza) e, por <see cref="FundoDaNumeracaoNaReferencia"/>, o fundo da numeração quase branco.
-    /// </summary>
-    private static DocumentoDesenho ParaReferencia(DocumentoDesenho documento)
-        => documento with
-        {
-            Elementos =
-            [
-                .. documento.Elementos.Select(e => e switch
-                {
-                    ElementoGradeDeQuestoes g => g with { CorBolha = CorDoDesenho.Preto },
-                    ElementoQuadroDeFlags q => q with { CorBolha = CorDoDesenho.Preto },
-                    ElementoCodigoDeficiencia c => c with { CorBolha = CorDoDesenho.Preto },
-                    _ => e,
-                }),
-            ],
-        };
 
     public IReadOnlyDictionary<string, IReadOnlyList<Area>> MedirTextos(
         DocumentoDesenho documento, LogosDoDesenho? logos = null, ImagensDoDesenho? imagens = null)
@@ -254,7 +202,6 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         PerfilDeVersao perfil,
         Figuras figuras,
         Decodificadas imagens,
-        SKColor fundoDaNumeracao,
         List<AvisoDeLayout> avisos)
     {
         switch (elemento)
@@ -288,7 +235,7 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
                 Imagem(tela, figura, imagens.De(figura.ImagemId));
                 break;
             case ElementoGradeDeQuestoes grade:
-                Grade(tela, grade, bolha, fundoDaNumeracao);
+                Grade(tela, grade, bolha);
                 break;
             case ElementoQuadroDeFlags quadro:
                 Quadro(tela, quadro, bolha);
@@ -307,8 +254,7 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         }
     }
 
-    private static void Grade(
-        SKCanvas tela, ElementoGradeDeQuestoes grade, BolhaDoDesenho bolha, SKColor fundoDaNumeracao)
+    private static void Grade(SKCanvas tela, ElementoGradeDeQuestoes grade, BolhaDoDesenho bolha)
     {
         var raio = bolha.Raio;
         var (corBolha, corNumeracao) = (Cor(grade.CorBolha), Cor(grade.CorNumeracao));
@@ -316,7 +262,7 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         {
             foreach (var fundo in CaixasDeTinta.FundosDaNumeracao(grade, raio))
             {
-                Preencher(tela, fundo, fundoDaNumeracao);
+                Preencher(tela, fundo, Cor(CorDoDesenho.CinzaDaNumeracao));
             }
         }
 

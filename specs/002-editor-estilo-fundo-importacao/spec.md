@@ -291,9 +291,11 @@ com as mesmas e outras a mais é aceito.
 **Fidelidade da grade.** O cartão recuperado saía sem a aparência do impresso. A grade ganha `fundoNumeracao`,
 `corBolha` e `corNumeracao` (flags e código, `corBolha`), a recuperação passa a preencher esses campos e
 `letraNaBolha`, e o editor os expõe. Os campos, a folga de 1,2R do fundo, o problema `cor-bolha-clara` e a
-referência de alinhamento estão em `contracts/desenho-v2.md`, "0.4.1".
+referência de alinhamento (o próprio master) estão em `contracts/desenho-v2.md`, "0.4.1".
 
-- A leitura de um desenho com bolha azul, letra e fundo cinza fecha sem revisão no cartão sintético.
+- A leitura de um desenho com bolha azul, letra e fundo cinza fecha sem revisão no cartão sintético digitalizado
+  em retícula. No cartão pequeno de teste, em branco e no canto extremo do alcance de busca (100 pontos com 0,5°),
+  o alinhamento falha com ou sem os campos novos.
 - Limitações: uma cor de número por grade; números e faixa saem nas posições do sistema, não nas do impresso; cor
   clara abaixo do limite de luminância pode não ser detectada pela conferência, que então bloqueia a publicação.
 

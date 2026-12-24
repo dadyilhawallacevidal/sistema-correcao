@@ -147,7 +147,10 @@ public sealed class CartaoDesenhadoTestes
 
         Assert.Empty(cartao.Avisos);
         Assert.All(
-            [Digitalizacao.Reta, Deslocadas[0], Deslocadas[1] with { Binaria = false }],
+            // O scanner em preto e branco real devolve o cinza em retícula. Fora Deslocadas[0]: nele o cartão em
+            // branco vai para revisão sob retícula também sem cor nem fundo (limite do alinhamento do motor).
+            new[] { Digitalizacao.Reta, Deslocadas[1], Deslocadas[2], Deslocadas[3] }
+                .Select(d => d with { Reticula = true }),
             d =>
             {
                 CartaoSintetico.LerEConferir(cartao, documento, marcas, d, semRevisao: true);

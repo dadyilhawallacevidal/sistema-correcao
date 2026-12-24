@@ -102,8 +102,8 @@ O esquema continua 2; os campos são opcionais e o padrão é o desenho de antes
   0,6 gera o problema bloqueante `cor-bolha-clara`. Cor diferente de `#000000` torna bloqueante a conferência da
   versão, como o fundo e a imagem.
 - **Master colorido**: cor de bolha ou de número fora do cinza gera o master colorido.
-- **Referência de alinhamento**: com bolha colorida ou fundo na numeração, ela sai de uma segunda pintura, com os
-  anéis em preto e o fundo da numeração em `#f4f4f4`. O master impresso não muda.
+- **Referência de alinhamento**: continua sendo o próprio master impresso. O scanner em preto e branco real guarda
+  o cinza em retícula, e uma referência mais clara que o impresso derruba o alinhamento.
 - **Importação**: a recuperação preenche os campos a partir do master. `letraNaBolha` vale com tinta no miolo das
   bolhas (mediana de pixels escuros acima de 4% do disco de 0,6R); `fundoNumeracao`, com o bloco cinza estreito ao
   lado da coluna; `corBolha` e `corNumeracao`, pela cor dominante dos anéis e dos números da primeira coluna
