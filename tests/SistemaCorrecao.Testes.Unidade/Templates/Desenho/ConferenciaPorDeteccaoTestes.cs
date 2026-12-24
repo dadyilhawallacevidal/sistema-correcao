@@ -63,12 +63,13 @@ public sealed class ConferenciaPorDeteccaoTestes
     [Fact]
     public void Confere_ComMasterDeMaisQuestoes_NaoDeveAceitarOLayoutMenor()
     {
-        static DocumentoDesenho Cartao(int porColuna) => DesenhosDeTeste.Documento(
-            new ElementoQr("qr", 200, 200, 540, 540),
-            new ElementoGradeDeQuestoes("g", 330, 1350, 4, porColuna, 1, 4, 80, 90, 520));
-        var (menor, maior) = (
-            CartaoSintetico.Renderizar(Cartao(8), DesenhosDeTeste.Template(32, 4)),
-            CartaoSintetico.Renderizar(Cartao(11), DesenhosDeTeste.Template(44, 4)));
+        // 32 e 44 questões: o maior contém, nas mesmas posições, todas as bolhas do menor.
+        static CartaoRenderizado Cartao(int porColuna) => CartaoSintetico.Renderizar(
+            DesenhosDeTeste.Trocando(
+                ["g1"],
+                DesenhosDeTeste.Grade(colunas: 4, porColuna: porColuna, x: 330, y: 1350, passoAlternativa: 80, passoColuna: 520)),
+            DesenhosDeTeste.Template(4 * porColuna, 4));
+        var (menor, maior) = (Cartao(8), Cartao(11));
         var detectados = new MotorDoDesenho().DetectarBolhas(maior.Master);
 
         Assert.True(ConferenciaPorDeteccao.Confere(maior.Geometria, detectados));
