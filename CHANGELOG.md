@@ -13,6 +13,18 @@ Estilo de texto, fundo, marca d'água e recuperação do master (`specs/002-edit
   retângulos recuperados (melhor esforço, com OCR em português). "Partir de um template existente" também recupera.
 - Documento de desenho na versão 2; os desenhos da 0.3.0 abrem e geram o mesmo master.
 
+### Limitações conhecidas
+
+- O fundo precisa ser claro: cor com luminância a partir de 0,85; imagem preta com as opacidades padrão é recusada
+  (`fundo-escuro`).
+- Cartões da versão 1.1: a extração do master enviado pode ler o "O" de "FOLHA" como bolha e criar uma flag falsa
+  (comportamento do motor anterior a esta versão).
+- Na recuperação, texto dentro de faixa preenchida vem como imagem, sem edição, e texto pode sair sobreposto a
+  molduras e linhas vizinhas.
+- Na faixa à esquerda das colunas numeradas, o que tiver tamanho de número (inclusive letras soltas e blocos cinza
+  estreitos) é tratado como numeração e não é recuperado.
+- `GET /fontes/{arquivo}.ttf` fica fora de `/api/v1` e é anônimo, porque o CSS não manda o token.
+
 ## 0.3.0 (2026-12-23)
 
 Editor de layout master (`specs/001-editor-layout-master`).
