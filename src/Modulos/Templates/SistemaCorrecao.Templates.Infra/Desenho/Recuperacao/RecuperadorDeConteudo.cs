@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using SistemaCorrecao.Comum.Fontes;
 using SistemaCorrecao.Compartilhado.Dominio;
+using SistemaCorrecao.Templates.Application.Helpers;
 using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Domain;
 using SistemaCorrecao.Templates.Domain.Desenho;
@@ -123,6 +124,9 @@ public sealed partial class RecuperadorDeConteudo(
             segmentos, [.. rotuladas.Keys, .. escolhidos.Where(c => c.Tipo == TipoDeCandidato.Regiao && !segmentos.Blocos.Contains(c.Area))],
             avisos, ct);
 
+        // Os rótulos entram antes: contam no teto de caracteres e na conferência do que for recuperado.
+        var rotulos = Rotulos(rotuladas, lidos);
+        documento = ImagensDoDocumentoHelper.Rotular(documento, rotulos);
         var textos = Textos(documento, escolhidos, lidos, filtro, avisos);
         List<ElementoDoDesenho> elementos = [];
         var retangulos = 0;
@@ -187,7 +191,7 @@ public sealed partial class RecuperadorDeConteudo(
                 ignorados),
             [.. avisos])
         {
-            Rotulos = Rotulos(rotuladas, lidos),
+            Rotulos = rotulos,
         };
     }
 

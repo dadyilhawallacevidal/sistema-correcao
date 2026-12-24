@@ -129,6 +129,30 @@ public sealed class RecuperadorDeConteudoTestes
         Assert.All(conteudo.Rotulos.Values, r => Assert.Equal(rotulo, r));
     }
 
+    [Fact]
+    public async Task Recuperar_RotulosLidos_DevemContarNoTetoDeCaracteresDoDocumento()
+    {
+        var master = MasterEnviadoSintetico.Criar();
+        var rotulo = new string('a', 60);
+        var itens = master.Convertido.Elementos.OfType<ElementoQuadroDeFlags>().Sum(q => q.Itens.Count);
+        // Sobram 100 caracteres depois dos rótulos lidos; com os rótulos padrão, mais curtos, pareceria sobrar mais.
+        var cheio = new ElementoCaixaDeTexto(
+            "cheio", 1700, 2900, 600, 400, 3,
+            new string('x', EsquemaDoDesenho.CaracteresMaximo - (itens * rotulo.Length) - 100), 6);
+        var convertido = master.Convertido with { Elementos = [.. master.Convertido.Elementos, cheio] };
+        var recuperador = new RecuperadorDeConteudo(
+            new OcrFalso(rotulo), new DesenhistaDeMaster(), PrazosDaImportacao.Padrao,
+            NullLogger<RecuperadorDeConteudo>.Instance);
+
+        var conteudo = await recuperador.RecuperarAsync(
+            master.Png, convertido, master.Geometria, Vagas, TestContext.Current.CancellationToken);
+
+        var total = conteudo.Rotulos.Values.Sum(r => r.Length) + cheio.Texto.Length
+            + conteudo.Elementos.OfType<ElementoTexto>().Sum(t => t.Texto.Length);
+        Assert.Equal(itens, conteudo.Rotulos.Count);
+        Assert.InRange(total, 1, EsquemaDoDesenho.CaracteresMaximo);
+    }
+
     /// <summary>Visto em masters reais: sobre a linha cinza o tesseract não lia o recorte colorido.</summary>
     [Fact]
     public async Task Recuperar_RotuloEmLinhaCinzaComOTesseract_DeveSerLido()
