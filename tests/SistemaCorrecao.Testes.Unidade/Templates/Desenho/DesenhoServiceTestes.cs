@@ -502,6 +502,18 @@ public sealed class DesenhoServiceTestes
         await _falsos.Unidade.DidNotReceiveWithAnyArgs().SalvarAsync(default);
     }
 
+    [Fact]
+    public async Task Importar_grava_o_commit_sem_cancelamento()
+    {
+        var origem = _falsos.Com(DesenhosDeTeste.Template(), 6);
+        ComDesenho(origem, 6);
+        using var requisicao = new CancellationTokenSource();
+
+        await Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0), requisicao.Token);
+
+        await _falsos.Unidade.Received(1).SalvarAsync(Arg.Is<CancellationToken>(t => !t.CanBeCanceled));
+    }
+
     [Theory]
     [InlineData("hash", true, null)]
     [InlineData("outro", true, "master-diferente")]

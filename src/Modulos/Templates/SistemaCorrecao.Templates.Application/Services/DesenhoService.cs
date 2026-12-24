@@ -485,7 +485,9 @@ public sealed class DesenhoService(
         {
             var novo = desenho.Revisao == 0;
             desenho.Substituir(plano.Documento, montada.Importado, origemId, revisao);
-            await GravarAsync(desenho, novo, ct);
+            // O prazo vale até aqui: cancelado no meio do commit, o catch apagaria os arquivos de linhas gravadas.
+            ct.ThrowIfCancellationRequested();
+            await GravarAsync(desenho, novo, CancellationToken.None);
         }
         catch
         {
