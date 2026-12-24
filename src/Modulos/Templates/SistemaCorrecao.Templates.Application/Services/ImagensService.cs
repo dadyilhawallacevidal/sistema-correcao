@@ -73,10 +73,19 @@ public sealed class ImagensService(
     public async Task ApagarAsync(Guid templateId, Guid imagemId, CancellationToken ct)
     {
         var template = await ObterParaEscritaAsync(templateId, ct);
-        var imagem = await ObterImagemAsync(template, imagemId, ct);
-        if ((await ReferenciadasAsync(template, ct)).Contains(imagemId))
+        var cliente = await acesso.ClienteAsync(ct);
+        // Da conferência ao commit sob a trava: uma gravação de desenho no meio passaria a usar a imagem apagada.
+        using (await travas.AguardarAsync(template.Id, ct))
         {
-            throw Erro.EstadoInvalido("A imagem é usada pelo desenho salvo.", "Remova-a do desenho e salve antes de apagar.");
+            var imagem = await ObterImagemAsync(template, imagemId, ct);
+            if ((await ReferenciadasAsync(template, ct)).Contains(imagemId))
+            {
+                throw Erro.EstadoInvalido(
+                    "A imagem é usada pelo desenho salvo.", "Remova-a do desenho e salve antes de apagar.");
+            }
+
+            imagens.Remover(imagem);
+            await unidadeDeTrabalho.SalvarAsync(ct);
         }
 
         var cliente = await acesso.ClienteAsync(ct);

@@ -174,6 +174,32 @@ public sealed class ImagensServiceTestes
             Arg.Is<EventoAuditoria>(e => e.Detalhe == "template 7: imagem apagada"), Ct);
     }
 
+    [Fact]
+    public async Task Apagar_ComOTemplateTravado_DeveEsperarEConferirOQueFoiGravado()
+    {
+        var enviada = await Enviar(ApoioDeImagens.Png(8, 8));
+        using var travas = new TravasPorTemplate();
+        var servico = new ImagensService(
+            _falsos.Acesso, _falsos.Imagens, _desenhos, _falsos.Arquivos, new TratadorDeImagem(), _falsos.Unidade,
+            travas, NullLogger<ImagensService>.Instance);
+        Task apagar;
+        using (await travas.AguardarAsync(5, Ct))
+        {
+            apagar = servico.ApagarAsync(_template.PublicId, enviada.ImagemId, Ct);
+            Assert.False(apagar.IsCompleted);
+            var desenho = new DesenhoLayout(5);
+            desenho.Salvar(
+                DesenhosDeTeste.Padrao(new ElementoImagem("img", 1800, 700, 100, 100, enviada.ImagemId)), 0);
+            _desenhos.ObterAsync(5, Ct).Returns(desenho);
+        }
+
+        var erro = await Recusado(() => apagar);
+
+        Assert.Equal("estado-invalido", erro.Codigo);
+        Assert.Single(_falsos.Imagens.Linhas);
+        Assert.Empty(_falsos.Arquivos.Apagados);
+    }
+
     /// <summary>A vaga que existia antes de tratar a imagem pode sumir: a contagem que vale é a de dentro da trava.</summary>
     [Fact]
     public async Task Enviar_LimiteAtingidoEnquantoTratava_E400SemGravar()

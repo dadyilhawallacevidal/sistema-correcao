@@ -30,7 +30,9 @@ public sealed class DesenhoServiceTestes
     private readonly ILogosDoCliente _logos = Substitute.For<ILogosDoCliente>();
     private readonly IRecuperadorDeConteudo _recuperador = Substitute.For<IRecuperadorDeConteudo>();
     private readonly SemaforoDeImportacao _semaforo = new();
+    private readonly TravasPorTemplate _travas = new();
     private readonly Template _template;
+    private PrazosDaImportacao _prazos = PrazosDaImportacao.Padrao;
 
     public DesenhoServiceTestes()
     {
@@ -42,7 +44,7 @@ public sealed class DesenhoServiceTestes
         _falsos.Acesso, _falsos.Templates, _desenhos, _falsos.Layouts, _falsos.Posicoes, _falsos.Avaliacoes,
         _falsos.Arquivos, _desenhista, _motor, _logos, _falsos.Fila, _falsos.Unidade, _falsos.Imagens,
         new ImportacaoDeDesenho(
-            _falsos.Acesso, _falsos.Imagens, _falsos.Arquivos, _recuperador, _semaforo, PrazosDaImportacao.Padrao, new TravasPorTemplate(),
+            _falsos.Acesso, _falsos.Imagens, _falsos.Arquivos, _recuperador, _semaforo, _prazos, _travas,
             NullLogger<ImportacaoDeDesenho>.Instance));
 
     [Fact]
@@ -224,7 +226,7 @@ public sealed class DesenhoServiceTestes
         var origem = _falsos.Com(DesenhosDeTeste.Template(), 6);
         var doOrigem = new DesenhoLayout(6);
         doOrigem.Substituir(DesenhosDeTeste.Padrao(), importado: true, null, 0);
-        _desenhos.ObterAsync(6, Ct).Returns(doOrigem);
+        _desenhos.ObterAsync(6, Arg.Any<CancellationToken>()).Returns(doOrigem);
 
         var resposta = await Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0), Ct);
 
@@ -420,6 +422,62 @@ public sealed class DesenhoServiceTestes
         Assert.Empty(_falsos.Arquivos.Apagados);
         Assert.Contains(Chave(_template, novo), _falsos.Arquivos.Gravados.Keys);
         Assert.Contains(Chave(_template, antigo), _falsos.Arquivos.Gravados.Keys);
+    }
+
+    [Fact]
+    public async Task Excluir_imagem_durante_a_importacao_que_a_reusa_nao_a_apaga()
+    {
+        var (naOrigem, noDestino) = (Guid.NewGuid(), Guid.NewGuid());
+        var origem = _falsos.Com(DesenhosDeTeste.Template(), 6);
+        ComDesenho(origem, 6, new ElementoImagem("a", 1800, 700, 100, 100, naOrigem));
+        Arquivo(origem, naOrigem, 20);
+        // O destino já tem os mesmos bytes, com outro id, sem uso no desenho: a cópia os reaproveita.
+        Arquivo(_template, noDestino, 20);
+        _falsos.Imagens.Linhas.Add(new ImagemDeTemplate(5, noDestino, 20, 20, 100));
+        var commit = new TaskCompletionSource();
+        var confirmado = new DesenhoLayout(5);
+        var noCommit = new TaskCompletionSource();
+        _falsos.Unidade.SalvarAsync(default).ReturnsForAnyArgs(async _ =>
+        {
+            noCommit.TrySetResult();
+            await commit.Task;
+            confirmado.Salvar(
+                DesenhosDeTeste.Padrao(new ElementoImagem("a", 1800, 700, 100, 100, noDestino)), 0);
+        });
+        // A exclusão é outra requisição: só enxerga o que já foi confirmado.
+        var desenhosDaExclusao = Substitute.For<IDesenhoLayoutRepositorio>();
+        desenhosDaExclusao.ObterAsync(5, default).ReturnsForAnyArgs(_ => confirmado);
+        var imagens = new ImagensService(
+            _falsos.Acesso, _falsos.Imagens, desenhosDaExclusao, _falsos.Arquivos, Substitute.For<ITratadorDeImagem>(),
+            _falsos.Unidade, _travas, NullLogger<ImagensService>.Instance);
+
+        var importar = Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0), Ct);
+        await noCommit.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        var apagar = imagens.ApagarAsync(_template.PublicId, noDestino, Ct);
+        Assert.False(apagar.IsCompleted);
+        commit.SetResult();
+        await importar;
+        var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(() => apagar);
+
+        Assert.Equal("estado-invalido", erro.Codigo);
+        Assert.Contains(_falsos.Imagens.Linhas, i => i.ImagemId == noDestino);
+        Assert.Contains(Chave(_template, noDestino), _falsos.Arquivos.Gravados.Keys);
+    }
+
+    [Fact]
+    public async Task Salvar_o_desenho_espera_a_trava_do_template()
+    {
+        Task salvar;
+        using (await _travas.AguardarAsync(5, Ct))
+        {
+            salvar = Servico.SalvarAsync(_template.PublicId, Pedido(0, DesenhosDeTeste.Padrao()), Ct);
+            Assert.False(salvar.IsCompleted);
+            await _falsos.Unidade.DidNotReceiveWithAnyArgs().SalvarAsync(default);
+        }
+
+        await salvar;
+
+        await _falsos.Unidade.ReceivedWithAnyArgs(1).SalvarAsync(default);
     }
 
     [Theory]

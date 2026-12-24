@@ -55,10 +55,16 @@ public sealed class DesenhoService(
         var documento = leitura.Documento
             ?? throw Erro.Validacao(leitura.Erros.ToDictionary(e => e.Key, e => new[] { e.Value }));
 
-        var desenho = await DesenhoDeAsync(template, ct);
-        var novo = desenho.Revisao == 0;
-        desenho.Salvar(documento, request.Revisao!.Value);
-        await GravarAsync(desenho, novo, ct);
+        DesenhoLayout desenho;
+        // Sob a mesma trava de quem apaga imagem: o desenho não passa a usar uma imagem no meio da exclusão dela.
+        using (await importacao.TravarAsync(template, ct))
+        {
+            desenho = await DesenhoDeAsync(template, ct);
+            var novo = desenho.Revisao == 0;
+            desenho.Salvar(documento, request.Revisao!.Value);
+            await GravarAsync(desenho, novo, ct);
+        }
+
         await acesso.AuditarAsync(TiposAuditoria.Alteracao, $"template {template.CodigoQr}: desenho salvo", ct);
 
         return await DetalharAsync(template, desenho, ct);
