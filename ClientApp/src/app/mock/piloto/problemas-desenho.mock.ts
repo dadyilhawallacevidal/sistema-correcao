@@ -339,8 +339,8 @@ export function problemasDoDesenho(
   }
   for (const e of elementos) {
     const cor = 'corBolha' in e ? e.corBolha : undefined;
-    if (cor && luminancia(cor) > 0.6) {
-      apontar('cor-bolha-clara', 'A cor das bolhas é clara demais para a leitura: use uma cor mais escura.', e.id);
+    if (cor && luminancia(cor) > 0.35) {
+      apontar('cor-bolha-clara', 'A cor das bolhas é clara demais: o leitor não enxerga o anel. Use uma cor mais escura.', e.id);
     }
   }
   const tintas = elementos.flatMap((e) => caixasDeTinta(e, bolha));

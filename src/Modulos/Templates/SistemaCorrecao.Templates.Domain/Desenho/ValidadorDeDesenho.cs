@@ -238,7 +238,7 @@ public static class ValidadorDeDesenho
                 && CorDoDesenho.Luminancia(cor) > CorDoDesenho.LuminanciaMaximaDaBolha)
             .Select(e => new ProblemaDeDesenho(
                 CodigosDeProblema.CorDaBolhaClara,
-                "A cor das bolhas é clara demais para a leitura: use uma cor mais escura.",
+                "A cor das bolhas é clara demais: o leitor não enxerga o anel. Use uma cor mais escura.",
                 e.Id)));
 
     /// <summary>Referência sem imagem no template (nulo = nenhuma existe) e o teto de pixels das distintas.</summary>

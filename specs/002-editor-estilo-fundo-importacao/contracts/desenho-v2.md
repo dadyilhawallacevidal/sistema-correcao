@@ -99,7 +99,8 @@ O esquema continua 2; os campos são opcionais e o padrão é o desenho de antes
   `passoQuestao` de folga acima e abaixo. Conta como tinta, com folga mínima de 1,2R do centro das bolhas (as demais
   tintas seguem com 1,6R).
 - **Cor das bolhas**: vale para os anéis. A letra dentro da bolha continua cinza-clara. Luminância relativa acima de
-  0,6 gera o problema bloqueante `cor-bolha-clara`. Cor diferente de `#000000` torna bloqueante a conferência da
+  0,35 gera o problema bloqueante `cor-bolha-clara` (o motor detecta o anel até o cinza 150,
+  aproximadamente). Cor diferente de `#000000` torna bloqueante a conferência da
   versão, como o fundo e a imagem.
 - **Master colorido**: cor de bolha ou de número fora do cinza gera o master colorido.
 - **Referência de alinhamento**: continua sendo o próprio master impresso. O scanner em preto e branco real guarda

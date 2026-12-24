@@ -76,12 +76,14 @@ const numero = (nome: string, rotulo: string, limites: readonly [number, number?
   limites,
 });
 const logico = (nome: string, rotulo: string): Definicao => ({ nome, rotulo, tipo: 'logico' });
-const cor = (nome: string, rotulo: string): Definicao => ({
+const cor = (nome: string, rotulo: string, ajuda?: string): Definicao => ({
+  ajuda,
   nome,
   rotulo: `${rotulo} (#rrggbb)`,
   tipo: 'cor',
   padrao: '#000000',
 });
+const AJUDA_DA_COR_DA_BOLHA = 'Use uma cor escura: o leitor não enxerga anel claro.';
 const escolha = (nome: string, rotulo: string, opcoes: Opcao[]): Definicao => ({
   nome,
   rotulo,
@@ -405,21 +407,21 @@ function definicoesDe(tipo: TipoElemento): Definicao[] {
         logico('cabecalhoDeLetras', 'Cabeçalho de letras'),
         logico('letraNaBolha', 'Letra dentro da bolha'),
         logico('fundoCinza', 'Fundo cinza atrás dos números'),
-        cor('corBolha', 'Cor das bolhas'),
+        cor('corBolha', 'Cor das bolhas', AJUDA_DA_COR_DA_BOLHA),
         cor('corNumeracao', 'Cor dos números'),
       ];
     case 'QuadroDeFlags':
       return [
         medida('passoY', 'Passo entre linhas'),
         medida('larguraRotulo', 'Largura do texto'),
-        cor('corBolha', 'Cor das bolhas'),
+        cor('corBolha', 'Cor das bolhas', AJUDA_DA_COR_DA_BOLHA),
       ];
     case 'CodigoDeficiencia':
       return [
         medida('passoX', 'Passo horizontal'),
         medida('passoY', 'Passo vertical'),
         logico('rotulos', 'Letra dentro da bolha'),
-        cor('corBolha', 'Cor das bolhas'),
+        cor('corBolha', 'Cor das bolhas', AJUDA_DA_COR_DA_BOLHA),
       ];
   }
 }

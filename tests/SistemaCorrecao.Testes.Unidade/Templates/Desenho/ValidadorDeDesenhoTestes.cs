@@ -48,6 +48,8 @@ public sealed class ValidadorDeDesenhoTestes
     [Theory]
     [InlineData("#1f4e9c", false)]
     [InlineData("#e0569b", false)]
+    [InlineData("#969696", false)]
+    [InlineData("#b0b0b0", true)]
     [InlineData("#d0d0d0", true)]
     [InlineData("#ffff00", true)]
     public void Cor_de_bolha_clara_demais_e_problema(string cor, bool problema)

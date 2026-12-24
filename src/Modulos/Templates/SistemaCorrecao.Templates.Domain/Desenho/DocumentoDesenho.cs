@@ -126,7 +126,7 @@ public static class CorDoDesenho
     public const double LuminanciaMinimaDoFundo = 0.85;
 
     /// <summary>O anel precisa ficar escuro no cinza que o motor lê.</summary>
-    public const double LuminanciaMaximaDaBolha = 0.6;
+    public const double LuminanciaMaximaDaBolha = 0.35;
 
     /// <summary>O cinza do fundo da numeração.</summary>
     public const string CinzaDaNumeracao = "#c8c8c8";
