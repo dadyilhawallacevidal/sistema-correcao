@@ -376,7 +376,8 @@ public sealed class DesenhoService(
     }
 
     /// <summary>
-    /// Converte a geometria do layout e, se pedido e o master for o dele, recupera o conteúdo; sem nada recuperado,
+    /// Converte a geometria do layout e, se pedido e o master for o dele (pelo hash ou pelas bolhas), recupera o
+    /// conteúdo; sem nada recuperado,
     /// acrescenta a moldura e a linha.
     /// </summary>
     /// <param name="template">O destino.</param>
@@ -402,21 +403,32 @@ public sealed class DesenhoService(
             {
                 avisos.Add(AvisoDeImportacao.MasterIndisponivel);
             }
-            else if (layout.MasterHash != origem.MasterHash)
-            {
-                avisos.Add(AvisoDeImportacao.MasterDiferente);
-            }
             else
             {
-                var vagas = await importacao.VagasAsync(template, desenho.Documento, ct);
-                if (await armazenamento.LerBytesAsync(origem.ArquivoMaster, ct) is { } master)
+                var master = await armazenamento.LerBytesAsync(origem.ArquivoMaster, ct);
+                // Hash igual dispensa a detecção; nulo (carga inicial) ou diferente, as bolhas decidem.
+                var conferir = master is not null && layout.MasterHash != origem.MasterHash;
+                if (conferir && !await importacao.ConferirMasterAsync(master!, geometria, ct))
                 {
-                    conteudo = await importacao.RecuperarAsync(master, convertido, geometria, vagas, ct);
+                    avisos.Add(AvisoDeImportacao.MasterDiferente);
                 }
-
-                if (conteudo is null)
+                else
                 {
-                    avisos.Add(AvisoDeImportacao.RecuperacaoFalhou);
+                    if (conferir)
+                    {
+                        avisos.Add(AvisoDeImportacao.MasterConferido);
+                    }
+
+                    if (master is not null)
+                    {
+                        var vagas = await importacao.VagasAsync(template, desenho.Documento, ct);
+                        conteudo = await importacao.RecuperarAsync(master, convertido, geometria, vagas, ct);
+                    }
+
+                    if (conteudo is null)
+                    {
+                        avisos.Add(AvisoDeImportacao.RecuperacaoFalhou);
+                    }
                 }
             }
         }

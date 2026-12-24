@@ -73,7 +73,13 @@ public sealed record AvisoDeImportacao(string Codigo, string Mensagem)
         "master-indisponivel", "O template de origem não tem master: o conteúdo não foi recuperado.");
 
     public static AvisoDeImportacao MasterDiferente { get; } = new(
-        "master-diferente", "O master atual não é o desta versão: o conteúdo não foi recuperado.");
+        "master-diferente",
+        "O master atual não corresponde a esta versão. Extraia e publique uma versão a partir do master atual para "
+        + "recuperar o conteúdo.");
+
+    /// <summary>Informativo: o hash não respondeu, mas as bolhas do layout estão no master.</summary>
+    public static AvisoDeImportacao MasterConferido { get; } = new(
+        "master-conferido", "O master atual foi conferido pelas bolhas do layout.");
 
     public static AvisoDeImportacao PerfilAlterado { get; } = new(
         "perfil-alterado", "As flags ou o código de deficiência do cadastro mudaram desde esta versão: confira o desenho.");
