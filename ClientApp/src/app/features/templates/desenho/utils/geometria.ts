@@ -262,6 +262,17 @@ export function larguraMedida(
   return tela.measureText(texto).width;
 }
 
+/** Quantos caracteres do começo cabem (ao menos 1, menos que a palavra): a largura só cresce, então busca binária. */
+function maiorPrefixo(palavra: string, cabe: (s: string) => boolean): number {
+  let [cabem, naoCabem] = [1, palavra.length];
+  while (naoCabem - cabem > 1) {
+    const meio = (cabem + naoCabem) >> 1;
+    if (cabe(palavra.slice(0, meio))) cabem = meio;
+    else naoCabem = meio;
+  }
+  return cabem;
+}
+
 /** Quebra por palavra; palavra maior que a linha é partida. */
 export function quebrarTexto(
   texto: string,
@@ -284,8 +295,7 @@ export function quebrarTexto(
       }
       if (atual) linhas.push(atual);
       while (palavra.length > 1 && !cabe(palavra)) {
-        let corte = palavra.length - 1;
-        while (corte > 1 && !cabe(palavra.slice(0, corte))) corte--;
+        const corte = maiorPrefixo(palavra, cabe);
         linhas.push(palavra.slice(0, corte));
         palavra = palavra.slice(corte);
       }

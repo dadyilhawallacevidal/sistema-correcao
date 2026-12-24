@@ -19,6 +19,7 @@ import {
   pontosParaMm,
   ptParaPontos,
   quebrarTexto,
+  larguraMedida,
   rotulosDeFlags,
   totalDeQuestoes,
   limpeza,
@@ -146,6 +147,19 @@ describe('geometria', () => {
       expect.objectContaining({ tipo: 'preenchimento', largura: 100, altura: 50 }),
     ]);
     expect(caixasDeTinta({ ...retangulo, espessura: 0 }, bolha)).toHaveLength(0);
+  });
+
+  it('splits a 2000 character word quickly and without losing characters', () => {
+    const palavra = 'W'.repeat(2000);
+    const inicio = performance.now();
+
+    const linhas = quebrarTexto(palavra, 2000, 50, false);
+
+    expect(performance.now() - inicio).toBeLessThan(200);
+    expect(linhas.join('')).toBe(palavra);
+    expect(linhas.length).toBeGreaterThan(1);
+    expect(larguraMedida(linhas[0], 50, false)).toBeLessThanOrEqual(2000);
+    expect(larguraMedida(linhas[0] + 'W', 50, false)).toBeGreaterThan(2000);
   });
 
   it('wraps words and cuts the lines that do not fit the box', () => {
