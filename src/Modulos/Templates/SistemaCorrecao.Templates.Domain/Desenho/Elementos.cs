@@ -24,6 +24,15 @@ public enum PreenchimentoDoRetangulo
     Cinza,
 }
 
+public enum FundoDaNumeracao
+{
+    [JsonStringEnumMemberName("nenhum")]
+    Nenhum,
+
+    [JsonStringEnumMemberName("cinza")]
+    Cinza,
+}
+
 public enum OrientacaoDaLinha
 {
     [JsonStringEnumMemberName("horizontal")]
@@ -133,7 +142,10 @@ public sealed record ElementoGradeDeQuestoes(
     int? Quantidade = null,
     bool Numeracao = true,
     bool LetraNaBolha = false,
-    bool CabecalhoDeLetras = false) : ElementoDoDesenho(Id, X, Y)
+    bool CabecalhoDeLetras = false,
+    FundoDaNumeracao FundoNumeracao = FundoDaNumeracao.Nenhum,
+    string CorBolha = CorDoDesenho.Preto,
+    string CorNumeracao = CorDoDesenho.Preto) : ElementoDoDesenho(Id, X, Y)
 {
     [JsonIgnore]
     public int TotalDeQuestoes => Quantidade ?? Colunas * QuestoesPorColuna;
@@ -147,13 +159,15 @@ public sealed record ElementoQuadroDeFlags(
     int Y,
     int PassoY,
     IReadOnlyList<FlagDoQuadro> Itens,
-    int LarguraRotulo = ElementoQuadroDeFlags.LarguraRotuloPadrao) : ElementoDoDesenho(Id, X, Y)
+    int LarguraRotulo = ElementoQuadroDeFlags.LarguraRotuloPadrao,
+    string CorBolha = CorDoDesenho.Preto) : ElementoDoDesenho(Id, X, Y)
 {
     public const int LarguraRotuloPadrao = 500;
 }
 
 /// <summary>A quantidade de bolhas e o número por linha são os do perfil efetivo do template.</summary>
-public sealed record ElementoCodigoDeficiencia(string Id, int X, int Y, int PassoX, int PassoY, bool Rotulos = true)
+public sealed record ElementoCodigoDeficiencia(
+    string Id, int X, int Y, int PassoX, int PassoY, bool Rotulos = true, string CorBolha = CorDoDesenho.Preto)
     : ElementoDoDesenho(Id, X, Y);
 
 /// <summary>Uma imagem do repositório do template.</summary>

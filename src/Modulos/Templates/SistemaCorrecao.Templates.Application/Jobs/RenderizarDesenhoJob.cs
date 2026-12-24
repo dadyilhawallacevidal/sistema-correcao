@@ -93,7 +93,7 @@ public sealed class RenderizarDesenhoJob(
             template.CodigoQr.ToString(CultureInfo.InvariantCulture), template.VersaoTxtEfetiva, geometria);
         var referencia = await armazenamento.SalvarAsync(
             ChavesDeTemplateHelper.Referencia(cliente, template.PublicId, layout.Versao),
-            motor.GerarReferencia(master.Png), ct);
+            motor.GerarReferencia(master.Referencia ?? master.Png), ct);
         var arquivoDoLayout = await armazenamento.SalvarAsync(
             ChavesDeTemplateHelper.Layout(cliente, template.PublicId, layout.Versao), Encoding.UTF8.GetBytes(json), ct);
         await contexto.AvancarAsync(1, 0, ct);

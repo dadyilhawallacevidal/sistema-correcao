@@ -98,6 +98,13 @@ public sealed record PrazosDaImportacao(TimeSpan Total, TimeSpan Recuperacao, Ti
         new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(50), TimeSpan.FromSeconds(45));
 }
 
+/// <summary>A aparência lida no master para um componente de bolhas; o que não se aplica a ele fica no padrão.</summary>
+public sealed record EstiloRecuperado(
+    string CorBolha,
+    bool LetraNaBolha = false,
+    bool FundoCinza = false,
+    string CorNumeracao = CorDoDesenho.Preto);
+
 public sealed record ConteudoRecuperado(
     IReadOnlyList<ElementoDoDesenho> Elementos,
     IReadOnlyList<RecorteRecuperado> Recortes,
@@ -106,6 +113,10 @@ public sealed record ConteudoRecuperado(
 {
     /// <summary>Rótulos lidos do master, pelo nome da flag; a flag ausente fica com o rótulo padrão.</summary>
     public IReadOnlyDictionary<string, string> Rotulos { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>A aparência das grades, quadros e código, pelo id do elemento convertido.</summary>
+    public IReadOnlyDictionary<string, EstiloRecuperado> Estilos { get; init; } =
+        new Dictionary<string, EstiloRecuperado>();
 }
 
 /// <summary>Recupera textos, imagens, linhas e retângulos de um master enviado como arquivo (melhor esforço).</summary>
@@ -121,7 +132,12 @@ public interface IRecuperadorDeConteudo
 }
 
 /// <summary>Master desenhado, em PNG (tons de cinza; colorido quando o desenho usa cor), com os avisos do desenho (<c>texto-cortado</c>).</summary>
-public sealed record MasterDesenhado(byte[] Png, int Largura, int Altura, IReadOnlyList<AvisoDeLayout> Avisos);
+/// <param name="Referencia">
+/// A imagem de onde sai a referência de alinhamento quando ela não pode ser o próprio master (bolhas coloridas ou fundo
+/// cinza na numeração); nulo quando é o master.
+/// </param>
+public sealed record MasterDesenhado(
+    byte[] Png, int Largura, int Altura, IReadOnlyList<AvisoDeLayout> Avisos, byte[]? Referencia = null);
 
 /// <summary>Desenha o cartão do documento (o que o servidor imprime) e mede os textos.</summary>
 public interface IDesenhistaDeMaster

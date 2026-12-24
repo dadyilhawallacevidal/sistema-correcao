@@ -126,7 +126,8 @@ public sealed partial class RecuperadorDeConteudo(
 
         // Os rótulos entram antes: contam no teto de caracteres e na conferência do que for recuperado.
         var rotulos = Rotulos(rotuladas, lidos);
-        documento = ImagensDoDocumentoHelper.Rotular(documento, rotulos);
+        documento = ImagensDoDocumentoHelper.Estilizar(
+            ImagensDoDocumentoHelper.Rotular(documento, rotulos), segmentos.Estilos);
         var textos = Textos(documento, escolhidos, lidos, filtro, avisos);
         List<ElementoDoDesenho> elementos = [];
         var retangulos = 0;
@@ -192,6 +193,7 @@ public sealed partial class RecuperadorDeConteudo(
             [.. avisos])
         {
             Rotulos = rotulos,
+            Estilos = segmentos.Estilos,
         };
     }
 

@@ -45,6 +45,36 @@ public sealed class ValidadorDeDesenhoTestes
     public void Componente_obrigatorio_ausente(string id)
         => Tem("componente-obrigatorio", Validar(DesenhosDeTeste.Trocando([id])));
 
+    [Theory]
+    [InlineData("#1f4e9c", false)]
+    [InlineData("#e0569b", false)]
+    [InlineData("#d0d0d0", true)]
+    [InlineData("#ffff00", true)]
+    public void Cor_de_bolha_clara_demais_e_problema(string cor, bool problema)
+    {
+        var problemas = Validar(DesenhosDeTeste.Trocando(["g1"], DesenhosDeTeste.Grade() with { CorBolha = cor }));
+
+        if (problema)
+        {
+            Tem("cor-bolha-clara", problemas, "g1");
+        }
+        else
+        {
+            NaoTem("cor-bolha-clara", problemas);
+        }
+    }
+
+    /// <summary>O fundo chega a 1,2 raio da própria bolha; de outra, não passa disso.</summary>
+    [Fact]
+    public void Fundo_da_numeracao_respeita_1_2_raio_das_bolhas()
+    {
+        var grade = DesenhosDeTeste.Grade() with { FundoNumeracao = FundoDaNumeracao.Cinza };
+
+        NaoTem("folga-da-bolha", Validar(DesenhosDeTeste.Trocando(["g1"], grade)));
+        // A segunda coluna com o fundo em cima das bolhas da primeira.
+        Tem("folga-da-bolha", Validar(DesenhosDeTeste.Trocando(["g1"], grade with { PassoColuna = 390 })), "g1");
+    }
+
     [Fact]
     public void Componente_obrigatorio_repetido()
     {

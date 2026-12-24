@@ -433,7 +433,8 @@ public sealed class DesenhoService(
             }
         }
 
-        convertido = ImagensDoDocumentoHelper.Rotular(convertido, conteudo?.Rotulos);
+        convertido = ImagensDoDocumentoHelper.Estilizar(
+            ImagensDoDocumentoHelper.Rotular(convertido, conteudo?.Rotulos), conteudo?.Estilos);
         if (conteudo is { Elementos.Count: > 0 })
         {
             avisos.AddRange(conteudo.Avisos);

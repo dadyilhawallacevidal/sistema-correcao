@@ -22,8 +22,9 @@ public sealed class MasterSegmentado : IDisposable
     internal MasterSegmentado(
         Mat colorido, IReadOnlyList<RetanguloDoMaster> retangulos, IReadOnlyList<LinhaDoMaster> linhas,
         IReadOnlyList<Area> regioes, IReadOnlySet<Area> blocos,
-        IReadOnlyDictionary<string, Area> rotulos)
+        IReadOnlyDictionary<string, Area> rotulos, IReadOnlyDictionary<string, EstiloRecuperado> estilos)
     {
+        Estilos = estilos;
         Blocos = blocos;
         Rotulos = rotulos;
         _colorido = colorido;
@@ -44,6 +45,9 @@ public sealed class MasterSegmentado : IDisposable
 
     /// <summary>Onde está o rótulo de cada flag no master, pelo nome dela; já saiu do que será segmentado.</summary>
     public IReadOnlyDictionary<string, Area> Rotulos { get; }
+
+    /// <summary>A aparência de cada grade, quadro e código, pelo id do elemento (<see cref="EstilosDoMaster"/>).</summary>
+    public IReadOnlyDictionary<string, EstiloRecuperado> Estilos { get; }
 
     public int Largura => _colorido.Width;
 
@@ -149,6 +153,7 @@ public static class SegmentadorDeMaster
 
             using var cinza = new Mat();
             Cv2.CvtColor(colorido, cinza, ColorConversionCodes.BGR2GRAY);
+            var estilos = EstilosDoMaster.Ler(colorido, cinza, documentoConvertido, geometria, ct);
             var rotulos = Mascarar(cinza, documentoConvertido, geometria, ct);
             ct.ThrowIfCancellationRequested();
 
@@ -160,7 +165,7 @@ public static class SegmentadorDeMaster
             List<Area> regioes = [.. Regioes(tinta, ct), .. blocos];
             return new MasterSegmentado(
                 colorido, retangulos, linhas, [.. regioes.OrderBy(r => r.Y).ThenBy(r => r.X)], blocos.ToHashSet(),
-                rotulos);
+                rotulos, estilos);
         }
         catch
         {
@@ -280,10 +285,7 @@ public static class SegmentadorDeMaster
             && c.Y + (c.Height / 2.0) >= faixa.Y && c.Y + (c.Height / 2.0) <= faixa.Base;
 
         // O bloco sai pelo tom, à parte do preto: encostado numa moldura, ele e ela seriam um componente só.
-        using var tons = new Mat();
-        Cv2.InRange(cinza, new Scalar(TomMinimoDoBloco), new Scalar(LimiarMaximo), tons);
-        using var nucleo = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(LadoDoRuido, LadoDoRuido));
-        Cv2.MorphologyEx(tons, tons, MorphTypes.Open, nucleo);
+        using var tons = TonsDeBloco(cinza);
         foreach (var c in Componentes(tons, ct).Where(NaFaixa))
         {
             Apagar(cinza, new Caixa(c.X, c.Y, c.Width, c.Height), 3);
@@ -294,6 +296,16 @@ public static class SegmentadorDeMaster
         {
             Apagar(cinza, new Caixa(c.X, c.Y, c.Width, c.Height), 2);
         }
+    }
+
+    /// <summary>Só o tom dos blocos cinza, sem o que for fino (traços, serrilhado): 255 = bloco.</summary>
+    internal static Mat TonsDeBloco(Mat cinza)
+    {
+        var tons = new Mat();
+        Cv2.InRange(cinza, new Scalar(TomMinimoDoBloco), new Scalar(LimiarMaximo), tons);
+        using var nucleo = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(LadoDoRuido, LadoDoRuido));
+        Cv2.MorphologyEx(tons, tons, MorphTypes.Open, nucleo);
+        return tons;
     }
 
     private static void Apagar(Mat imagem, Caixa caixa, int folga)
@@ -547,7 +559,7 @@ public static class SegmentadorDeMaster
         return intervalo < 0 || (menor < 0.5 * maior && intervalo <= 0.35 * maior);
     }
 
-    private static IEnumerable<Rect> Componentes(Mat mascara, CancellationToken ct)
+    internal static IEnumerable<Rect> Componentes(Mat mascara, CancellationToken ct)
     {
         using var rotulos = new Mat();
         using var medidas = new Mat();

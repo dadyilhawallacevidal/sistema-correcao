@@ -84,7 +84,7 @@ internal static class CartaoSintetico
         var master = Desenhista.Desenhar(documento, perfil, LogosDoDesenho.Nenhum, imagens: imagens);
         var geometria = GeometriaDoDesenho.Bolhas(documento, perfil);
         var json = Motor.SerializarLayout("1", template.VersaoTxtEfetiva, geometria);
-        var layout = TemplateLayoutJson.Desserializar(json) with { ReferenciaPng = Motor.GerarReferencia(master.Png) };
+        var layout = TemplateLayoutJson.Desserializar(json) with { ReferenciaPng = Motor.GerarReferencia(master.Referencia ?? master.Png) };
         var detectados = Motor.DetectarBolhas(master.Png);
         var avisos = ConferenciaDoDesenho.Conferir(documento, geometria, detectados, caixas, Motor.ContarQuestoes);
         return new CartaoRenderizado(master.Png, geometria, layout, detectados, [.. master.Avisos, .. avisos]);

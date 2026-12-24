@@ -1,3 +1,4 @@
+using SistemaCorrecao.Templates.Application.Portas;
 using SistemaCorrecao.Templates.Domain.Desenho;
 
 namespace SistemaCorrecao.Templates.Application.Helpers;
@@ -65,4 +66,30 @@ public static class ImagensDoDocumentoHelper
                         : e),
                 ],
             };
+
+    /// <summary>Aplica aos componentes de bolhas a aparência lida no master (hotfix 0.4.1).</summary>
+    public static DocumentoDesenho Estilizar(
+        DocumentoDesenho documento, IReadOnlyDictionary<string, EstiloRecuperado>? estilos)
+        => estilos is not { Count: > 0 }
+            ? documento
+            : documento with
+            {
+                Elementos = [.. documento.Elementos.Select(e => estilos.TryGetValue(e.Id, out var estilo)
+                    ? Com(e, estilo)
+                    : e)],
+            };
+
+    private static ElementoDoDesenho Com(ElementoDoDesenho elemento, EstiloRecuperado estilo) => elemento switch
+    {
+        ElementoGradeDeQuestoes g => g with
+        {
+            CorBolha = estilo.CorBolha,
+            CorNumeracao = estilo.CorNumeracao,
+            LetraNaBolha = estilo.LetraNaBolha,
+            FundoNumeracao = estilo.FundoCinza ? FundoDaNumeracao.Cinza : FundoDaNumeracao.Nenhum,
+        },
+        ElementoQuadroDeFlags q => q with { CorBolha = estilo.CorBolha },
+        ElementoCodigoDeficiencia c => c with { CorBolha = estilo.CorBolha },
+        _ => elemento,
+    };
 }
