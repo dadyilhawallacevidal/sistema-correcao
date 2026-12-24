@@ -307,3 +307,5 @@ referência de alinhamento (o próprio master) estão em `contracts/desenho-v2.m
 - FR-033, precisão: o texto quase branco só deixa de contar como **estrutura de alinhamento**
   (`alinhamento-fraco`). Ele continua sujeito à folga das bolhas (`folga-da-bolha`), porque pintado sobre a bolha
   ou o anel também apaga o que a leitura precisa ver.
+- Prazo da importação e detecção de bolhas (0.4.1): o motor não aceita cancelamento. No estouro dos 60 s a
+  importação responde no prazo, mas a detecção já iniciada segue em segundo plano até terminar, sem gravar nada.
