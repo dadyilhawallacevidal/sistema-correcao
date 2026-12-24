@@ -96,7 +96,11 @@ public sealed record ConteudoRecuperado(
     IReadOnlyList<ElementoDoDesenho> Elementos,
     IReadOnlyList<RecorteRecuperado> Recortes,
     ContagemRecuperada Contagem,
-    IReadOnlyList<AvisoDeImportacao> Avisos);
+    IReadOnlyList<AvisoDeImportacao> Avisos)
+{
+    /// <summary>Rótulos lidos do master, pelo nome da flag; a flag ausente fica com o rótulo padrão.</summary>
+    public IReadOnlyDictionary<string, string> Rotulos { get; init; } = new Dictionary<string, string>();
+}
 
 /// <summary>Recupera textos, imagens, linhas e retângulos de um master enviado como arquivo (melhor esforço).</summary>
 public interface IRecuperadorDeConteudo

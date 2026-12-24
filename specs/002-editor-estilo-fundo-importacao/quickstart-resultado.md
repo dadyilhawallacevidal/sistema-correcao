@@ -40,18 +40,18 @@ o título; não é uma configuração utilizável.
 
 | Cartão | Versão | Importar | Textos / imagens / linhas / retângulos / ignorados | Avisos | Problemas e conferência |
 |---|---|---|---|---|---|
-| master real 1 | 1.1 (3 flags) | 3,3 s | 16 / 4 / 50 / 13 / 2 | nenhum | nenhum; publicou |
-| master real 2 | 1.1 (3 flags) | 3,0 s | 17 / 10 / 57 / 13 / 2 | nenhum | nenhum; publicou |
-| master real 3 | 1.1 (3 flags) | 3,5 s | 14 / 4 / 46 / 13 / 2 | nenhum | nenhum; publicou |
-| master real 4 | 1.2 | 3,5 s | 20 / 7 / 60 / 9 / 1 | nenhum | nenhum; publicou |
-| master real 5 | 1.2 | 3,6 s | 23 / 10 / 19 / 11 / 1 | nenhum | nenhum; publicou |
-| master real 6 | 1.2 | 3,6 s | 17 / 10 / 18 / 11 / 1 | nenhum | nenhum; publicou |
+| master real 1 | 1.1 (3 flags) | 6,0 s | 23 / 3 / 10 / 11 / 1 | nenhum | nenhum; publicou |
+| master real 2 | 1.1 (3 flags) | 4,6 s | 24 / 7 / 27 / 13 / 1 | nenhum | nenhum; publicou |
+| master real 3 | 1.1 (3 flags) | 4,6 s | 21 / 5 / 25 / 11 / 1 | nenhum | nenhum; publicou |
+| master real 4 | 1.2 | 3,5 s | 15 / 6 / 23 / 9 / 0 | nenhum | nenhum; publicou |
+| master real 5 | 1.2 | 4,9 s | 24 / 9 / 23 / 11 / 0 | nenhum | nenhum; publicou |
+| master real 6 | 1.2 | 4,2 s | 18 / 9 / 21 / 11 / 0 | nenhum | nenhum; publicou |
 
-Antes da correção da união de caixas (`desvios-l4.md`), os mesmos cartões recuperavam de 3 a 9 textos.
-"Sem problemas" não quer dizer fiel: faixas cinzas viram riscos pretos, a numeração pode sair duplicada e os rótulos
-das flags saem com os nomes padrão (ver as limitações em `desvios-l4.md`).
+Os rótulos das flags vieram do cartão nos seis. "Sem problemas" não quer dizer fiel: ver as limitações em
+`desvios-l4.md`. A prévia da API desenha por cima do cartão o nome de cada flag e o número de cada questão; para
+julgar duplicação, olhe o master impresso.
 
 ## Capturas
 
 Em `$HOME/.cache/l4-capturas/` (fora do repositório): `10-editar-no-sistema` a `14-publicado` e `master-real-1` a
-`master-real-6` (prévias dos desenhos recuperados).
+`master-real-6` (prévias dos desenhos recuperados) e `impresso-real-1` a `impresso-real-6` (o master impresso).

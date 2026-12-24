@@ -95,6 +95,111 @@ public sealed class SegmentadorDeMasterTestes
         Assert.All(segmentos.Regioes, r => Assert.InRange(r.Altura, 1, 600));
     }
 
+    [Theory]
+    [InlineData(1.3)]
+    [InlineData(2.2)]
+    public void Segmentar_NumeracaoDoMasterEnviado_NaoDeveSobrar(double passos)
+    {
+        // O número original fica a "passos" da primeira bolha, numa faixa cinza um pouco mais alta que a coluna.
+        var origem = MasterEnviadoSintetico.Criar(conteudo: false);
+        var grade = origem.Convertido.Elementos.OfType<ElementoGradeDeQuestoes>().Single();
+        var centro = grade.X - (int)(passos * grade.PassoAlternativa);
+        using var imagem = Cv2.ImDecode(origem.Png, ImreadModes.Color);
+        var altura = (grade.QuestoesPorColuna - 1) * grade.PassoQuestao;
+        Cv2.Rectangle(imagem, new Rect(centro - 20, grade.Y - 45, 40, altura + 90), new Scalar(180, 180, 180), -1);
+        for (var linha = 0; linha < grade.QuestoesPorColuna; linha++)
+        {
+            Cv2.PutText(
+                imagem, $"{linha + 1}", new Point(centro - 16, grade.Y + (linha * grade.PassoQuestao) + 10),
+                HersheyFonts.HersheySimplex, 0.9, Scalar.All(0), 2);
+        }
+
+        Cv2.ImEncode(".png", imagem, out var png);
+
+        using var segmentos = SegmentadorDeMaster.Segmentar(png, origem.Convertido, origem.Geometria, Ct);
+
+        Assert.Empty(segmentos.Regioes);
+        Assert.Empty(segmentos.Linhas);
+        Assert.Empty(segmentos.Retangulos);
+    }
+
+    /// <summary>A moldura em volta da grade fica dentro da largura da máscara da numeração.</summary>
+    [Fact]
+    public void Segmentar_MolduraRenteAGrade_DeveContinuarUmRetangulo()
+    {
+        var origem = MasterEnviadoSintetico.Criar(conteudo: false);
+        var grade = origem.Convertido.Elementos.OfType<ElementoGradeDeQuestoes>().Single();
+        var moldura = new Rect(
+            grade.X - 200, grade.Y - 120, 900, (grade.QuestoesPorColuna * grade.PassoQuestao) + 200);
+        using var imagem = Cv2.ImDecode(origem.Png, ImreadModes.Color);
+        Cv2.Rectangle(imagem, moldura, Scalar.All(0), 4);
+        Cv2.ImEncode(".png", imagem, out var png);
+
+        using var segmentos = SegmentadorDeMaster.Segmentar(png, origem.Convertido, origem.Geometria, Ct);
+
+        var retangulo = Assert.Single(segmentos.Retangulos);
+        Assert.True(
+            Cobre(retangulo.Area, new Area(moldura.X, moldura.Y, moldura.Width, moldura.Height)),
+            retangulo.Area.ToString());
+    }
+
+    [Fact]
+    public void Segmentar_FaixaCinzaComSerrilhado_NaoViraRiscos()
+    {
+        var origem = MasterEnviadoSintetico.Criar(conteudo: false);
+        using var imagem = Cv2.ImDecode(origem.Png, ImreadModes.Color);
+        // O cinza dos cartões reais, oscilando em torno de 180 como depois do redimensionamento.
+        for (var x = 1600; x < 2200; x++)
+        {
+            Cv2.Line(imagem, new Point(x, 600), new Point(x, 679), Scalar.All(178 + (x % 5)), 1);
+        }
+
+        Cv2.ImEncode(".png", imagem, out var png);
+
+        using var segmentos = SegmentadorDeMaster.Segmentar(png, origem.Convertido, origem.Geometria, Ct);
+
+        Assert.Empty(segmentos.Linhas);
+        Assert.Single(segmentos.Regioes);
+    }
+
+    [Fact]
+    public void Segmentar_FaixaPreenchidaComTexto_DeveSerUmBlocoSemLinhas()
+    {
+        var origem = MasterEnviadoSintetico.Criar(conteudo: false);
+        using var imagem = Cv2.ImDecode(origem.Png, ImreadModes.Color);
+        var faixa = new Rect(1500, 600, 800, 130);
+        Cv2.Rectangle(imagem, faixa, new Scalar(179, 179, 179), -1);
+        Cv2.PutText(imagem, "PARA USO DO APLICADOR", new Point(1530, 680), HersheyFonts.HersheySimplex, 1.5, Scalar.All(0), 3);
+        Cv2.ImEncode(".png", imagem, out var png);
+
+        using var segmentos = SegmentadorDeMaster.Segmentar(png, origem.Convertido, origem.Geometria, Ct);
+
+        Assert.Empty(segmentos.Linhas);
+        var bloco = Assert.Single(segmentos.Regioes);
+        Assert.True(Cobre(bloco, new Area(faixa.X, faixa.Y, faixa.Width, faixa.Height)), bloco.ToString());
+        Assert.Contains(bloco, segmentos.Blocos);
+    }
+
+    /// <summary>Visto em masters reais: o rótulo comprido e a linha cinza passam muito do nosso rótulo.</summary>
+    [Fact]
+    public void Segmentar_RotuloEmLinhaCinzaMaisCompridaQueONosso_NaoDeveSobrar()
+    {
+        var origem = MasterEnviadoSintetico.Criar(conteudo: false);
+        var quadro = origem.Convertido.Elementos.OfType<ElementoQuadroDeFlags>().Single();
+        var fim = quadro.X + (quadro.LarguraRotulo * 3 / 2);
+        using var imagem = Cv2.ImDecode(origem.Png, ImreadModes.Color);
+        Cv2.Rectangle(imagem, new Rect(quadro.X + 80, quadro.Y - 28, fim - quadro.X - 80, 56), new Scalar(179, 179, 179), -1);
+        Cv2.PutText(imagem, "Estudante presente", new Point(quadro.X + 90, quadro.Y + 12), HersheyFonts.HersheySimplex, 1.1, Scalar.All(0), 2);
+        Cv2.ImEncode(".png", imagem, out var png);
+
+        using var segmentos = SegmentadorDeMaster.Segmentar(png, origem.Convertido, origem.Geometria, Ct);
+
+        Assert.Empty(segmentos.Regioes);
+        Assert.Empty(segmentos.Linhas);
+        var rotulo = segmentos.Rotulos[quadro.Itens[0].Nome];
+        Assert.InRange(rotulo.Direita, fim - 2, fim + 2);
+    }
+
     [Fact]
     public void Recortar_DeveSairDoMasterColorido()
     {

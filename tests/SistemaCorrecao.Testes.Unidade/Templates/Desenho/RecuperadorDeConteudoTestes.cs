@@ -114,6 +114,44 @@ public sealed class RecuperadorDeConteudoTestes
         Assert.Equal(150, conteudo.Elementos.Select(e => e.Id).Distinct().Count());
     }
 
+    [Theory]
+    [InlineData("Estudante\nfaltoso", 95, "Estudante faltoso")]
+    [InlineData("Estudante faltoso", 50, null)]
+    public async Task Recuperar_RotuloDaFlagNoMaster_DeveVirarRotuloENaoTexto(string lido, double confianca, string? rotulo)
+    {
+        var master = MasterEnviadoSintetico.Criar(conteudo: false);
+        var flags = master.Convertido.Elementos.OfType<ElementoQuadroDeFlags>().SelectMany(q => q.Itens).ToList();
+
+        var conteudo = await Recuperar(master, new OcrFalso(lido, confianca));
+
+        Assert.Empty(conteudo.Elementos);
+        Assert.Equal(rotulo is null ? 0 : flags.Count, conteudo.Rotulos.Count);
+        Assert.All(conteudo.Rotulos.Values, r => Assert.Equal(rotulo, r));
+    }
+
+    /// <summary>Visto em masters reais: sobre a linha cinza o tesseract não lia o recorte colorido.</summary>
+    [Fact]
+    public async Task Recuperar_RotuloEmLinhaCinzaComOTesseract_DeveSerLido()
+    {
+        var quadro = MasterEnviadoSintetico.Criar(conteudo: false).Convertido.Elementos
+            .OfType<ElementoQuadroDeFlags>().Single();
+        var master = MasterEnviadoSintetico.Criar(
+            tela =>
+            {
+                using var cinza = new SKPaint { Color = new SKColor(179, 179, 179) };
+                using var branco = new SKPaint { Color = SKColors.White };
+                tela.DrawRect(quadro.X + 30, quadro.Y - 40, 900, 80, branco);
+                tela.DrawRect(quadro.X + 60, quadro.Y - 28, 850, 56, cinza);
+                MasterEnviadoSintetico.Escrever(
+                    tela, new TextoImpresso("Estudante transferido", "Liberation Sans", 10, quadro.X + 80, quadro.Y + 14));
+            },
+            conteudo: false);
+
+        var conteudo = await Recuperar(master, new ReconhecedorTesseract(new OpcoesDoOcr()));
+
+        Assert.Equal("Estudante transferido", conteudo.Rotulos[quadro.Itens[0].Nome]);
+    }
+
     [Fact]
     public async Task Recuperar_OcrLento_DeveDevolverAsRegioesComoImagem()
     {

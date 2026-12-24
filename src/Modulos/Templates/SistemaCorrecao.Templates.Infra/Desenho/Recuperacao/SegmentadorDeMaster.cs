@@ -15,13 +15,17 @@ public sealed record LinhaDoMaster(Area Area, OrientacaoDaLinha Orientacao);
 public sealed class MasterSegmentado : IDisposable
 {
     private const int Folga = 2;
+    private const double LimiarDeLeitura = 140;
 
     private readonly Mat _colorido;
 
     internal MasterSegmentado(
         Mat colorido, IReadOnlyList<RetanguloDoMaster> retangulos, IReadOnlyList<LinhaDoMaster> linhas,
-        IReadOnlyList<Area> regioes)
+        IReadOnlyList<Area> regioes, IReadOnlySet<Area> blocos,
+        IReadOnlyDictionary<string, Area> rotulos)
     {
+        Blocos = blocos;
+        Rotulos = rotulos;
         _colorido = colorido;
         Retangulos = retangulos;
         Linhas = linhas;
@@ -34,6 +38,12 @@ public sealed class MasterSegmentado : IDisposable
 
     /// <summary>Caixas justas do restante (textos e figuras), de cima para baixo.</summary>
     public IReadOnlyList<Area> Regioes { get; }
+
+    /// <summary>As regiões que são blocos preenchidos (faixas, figuras maciças): valem como imagem, sem OCR.</summary>
+    public IReadOnlySet<Area> Blocos { get; }
+
+    /// <summary>Onde está o rótulo de cada flag no master, pelo nome dela; já saiu do que será segmentado.</summary>
+    public IReadOnlyDictionary<string, Area> Rotulos { get; }
 
     public int Largura => _colorido.Width;
 
@@ -68,6 +78,17 @@ public sealed class MasterSegmentado : IDisposable
         return Png(menor);
     }
 
+    /// <summary>O recorte em preto e branco: sobre a faixa cinza, o OCR não lê o texto do recorte colorido.</summary>
+    public ImagemDoDesenho RecortarParaLeitura(Area caixa)
+    {
+        using var recorte = new Mat(_colorido, new Rect(caixa.X, caixa.Y, caixa.Largura, caixa.Altura));
+        using var cinza = new Mat();
+        Cv2.CvtColor(recorte, cinza, ColorConversionCodes.BGR2GRAY);
+        // Limiar fixo: com branco, cinza e preto no recorte, o de Otsu separa o branco do resto e apaga o texto.
+        Cv2.Threshold(cinza, cinza, LimiarDeLeitura, 255, ThresholdTypes.Binary);
+        return Png(cinza);
+    }
+
     public void Dispose() => _colorido.Dispose();
 
     private static ImagemDoDesenho Png(Mat imagem)
@@ -85,11 +106,15 @@ public static class SegmentadorDeMaster
 {
     private const int LadoMinimoDoRetangulo = 40;
     private const int TracoMaximo = 40;
+    private const int TracoMaximoDeMoldura = 16;
     private const int ComprimentoDaAbertura = 101;
     private const int RazaoDaLinha = 20;
     private const int LarguraDaDilatacao = 45;
     private const int AlturaDaDilatacao = 5;
     private const int LadoDoRuido = 12;
+    private const int LarguraMinimaDoBloco = 100;
+    private const double TintaMinimaDoBloco = 0.6;
+    private const int VaoMaximoDoRotulo = 16;
 
     /// <summary>
     /// Até onde a união de caixas pode crescer em altura. Sem o teto, restos de moldura espalhados se unem em cadeia
@@ -99,9 +124,10 @@ public static class SegmentadorDeMaster
 
     /// <summary>
     /// Limites do limiar de Otsu: numa página quase toda branca ele pode cair no serrilhado (perdendo tinta clara) ou
-    /// no papel.
+    /// no papel. O piso fica acima do cinza das faixas preenchidas dos cartões (cerca de 180): encostado nele, a
+    /// faixa se desfaz em centenas de riscos.
     /// </summary>
-    private const double LimiarMinimo = 180;
+    private const double LimiarMinimo = 190;
     private const double LimiarMaximo = 225;
 
     /// <summary>Acima disto, um scan sujo: as manchas minúsculas saem antes de juntar as regiões.</summary>
@@ -122,14 +148,18 @@ public static class SegmentadorDeMaster
 
             using var cinza = new Mat();
             Cv2.CvtColor(colorido, cinza, ColorConversionCodes.BGR2GRAY);
-            Mascarar(cinza, documentoConvertido, geometria);
+            var rotulos = Mascarar(cinza, documentoConvertido, geometria, ct);
             ct.ThrowIfCancellationRequested();
 
             using var tinta = Binarizar(cinza);
             var retangulos = Retangulos(tinta, ct);
+            // Antes das linhas: a abertura fatiaria um bloco preenchido em dezenas de riscos.
+            var blocos = Blocos(tinta, ct);
             var linhas = Linhas(tinta, ct);
-            var regioes = Regioes(tinta, ct);
-            return new MasterSegmentado(colorido, retangulos, linhas, regioes);
+            List<Area> regioes = [.. Regioes(tinta, ct), .. blocos];
+            return new MasterSegmentado(
+                colorido, retangulos, linhas, [.. regioes.OrderBy(r => r.Y).ThenBy(r => r.X)], blocos.ToHashSet(),
+                rotulos);
         }
         catch
         {
@@ -138,9 +168,13 @@ public static class SegmentadorDeMaster
         }
     }
 
-    private static void Mascarar(Mat cinza, DocumentoDesenho documento, GeometriaGerada geometria)
+    private static Dictionary<string, Area> Mascarar(
+        Mat cinza, DocumentoDesenho documento, GeometriaGerada geometria, CancellationToken ct)
     {
         var raio = (double)documento.Bolha.Raio;
+        Dictionary<string, Area> rotulos = [];
+        // Medidos antes de apagar qualquer coisa: a máscara da numeração é larga e passaria por cima da moldura.
+        var molduras = TracosVerticais(cinza, ct);
         foreach (var bolha in geometria.Circulos())
         {
             Cv2.Circle(
@@ -154,22 +188,62 @@ public static class SegmentadorDeMaster
             switch (elemento)
             {
                 case ElementoGradeDeQuestoes grade:
-                    MascararGrade(cinza, grade, raio);
+                    MascararGrade(cinza, molduras, grade, raio);
                     break;
                 case ElementoQuadroDeFlags quadro:
-                    foreach (var b in GeometriaDoDesenho.BolhasDoQuadro(quadro)
+                    foreach (var bolha in GeometriaDoDesenho.BolhasDoQuadro(quadro)
                         .Where(b => !string.IsNullOrWhiteSpace(b.Item.Rotulo)))
                     {
-                        Apagar(cinza, CaixasDeTinta.Rotulo(b.X, b.Y, raio, quadro.LarguraRotulo), folga: 4);
+                        if (FaixaDoRotulo(cinza, bolha.X, bolha.Y, raio, quadro) is { } faixa)
+                        {
+                            Apagar(cinza, Caixa.Da(faixa), folga: 0);
+                            rotulos[bolha.Item.Nome] = faixa;
+                        }
                     }
 
                     break;
             }
         }
+
+        return rotulos;
+    }
+
+    /// <summary>
+    /// O rótulo de uma flag num master enviado: da bolha para a direita, enquanto houver tinta sem um vão maior que o
+    /// de uma palavra. Alcança o rótulo comprido e o fim da linha cinza em que ele está. A altura é o passo do quadro,
+    /// limitada para um quadro espaçado não levar o que está em volta.
+    /// </summary>
+    private static Area? FaixaDoRotulo(Mat cinza, double cx, double cy, double raio, ElementoQuadroDeFlags quadro)
+    {
+        var altura = Math.Min(Math.Abs(quadro.PassoY), 4 * raio);
+        // Depois do disco apagado em volta da bolha.
+        var x = (int)Math.Ceiling(cx + (ValidadorDeDesenho.FolgaAteATinta * raio));
+        var y = Math.Max(0, (int)(cy - (altura / 2)));
+        var baixo = Math.Min(cinza.Height, (int)(cy + (altura / 2)));
+        var limite = Math.Min(cinza.Width, (int)(cx + (1.7 * raio) + (2 * quadro.LarguraRotulo)));
+        // A tinta se mede só na altura do texto: a borda de uma moldura que cruza a faixa levaria a busca até o fim.
+        var (topoDoTexto, baseDoTexto) = (Math.Max(0, (int)(cy - raio)), Math.Min(cinza.Height, (int)(cy + raio)));
+        var fim = 0;
+        for (var coluna = x; coluna < limite && baseDoTexto > topoDoTexto; coluna++)
+        {
+            if (fim > 0 ? coluna - fim > VaoMaximoDoRotulo : coluna - x > 4 * raio)
+            {
+                break;
+            }
+
+            using var faixa = new Mat(cinza, new Rect(coluna, topoDoTexto, 1, baseDoTexto - topoDoTexto));
+            Cv2.MinMaxLoc(faixa, out double minimo, out _);
+            if (minimo < LimiarMaximo)
+            {
+                fim = coluna + 1;
+            }
+        }
+
+        return fim > 0 ? new Area(x, y, fim - x, baixo - y) : null;
     }
 
     /// <summary>A faixa dos números à esquerda de cada coluna e a das letras acima dela, quando o desenho as imprime.</summary>
-    private static void MascararGrade(Mat cinza, ElementoGradeDeQuestoes grade, double raio)
+    private static void MascararGrade(Mat cinza, IReadOnlyList<Rect> molduras, ElementoGradeDeQuestoes grade, double raio)
     {
         foreach (var coluna in GeometriaDoDesenho.BolhasDaGrade(grade).GroupBy(b => b.Coluna))
         {
@@ -177,15 +251,52 @@ public static class SegmentadorDeMaster
             var (primeira, ultima) = (coluna.Min(b => b.Y), coluna.Max(b => b.Y));
             if (grade.Numeracao)
             {
-                var largura = Math.Max(grade.PassoAlternativa, 5 * raio);
-                Apagar(cinza, new Caixa(esquerda - largura, primeira - raio, largura, ultima - primeira + (2 * raio)), 0);
+                // Nos masters enviados o número fica mais longe que o nosso, muitas vezes numa faixa cinza que passa
+                // da primeira e da última linha.
+                var largura = Math.Max(2.5 * grade.PassoAlternativa, 9 * raio);
+                var sobra = Math.Max(raio, 0.75 * grade.PassoQuestao);
+                ApagarMenos(
+                    cinza, new Caixa(esquerda - largura, primeira - sobra, largura, ultima - primeira + (2 * sobra)),
+                    molduras);
             }
 
             if (grade.CabecalhoDeLetras)
             {
-                var topo = CaixasDeTinta.LetraDoCabecalho(esquerda, primeira, raio).Y;
+                var topo = Math.Min(
+                    CaixasDeTinta.LetraDoCabecalho(esquerda, primeira, raio).Y, primeira - grade.PassoQuestao);
                 Apagar(cinza, new Caixa(esquerda - raio, topo, direita - esquerda + (2 * raio), primeira - topo), 4);
             }
+        }
+    }
+
+    /// <summary>Os traços verticais compridos e finos (lados de moldura e linhas).</summary>
+    private static List<Rect> TracosVerticais(Mat cinza, CancellationToken ct)
+    {
+        using var tinta = Binarizar(cinza);
+        using var alto = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(1, ComprimentoDaAbertura));
+        using var compridos = new Mat();
+        Cv2.MorphologyEx(tinta, compridos, MorphTypes.Open, alto);
+        return [.. Componentes(compridos, ct).Where(c => c.Width <= TracoMaximoDeMoldura)];
+    }
+
+    /// <summary>
+    /// Apaga a caixa, menos os traços que a atravessam de ponta a ponta: são de uma moldura em volta da grade. Os que
+    /// começam ou acabam dentro dela são restos da faixa dos números.
+    /// </summary>
+    private static void ApagarMenos(Mat imagem, Caixa caixa, IReadOnlyList<Rect> tracos)
+    {
+        var atravessam = tracos.Where(t => t.Top < caixa.Y && t.Bottom > caixa.Base).ToList();
+        var guardados = atravessam.ConvertAll(t =>
+        {
+            using var recorte = new Mat(imagem, t);
+            return recorte.Clone();
+        });
+        Apagar(imagem, caixa, folga: 0);
+        for (var i = 0; i < atravessam.Count; i++)
+        {
+            using var destino = new Mat(imagem, atravessam[i]);
+            guardados[i].CopyTo(destino);
+            guardados[i].Dispose();
         }
     }
 
@@ -300,6 +411,44 @@ public static class SegmentadorDeMaster
         }
 
         return total;
+    }
+
+    /// <summary>
+    /// Áreas cheias mais grossas que um traço, com o que houver escrito dentro; saem da tinta para não virar também
+    /// linhas e texto.
+    /// </summary>
+    private static List<Area> Blocos(Mat tinta, CancellationToken ct)
+    {
+        using var fechar = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(15, 15));
+        using var abrir = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(TracoMaximo + 1, TracoMaximo + 1));
+        using var cheias = new Mat();
+        Cv2.MorphologyEx(tinta, cheias, MorphTypes.Close, fechar);
+        Cv2.MorphologyEx(cheias, cheias, MorphTypes.Open, abrir);
+
+        List<Area> blocos = [];
+        foreach (var caixa in Componentes(cheias, ct))
+        {
+            if (caixa.Width < LarguraMinimaDoBloco || caixa.Height <= TracoMaximo)
+            {
+                continue;
+            }
+
+            // Letras grandes e juntas também sobrevivem à abertura, mas deixam a caixa quase vazia.
+            using var recorte = new Mat(tinta, caixa);
+            if (Cv2.CountNonZero(recorte) < TintaMinimaDoBloco * caixa.Width * caixa.Height)
+            {
+                continue;
+            }
+
+            blocos.Add(new Area(caixa.X, caixa.Y, caixa.Width, caixa.Height));
+        }
+
+        foreach (var area in blocos)
+        {
+            Pintar(tinta, new Caixa(area.X - 3, area.Y - 3, area.Largura + 6, area.Altura + 6));
+        }
+
+        return blocos;
     }
 
     private static List<LinhaDoMaster> Linhas(Mat tinta, CancellationToken ct)

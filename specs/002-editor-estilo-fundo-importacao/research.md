@@ -109,13 +109,15 @@ Só quando `layout.MasterHash == template.MasterHash`. Sobre o master normalizad
 em **cinza** e recorta-se do master **colorido**:
 
 1. máscara branca: discos de 1,6R em cada bolha; a região do QR; e **só a tinta que o documento convertido
-   imprime**: faixa à esquerda das colunas com `numeracao` (`max(passo, 5R)`: o número vai até `cx − 4,9R`),
-   faixa acima com `cabecalhoDeLetras`, caixas de rótulo de flag não vazio. O que o conversor desligou fica no
+   imprime**: faixa à esquerda das colunas com `numeracao` (`max(2,5 passos, 9R)`, sobrando 0,75 passo de
+   questão acima e abaixo: nos masters reais o número fica mais longe, numa faixa cinza), um passo de questão acima
+   com `cabecalhoDeLetras`, e a faixa do rótulo de flag não vazio (da bolha para a direita até um vão de 16 px ou duas larguras de rótulo, altura do passo até
+   4R). Traços verticais finos que atravessam a máscara da numeração de ponta a ponta (moldura) ficam. O que o OCR lê nessa faixa (confiança ≥ 80) vira o `rotulo` da flag. O que o conversor desligou fica no
    master e é recuperado;
 2. binarização (Otsu);
 3. retângulos: contornos de quatro vértices não preenchidos, lados ≥ 40 px, traço ≤ 40 → `Retangulo`; só a
    borda sai, e o interior segue para as etapas seguintes;
-4. linhas: abertura morfológica; razão ≥ 20:1, espessura ≤ 40 → `Linha`;
+4. blocos preenchidos (mais grossos que um traço, ≥ 60% de tinta) saem como `Imagem`, sem OCR; linhas: abertura morfológica; razão ≥ 20:1, espessura ≤ 40 → `Linha`;
 5. dilatação horizontal e componentes conexos; descarta ruído < 12 × 12 px;
 6. por região, OCR; `Texto` se a confiança média ≥ 80 e sem caractere circular, senão `Imagem` com o recorte;
 7. descarta o que violaria `folga-da-bolha`, `regiao-do-qr` ou `fora-da-pagina`; ordena por área; corta em

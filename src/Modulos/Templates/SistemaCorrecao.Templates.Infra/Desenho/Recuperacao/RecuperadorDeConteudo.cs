@@ -27,6 +27,9 @@ public sealed partial class RecuperadorDeConteudo(
     private const int AlturaMaximaDoTexto = 400;
 
     private const int CaracteresPorTexto = 2000;
+
+    /// <summary>O limite do esquema para o rótulo de flag.</summary>
+    private const int CaracteresPorRotulo = 60;
     private const float PontosPorPt = 300f / 72f;
 
     /// <summary>A altura das maiúsculas com descendentes, em relação ao corpo da fonte.</summary>
@@ -113,8 +116,12 @@ public sealed partial class RecuperadorDeConteudo(
             avisos.Add(AvisoDeImportacao.RegioesExcedentes);
         }
 
+        // Os rótulos primeiro: são poucos e não podem ficar para depois do prazo.
+        var rotuladas = segmentos.Rotulos.ToDictionary(
+            r => new Candidato(TipoDeCandidato.Rotulo, r.Value), r => r.Key);
         var lidos = await ReconhecerAsync(
-            segmentos, escolhidos.Where(c => c.Tipo == TipoDeCandidato.Regiao).ToList(), avisos, ct);
+            segmentos, [.. rotuladas.Keys, .. escolhidos.Where(c => c.Tipo == TipoDeCandidato.Regiao && !segmentos.Blocos.Contains(c.Area))],
+            avisos, ct);
 
         var textos = Textos(documento, escolhidos, lidos, filtro, avisos);
         List<ElementoDoDesenho> elementos = [];
@@ -178,7 +185,31 @@ public sealed partial class RecuperadorDeConteudo(
                 aceitos.OfType<ElementoLinha>().Count(),
                 aceitos.OfType<ElementoRetangulo>().Count(),
                 ignorados),
-            [.. avisos]);
+            [.. avisos])
+        {
+            Rotulos = Rotulos(rotuladas, lidos),
+        };
+    }
+
+    private static Dictionary<string, string> Rotulos(
+        IReadOnlyDictionary<Candidato, string> faixas, IReadOnlyDictionary<Candidato, TextoReconhecido> lidos)
+    {
+        Dictionary<string, string> rotulos = [];
+        foreach (var (faixa, nome) in faixas)
+        {
+            if (!lidos.TryGetValue(faixa, out var lido) || lido.ConfiancaMedia < ConfiancaMinima)
+            {
+                continue;
+            }
+
+            var rotulo = Truncar(Limpar(lido.Texto).Replace('\n', ' '), CaracteresPorRotulo);
+            if (rotulo.Count(char.IsLetterOrDigit) >= 2 && !ValidadorDeDesenho.TemCaractereCircular(rotulo))
+            {
+                rotulos[nome] = rotulo;
+            }
+        }
+
+        return rotulos;
     }
 
     private async Task<Dictionary<Candidato, TextoReconhecido>> ReconhecerAsync(
@@ -203,7 +234,10 @@ public sealed partial class RecuperadorDeConteudo(
                         return (candidato, null);
                     }
 
-                    var recorte = segmentos.Recortar(segmentos.CaixaDoRecorte(candidato.Area));
+                    var caixa = segmentos.CaixaDoRecorte(candidato.Area);
+                    var recorte = candidato.Tipo == TipoDeCandidato.Rotulo
+                        ? segmentos.RecortarParaLeitura(caixa)
+                        : segmentos.Recortar(caixa);
                     return (candidato, await reconhecedor.ReconhecerAsync(recorte.Conteudo, prazo.Token));
                 }
                 finally
@@ -383,7 +417,7 @@ public sealed partial class RecuperadorDeConteudo(
     /// <summary>Corta sem deixar metade de um par substituto.</summary>
     private static string Truncar(string texto, int limite)
     {
-        var corte = Math.Max(0, limite);
+        var corte = Math.Clamp(limite, 0, texto.Length);
         if (corte > 0 && char.IsHighSurrogate(texto[corte - 1]))
         {
             corte--;
@@ -397,6 +431,7 @@ public sealed partial class RecuperadorDeConteudo(
         Retangulo,
         Linha,
         Regiao,
+        Rotulo,
     }
 
     private sealed record Candidato(

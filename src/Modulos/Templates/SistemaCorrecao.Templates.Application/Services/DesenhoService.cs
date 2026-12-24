@@ -415,6 +415,7 @@ public sealed class DesenhoService(
             }
         }
 
+        convertido = ImagensDoDocumentoHelper.Rotular(convertido, conteudo?.Rotulos);
         if (conteudo is { Elementos.Count: > 0 })
         {
             avisos.AddRange(conteudo.Avisos);

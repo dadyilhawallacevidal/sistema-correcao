@@ -51,4 +51,18 @@ public static class ImagensDoDocumentoHelper
             ],
         };
     }
+
+    /// <summary>Troca o rótulo padrão das flags pelo lido do master.</summary>
+    public static DocumentoDesenho Rotular(DocumentoDesenho documento, IReadOnlyDictionary<string, string>? rotulos)
+        => rotulos is not { Count: > 0 }
+            ? documento
+            : documento with
+            {
+                Elementos =
+                [
+                    .. documento.Elementos.Select(e => e is ElementoQuadroDeFlags q
+                        ? q with { Itens = [.. q.Itens.Select(i => i with { Rotulo = rotulos.GetValueOrDefault(i.Nome, i.Rotulo) })] }
+                        : e),
+                ],
+            };
 }

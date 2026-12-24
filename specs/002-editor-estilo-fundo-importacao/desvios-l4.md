@@ -20,6 +20,17 @@
   região do tamanho da página, que encostava nas bolhas e era descartada inteira. A união agora para em 400 px de
   altura (`SegmentadorDeMaster.cs`, com teste que falha sem a correção). Os masters sintéticos não pegavam isso.
 
+- **Numeração duplicada.** Nos masters reais o número fica a mais de um passo e meio da bolha, numa faixa cinza. A
+  máscara agora cobre 2,5 passos (ou 9 raios) à esquerda e sobra 0,75 passo de questão acima e abaixo. Como
+  essa largura alcança uma moldura rente à grade, traços verticais finos (até 16 px) que atravessam a máscara de
+  ponta a ponta são preservados.
+- **Faixas cinzas viravam riscos.** A detecção de linhas fatiava o bloco preenchido em colunas. Bloco mais grosso que
+  um traço e com 60% de tinta ou mais sai antes, como `Imagem`, sem OCR. O piso do limiar subiu de 180 para 190,
+  porque o cinza dos cartões (179) ficava encostado nele.
+- **Rótulos das flags saíam com o nome padrão.** A faixa à direita de cada bolha é lida por OCR (recorte em preto e
+  branco: sobre o cinza o colorido não era lido) e vira o `rotulo` da flag; vai até onde a tinta acaba, com vão
+  máximo de 16 px, para pegar rótulo comprido e o resto da linha cinza.
+
 ## Arquivos além dos citados nas tarefas
 
 - `ClientApp/e2e/apoio.ts` (novo): o que os dois e2e de desenho compartilham; `desenho-de-cartao.e2e.ts` passou a
@@ -29,12 +40,13 @@
 
 ## Limitações conhecidas (não tratadas)
 
-- **Bloco preenchido** (faixa cinza de cabeçalho ou de numeração) vira um conjunto de `Linha`s pretas, e o texto
-  dentro dele se perde.
-- **Numeração fora da faixa mascarada** é recuperada como imagem e duplica a que a grade imprime.
-- **Rótulos das flags** saem com os nomes padrão, não com os do cartão enviado.
+- **Texto dentro de bloco preenchido** vem como parte da imagem, sem edição.
+- **Vão largo no meio de um rótulo** (mais de 16 px) corta o rótulo ali, e o resto vira um `Texto` solto.
+- **Moldura que começa ou acaba ao lado da grade**, dentro da largura da numeração, perde o trecho mascarado.
+- **Região do QR:** o texto e a moldura vizinhos podem sair sobrepostos no cartão 1.1.
 - **Extração do master enviado** conta letras redondas como bolha isolada: nos cartões reais 1.1, o "O" de um título
-  vira uma terceira flag e a extração falha com o padrão de 2. Comportamento do motor, anterior a esta feature.
+  vira uma terceira flag e a extração falha com o padrão de 2. Comportamento do motor, anterior a esta feature. Com 3
+  flags a falsa recebe o rótulo lido ao lado dela ("DE", do título).
 - **Bloco escuro maciço** num cartão desenhado (um logo quadrado preto) pode desalinhar a leitura; o cartão vai para
   revisão.
 - **Caixa de texto baixa demais** não imprime a linha que não cabe (aviso `texto-cortado`, não bloqueante).
