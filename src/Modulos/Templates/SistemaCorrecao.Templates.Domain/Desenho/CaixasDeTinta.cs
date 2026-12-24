@@ -63,8 +63,9 @@ public static class CaixasDeTinta
 
     /// <summary>
     /// Toda a tinta que não é bolha. Os textos entram pelas caixas de glifos medidas pelo desenhista do servidor
-    /// (<paramref name="caixasDeTexto"/>, por id do elemento); para um logo, a caixa já ajustada, quando informada, ou
-    /// a do elemento.
+    /// (<paramref name="caixasDeTexto"/>, por id do elemento), em qualquer cor: o texto quase branco só não conta como
+    /// estrutura de alinhamento, e continua sujeito à folga das bolhas;
+    /// para um logo ou uma imagem, a caixa já ajustada, quando informada, ou a do elemento.
     /// </summary>
     public static IEnumerable<TintaDoElemento> Listar(
         DocumentoDesenho documento, IReadOnlyDictionary<string, IReadOnlyList<Area>> caixasDeTexto)
@@ -94,6 +95,9 @@ public static class CaixasDeTinta
             ElementoLogo g => caixasDeTexto.ContainsKey(g.Id)
                 ? Textos()
                 : [Caixa.Da(new Area(g.X, g.Y, g.Largura, g.Altura))],
+            ElementoImagem i => caixasDeTexto.ContainsKey(i.Id)
+                ? Textos()
+                : [Caixa.Da(new Area(i.X, i.Y, i.Largura, i.Altura))],
             ElementoGradeDeQuestoes grade => DaGrade(grade, raio),
             ElementoQuadroDeFlags quadro => GeometriaDoDesenho.BolhasDoQuadro(quadro)
                 .Where(b => !string.IsNullOrWhiteSpace(b.Item.Rotulo))

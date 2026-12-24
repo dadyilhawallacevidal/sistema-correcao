@@ -23,7 +23,8 @@ public sealed record LayoutResumoResponse(
     IReadOnlyList<string> Bloqueios);
 
 /// <summary>Aviso de conferência de uma versão desenhada; as coordenadas são pontos do master.</summary>
-public sealed record AvisoDoLayoutResponse(string Codigo, string Mensagem, string? ElementoId, int? X, int? Y);
+public sealed record AvisoDoLayoutResponse(
+    string Codigo, string Mensagem, string? ElementoId, int? X, int? Y, bool Bloqueante);
 
 /// <param name="Posicoes">As da versão desenhada; nulo nas demais.</param>
 public sealed record LayoutResponse(

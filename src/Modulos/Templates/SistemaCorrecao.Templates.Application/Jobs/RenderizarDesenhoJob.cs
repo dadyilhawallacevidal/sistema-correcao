@@ -82,7 +82,8 @@ public sealed class RenderizarDesenhoJob(
             ?? throw new FalhaPermanenteException("A cópia do desenho desta versão não foi encontrada.");
         await contexto.DefinirTotalAsync(Passos, ct);
 
-        var master = desenhista.Desenhar(documento, perfil, logos);
+        var imagens = await ImagensAsync(documento, cliente, template.PublicId, layout.Versao, ct);
+        var master = desenhista.Desenhar(documento, perfil, logos, imagens: imagens);
         var arquivoDoMaster = await armazenamento.SalvarAsync(
             ChavesDeTemplateHelper.MasterDaVersao(cliente, template.PublicId, layout.Versao), master.Png, ct);
         await contexto.AvancarAsync(1, 0, ct);
@@ -98,7 +99,7 @@ public sealed class RenderizarDesenhoJob(
         await contexto.AvancarAsync(1, 0, ct);
 
         var conferencia = ConferenciaDoDesenho.Conferir(
-            documento, geometria, motor.DetectarBolhas(master.Png), desenhista.MedirTextos(documento, logos),
+            documento, geometria, motor.DetectarBolhas(master.Png), desenhista.MedirTextos(documento, logos, imagens),
             motor.ContarQuestoes);
         await armazenamento.SalvarAsync(
             ChavesDeTemplateHelper.Previa(cliente, template.PublicId, layout.Versao),
@@ -111,6 +112,17 @@ public sealed class RenderizarDesenhoJob(
             [.. master.Avisos, .. conferencia]);
         await unidadeDeTrabalho.SalvarAsync(ct);
         await contexto.AvancarAsync(1, 0, ct);
+    }
+
+    /// <summary>As fotos das imagens: o repositório do template não muda o cartão já gerado.</summary>
+    private async Task<ImagensDoDesenho> ImagensAsync(
+        DocumentoDesenho documento, Guid cliente, Guid template, int versao, CancellationToken ct)
+    {
+        var usadas = documento.ImagensReferenciadas();
+        var imagens = await ImagensDoDesenhoHelper.LerDaVersaoAsync(armazenamento, cliente, template, versao, usadas, ct);
+        return imagens.PorId.Count == usadas.Count
+            ? imagens
+            : throw new FalhaPermanenteException("Uma imagem usada no desenho não foi encontrada.");
     }
 
     /// <summary>As fotos dos logos tiradas ao renderizar: mudar o cadastro depois não muda o cartão.</summary>

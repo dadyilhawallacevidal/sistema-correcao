@@ -22,6 +22,7 @@ import {
   TemplateDetalhe,
 } from '../../models/templates.model';
 import { TemplatesService } from '../../services/templates.service';
+import { EditarNoSistemaComponent } from '../editar-no-sistema/editar-no-sistema.component';
 import { DesenhoDoCartaoComponent } from '../desenho-do-cartao/desenho-do-cartao.component';
 import { ExtracaoLayoutComponent } from '../extracao-layout/extracao-layout.component';
 import { MasterEnvioComponent } from '../master-envio/master-envio.component';
@@ -37,6 +38,7 @@ import { VersoesLayoutComponent } from '../versoes-layout/versoes-layout.compone
   imports: [
     AcompanharJobComponent,
     DesenhoDoCartaoComponent,
+    EditarNoSistemaComponent,
     MasterEnvioComponent,
     ExtracaoLayoutComponent,
     VersoesLayoutComponent,
@@ -73,6 +75,19 @@ export class LayoutAbaComponent implements OnInit {
     () => !!this.versoes()?.some((v) => v.situacao === 'Extraindo'),
   );
   protected readonly desenhado = computed(() => this.template().origemMaster === 'Desenho');
+
+  /** Cartão de arquivo que pode passar para o editor (US1.3). */
+  protected readonly editavelNoSistema = computed(() => {
+    const t = this.template();
+    return (
+      this.podeEditar() &&
+      t.tipo === 'Prova' &&
+      t.origemMaster === 'Arquivo' &&
+      t.temMaster &&
+      !t.emUso &&
+      !!this.versoes()?.some((v) => v.situacao !== 'Extraindo' && v.situacao !== 'Falhou')
+    );
+  });
 
   private readonly escolhas = new Subject<number>();
 

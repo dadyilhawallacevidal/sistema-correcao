@@ -198,4 +198,65 @@ public sealed class ConferenciaDoDesenhoTestes
 
         Assert.Equal("g1", Assert.Single(avisos, a => a.Codigo == "perto-da-margem").ElementoId);
     }
+
+    private static readonly Guid Figura = Guid.Parse("7b1c9c0e-0000-4000-8000-000000000001");
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void Conferir_BolhaPerdidaOuDeslocada_DeveBloquearSoComFundoMarcaOuImagem(bool comFundo, bool bloqueante)
+    {
+        var documento = Documento();
+        if (comFundo)
+        {
+            documento = documento with
+            {
+                Pagina = documento.Pagina with { Fundo = new FundoDaPagina(TipoDeFundo.Cor, "#ffffff") },
+            };
+        }
+
+        var avisos = Conferir(documento, a => [new Circulo(a[1].X + 4, a[1].Y, a[1].Raio), .. a[2..]]);
+
+        Assert.All(
+            avisos.Where(a => a.Codigo is "bolha-nao-detectada" or "centro-deslocado"),
+            a => Assert.Equal(bloqueante, a.Bloqueante));
+        Assert.Equal(2, avisos.Count(a => a.Codigo is "bolha-nao-detectada" or "centro-deslocado"));
+    }
+
+    [Fact]
+    public void Conferir_ComImagem_AnelDentroDelaNaoContaEOBloqueioVale()
+    {
+        var documento = Documento(new ElementoImagem("img", 1600, 2600, 400, 300, Figura));
+
+        var avisos = Conferir(documento, a => [.. a[1..], new Circulo(1700, 2700, 23)]);
+
+        Assert.DoesNotContain(avisos, a => a.Codigo == "anel-nao-previsto");
+        Assert.True(Assert.Single(avisos, a => a.Codigo == "bolha-nao-detectada").Bloqueante);
+    }
+
+    [Theory]
+    [InlineData("imagem", false)]
+    [InlineData("#000000", false)]
+    [InlineData("#eeeeee", true)]
+    public void Conferir_SoImagemOuTexto_DeveContarAImagemEOTextoVisivelComoEstrutura(string unico, bool fraco)
+    {
+        ElementoDoDesenho extra = unico == "imagem"
+            ? new ElementoImagem("img", 1600, 2600, 400, 300, Figura)
+            : new ElementoTexto("t2", 1600, 2600, 400, 300, "a", 20, Cor: unico);
+        var documento = DesenhosDeTeste.Padrao(DesenhosDeTeste.Codigo(), extra);
+
+        var avisos = Conferir(documento);
+
+        Assert.Equal(fraco, avisos.Any(a => a.Codigo == "alinhamento-fraco"));
+    }
+
+    [Fact]
+    public void Conferir_CaixaDeTextoComTextoClaroEBorda_DeveContarABorda()
+    {
+        var caixa = new ElementoCaixaDeTexto("cx", 1600, 2600, 400, 300, 2, "a", 20, Cor: "#ffffff");
+
+        var avisos = Conferir(DesenhosDeTeste.Padrao(DesenhosDeTeste.Codigo(), caixa));
+
+        Assert.DoesNotContain(avisos, a => a.Codigo == "alinhamento-fraco");
+    }
 }

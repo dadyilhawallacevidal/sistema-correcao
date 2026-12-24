@@ -6,6 +6,17 @@
     </button>
   </app-aviso>
 }
+@if (importacao(); as i) {
+  @if (i.recuperados; as r) {
+    <app-aviso data-teste="recuperados">
+      Recuperados do cartão: {{ r.textos }} textos, {{ r.imagens }} imagens, {{ r.linhas }} linhas,
+      {{ r.retangulos }} retângulos, {{ r.ignorados }} ignorados.
+    </app-aviso>
+  }
+  @for (a of i.avisos; track $index) {
+    <app-aviso tipo="warning">{{ a.mensagem }}</app-aviso>
+  }
+}
 @if (motivoDeLeitura()) {
   <app-aviso>{{ motivoDeLeitura() }}</app-aviso>
 } @else if (emUso()) {
@@ -45,8 +56,15 @@
     <button type="button" class="btn btn-sm btn-secondary" (click)="verVersao.emit(v)">
       Ver prévia da versão {{ v.versao }}
     </button>
-    <a class="btn btn-sm btn-ghost" [routerLink]="['/templates', templateId()]">
-      Publicar na tela do template
-    </a>
+    @if (!bloqueios().length) {
+      <a class="btn btn-sm btn-ghost" [routerLink]="['/templates', templateId()]">
+        Publicar na tela do template
+      </a>
+    }
   </app-aviso>
+  @for (a of bloqueios(); track $index) {
+    <app-aviso tipo="danger">
+      A versão {{ v.versao }} não pode ser publicada: {{ a.mensagem }}
+    </app-aviso>
+  }
 }

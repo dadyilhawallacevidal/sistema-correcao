@@ -37,9 +37,9 @@ public sealed class RenderizarDesenhoJobTestes
         _falsos.Arquivos.Gravados[_pasta + "perfil.json"] =
             DesenhoDaVersaoHelper.SerializarPerfil(_template.PerfilEfetivo());
         _falsos.Arquivos.Gravados[_pasta + "logo-empresa.jpg"] = [5];
-        _desenhista.Desenhar(default!, default!, default!, default)
+        _desenhista.Desenhar(default!, default!, default!, default, default)
             .ReturnsForAnyArgs(new MasterDesenhado([1], 2480, 3508, [new AvisoDeLayout("texto-cortado", "Cortado.")]));
-        _desenhista.MedirTextos(default!, default).ReturnsForAnyArgs(new Dictionary<string, IReadOnlyList<Area>>());
+        _desenhista.MedirTextos(default!, default, default).ReturnsForAnyArgs(new Dictionary<string, IReadOnlyList<Area>>());
         _motor.SerializarLayout(default!, default!, default!).ReturnsForAnyArgs("{\"json\":1}");
         _motor.GerarReferencia(default!).ReturnsForAnyArgs([2]);
         _motor.DetectarBolhas(default!).ReturnsForAnyArgs([]);
@@ -72,7 +72,8 @@ public sealed class RenderizarDesenhoJobTestes
         // O logo vem da foto, com o tipo da extensão.
         _desenhista.Received(1).Desenhar(
             Arg.Any<DocumentoDesenho>(), Arg.Any<PerfilDeVersao>(),
-            Arg.Is<LogosDoDesenho>(l => l.Empresa!.Tipo == "image/jpeg" && l.Cliente == null), 2480);
+            Arg.Is<LogosDoDesenho>(l => l.Empresa!.Tipo == "image/jpeg" && l.Cliente == null), 2480,
+            Arg.Any<ImagensDoDesenho>());
         _motor.Received(1).SerializarLayout("7", "1.2", Arg.Is<GeometriaGerada>(g => g.Questoes.Count == 20));
         await _contexto.Received(1).DefinirTotalAsync(3, Ct);
         await _contexto.Received(3).AvancarAsync(1, 0, Ct);
@@ -87,7 +88,7 @@ public sealed class RenderizarDesenhoJobTestes
 
         await Executar();
 
-        _desenhista.DidNotReceiveWithAnyArgs().Desenhar(default!, default!, default!, default);
+        _desenhista.DidNotReceiveWithAnyArgs().Desenhar(default!, default!, default!, default, default);
         Assert.Equal(gravados, _falsos.Arquivos.Gravados.Count);
     }
 
@@ -101,7 +102,7 @@ public sealed class RenderizarDesenhoJobTestes
         // O cartão sai com o perfil que passou nas regras ao renderizar: nenhuma bolha nova sem conferência.
         _desenhista.Received(1).Desenhar(
             Arg.Any<DocumentoDesenho>(), Arg.Is<PerfilDeVersao>(p => p.LetrasCodigo == string.Empty),
-            Arg.Any<LogosDoDesenho>(), 2480);
+            Arg.Any<LogosDoDesenho>(), 2480, Arg.Any<ImagensDoDesenho>());
         Assert.Equal((SituacaoLayout.Rascunho, 0, false), (_layout.Situacao, _layout.QtdCodigoDeficiencia, _layout.Consistente));
         Assert.Throws<ErroAplicacaoException>(() => _layout.Publicar(_template, DateTime.UtcNow, 9));
     }
@@ -148,6 +149,36 @@ public sealed class RenderizarDesenhoJobTestes
     public async Task Versao_inexistente_e_falha_permanente()
         => await Assert.ThrowsAsync<FalhaPermanenteException>(
             () => Job.ExecutarAsync(new(Guid.NewGuid()), _contexto, Ct));
+
+    [Fact]
+    public async Task Imagens_vem_da_foto_da_versao_e_nao_do_repositorio()
+    {
+        var imagem = Guid.NewGuid();
+        Gravar(DesenhosDeTeste.Padrao(new ElementoImagem("img", 1800, 700, 100, 100, imagem)));
+        _falsos.Arquivos.Gravados[$"{_pasta}img-{imagem:N}.png"] = SistemaCorrecao.Testes.Unidade.Apoio.Imagens.Png(8, 8);
+
+        await Executar();
+
+        _desenhista.Received(1).Desenhar(
+            Arg.Any<DocumentoDesenho>(), Arg.Any<PerfilDeVersao>(), Arg.Any<LogosDoDesenho>(), 2480,
+            Arg.Is<ImagensDoDesenho>(i => i.De(imagem)!.Largura == 8));
+    }
+
+    [Fact]
+    public async Task Sem_a_foto_da_imagem_a_versao_falha()
+    {
+        Gravar(DesenhosDeTeste.Padrao(new ElementoImagem("img", 1800, 700, 100, 100, Guid.NewGuid())));
+
+        await Assert.ThrowsAsync<FalhaPermanenteException>(Executar);
+
+        Assert.Equal(SituacaoLayout.Falhou, _layout.Situacao);
+    }
+
+    private void Gravar(DocumentoDesenho documento)
+    {
+        _falsos.Arquivos.Gravados.Remove(_pasta + "logo-empresa.jpg");
+        _falsos.Arquivos.Gravados[_pasta + "desenho.json"] = Encoding.UTF8.GetBytes(EsquemaDoDesenho.Serializar(documento));
+    }
 
     private Task Executar() => Job.ExecutarAsync(new RenderizarDesenhoParametros(_layout.PublicId), _contexto, Ct);
 }

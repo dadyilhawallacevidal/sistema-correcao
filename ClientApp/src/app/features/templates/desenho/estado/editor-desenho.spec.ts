@@ -6,6 +6,7 @@ import {
 import { PALETA } from '../utils/elementos';
 import { caixaDoElemento, mmParaPontos } from '../utils/geometria';
 import { EditorDesenho, documentoVazio } from './editor-desenho';
+import { ElementoImagem } from '../../models/desenho.model';
 
 const item = (chave: string) => PALETA.flatMap((g) => g.itens).find((i) => i.chave === chave)!;
 
@@ -277,5 +278,84 @@ describe('EditorDesenho', () => {
     editor.desfazer();
     expect(editor.documento()).toBe(documento);
     expect(editor.podeDesfazer()).toBe(false);
+  });
+});
+
+describe('EditorDesenho: images and page', () => {
+  const caixa = (editor: EditorDesenho) => {
+    const e = editor.documento().elementos[0] as ElementoImagem;
+    return { x: e.x, y: e.y, largura: e.largura, altura: e.altura };
+  };
+  const novo = (manterProporcao: boolean) => {
+    const editor = new EditorDesenho();
+    editor.encaixe.set(false);
+    editor.carregar({
+      ...documentoVazio(),
+      elementos: [
+        {
+          id: 'img',
+          tipo: 'Imagem',
+          x: 100,
+          y: 100,
+          largura: 400,
+          altura: 200,
+          imagemId: 'a',
+          opacidade: 1,
+          manterProporcao,
+        },
+      ],
+    });
+    return editor;
+  };
+
+  it('keeps the proportion while resizing, anchored on the opposite edge', () => {
+    const editor = novo(true);
+    editor.redimensionar('img', 'e', 200, 0);
+    expect(caixa(editor)).toEqual({ x: 100, y: 100, largura: 600, altura: 300 });
+    editor.redimensionar('img', 'nw', 200, 0);
+    expect(caixa(editor)).toEqual({ x: 300, y: 200, largura: 400, altura: 200 });
+    editor.redimensionar('img', 'se', 9000, 0);
+    expect(caixa(editor)).toEqual({ x: 300, y: 200, largura: 2180, altura: 1090 });
+  });
+
+  it('stretches freely without it', () => {
+    const editor = novo(false);
+    editor.redimensionar('img', 'e', 200, 0);
+    expect(caixa(editor)).toEqual({ x: 100, y: 100, largura: 600, altura: 200 });
+  });
+
+  it('undoes and redoes the background and the watermark', () => {
+    const editor = novo(true);
+    editor.definirFundo({ tipo: 'cor', cor: '#eeeeee' });
+    editor.definirMarcaDagua({ imagemId: 'a', opacidade: 0.15, escala: 50, rotacao: 0 });
+    editor.definirFundo({ tipo: 'cor', cor: '#eeeeee' });
+    editor.desfazer();
+    expect(editor.documento().pagina.marcaDagua).toBeUndefined();
+    expect(editor.documento().pagina.fundo?.cor).toBe('#eeeeee');
+    editor.desfazer();
+    expect(editor.documento().pagina.fundo).toBeUndefined();
+    expect(editor.alterado()).toBe(false);
+    editor.refazer();
+    editor.refazer();
+    expect(editor.documento().pagina.marcaDagua?.imagemId).toBe('a');
+    editor.definirFundo({ tipo: 'nenhum' });
+    editor.definirMarcaDagua(null);
+    expect(editor.documento().pagina).toEqual({ largura: 2480, altura: 3508 });
+  });
+});
+
+describe('EditorDesenho: the same content is no change', () => {
+  it('records nothing when only the key order differs', () => {
+    const editor = new EditorDesenho();
+    editor.carregar(documentoVazio());
+    editor.definirMarcaDagua({ imagemId: 'a', opacidade: 0.15, escala: 50, rotacao: 0 });
+    editor.definirFundo({ tipo: 'imagem', imagemId: 'a', opacidade: 0.3 });
+    editor.marcarSalvo(editor.documento());
+    editor.definirFundo({ tipo: 'cor', cor: '#eeeeee' });
+    editor.desfazer();
+    editor.definirMarcaDagua({ rotacao: 0, escala: 50, opacidade: 0.15, imagemId: 'a' });
+    editor.definirFundo({ opacidade: 0.3, imagemId: 'a', tipo: 'imagem' });
+    expect(editor.alterado()).toBe(false);
+    expect(editor.podeRefazer()).toBe(true);
   });
 });

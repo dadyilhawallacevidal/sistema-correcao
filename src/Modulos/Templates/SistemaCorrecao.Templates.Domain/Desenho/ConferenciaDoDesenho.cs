@@ -20,7 +20,8 @@ public static class CodigosDeAviso
 
 /// <summary>
 /// Confere o master gerado: o que a detecção do motor achou contra o desenho. Aqui tudo é aviso;
-/// <c>alinhamento-fraco</c> impede publicar a versão (<see cref="VersaoLayout.ExigirAlinhamento"/>). O aviso
+/// <c>alinhamento-fraco</c> impede publicar a versão e, com fundo, marca d'água ou <c>Imagem</c>, também
+/// <c>bolha-nao-detectada</c> e <c>centro-deslocado</c> (<see cref="VersaoLayout.ExigirSemBloqueios"/>). O aviso
 /// <c>texto-cortado</c> vem do desenhista.
 /// </summary>
 public static class ConferenciaDoDesenho
@@ -44,6 +45,7 @@ public static class ConferenciaDoDesenho
         var outras = geometria.Flags.Select(f => f.Bolha).Concat(geometria.Codigo.Select(c => c.Bolha)).ToList();
         HashSet<int> deQuestoes = [];
         HashSet<int> deOutras = [];
+        var bloqueante = documento.ExigeConferenciaBloqueante();
 
         foreach (var (prevista, indice) in questoes.Concat(outras).Select((b, i) => (b, i)))
         {
@@ -51,7 +53,8 @@ public static class ConferenciaDoDesenho
             if (casado is not { } c)
             {
                 avisos.Add(Aviso(
-                    CodigosDeAviso.BolhaNaoDetectada, "Uma bolha do desenho não foi encontrada no master.", prevista, ids));
+                    CodigosDeAviso.BolhaNaoDetectada, "Uma bolha do desenho não foi encontrada no master.", prevista, ids)
+                    with { Bloqueante = bloqueante });
                 continue;
             }
 
@@ -61,7 +64,8 @@ public static class ConferenciaDoDesenho
             if (Distancia(achado, prevista) > ToleranciaDoCentro || Math.Abs(achado.Raio - prevista.Raio) > ToleranciaDoRaio)
             {
                 avisos.Add(Aviso(
-                    CodigosDeAviso.CentroDeslocado, "Uma bolha saiu deslocada ou com outro tamanho no master.", prevista, ids));
+                    CodigosDeAviso.CentroDeslocado, "Uma bolha saiu deslocada ou com outro tamanho no master.", prevista, ids)
+                    with { Bloqueante = bloqueante });
             }
         }
 
@@ -71,6 +75,7 @@ public static class ConferenciaDoDesenho
                 ElementoTexto t => new Caixa(t.X, t.Y, t.Largura, t.Altura),
                 ElementoCaixaDeTexto t => new Caixa(t.X, t.Y, t.Largura, t.Altura),
                 ElementoLogo t => new Caixa(t.X, t.Y, t.Largura, t.Altura),
+                ElementoImagem t => new Caixa(t.X, t.Y, t.Largura, t.Altura),
                 _ => (Caixa?)null,
             })
             .OfType<Caixa>()
@@ -117,12 +122,14 @@ public static class ConferenciaDoDesenho
     private static bool GeraTinta(ElementoDoDesenho elemento) => elemento switch
     {
         ElementoRetangulo r => r.Espessura > 0 || r.Preenchimento == PreenchimentoDoRetangulo.Cinza,
-        ElementoCaixaDeTexto c => c.Espessura > 0 || !string.IsNullOrWhiteSpace(c.Texto),
-        ElementoTexto t => !string.IsNullOrWhiteSpace(t.Texto),
+        ElementoCaixaDeTexto c => c.Espessura > 0 || TemTextoVisivel(c.Texto, c.Cor),
+        ElementoTexto t => TemTextoVisivel(t.Texto, t.Cor),
         ElementoLinha l => l.Espessura > 0,
-        ElementoLogo => true,
+        ElementoLogo or ElementoImagem => true,
         _ => false,
     };
+
+    private static bool TemTextoVisivel(string texto, string cor) => !string.IsNullOrWhiteSpace(texto) && CorDoDesenho.Visivel(cor);
 
     private static void PertoDaMargem(
         DocumentoDesenho documento,

@@ -64,12 +64,7 @@ public sealed class PublicacaoDoDesenhoTestes
     [Fact]
     public async Task Publicar_com_alinhamento_fraco_e_recusado_sem_tocar_no_template()
     {
-        var fraca = VersaoLayout.Desenho(5, 3, "Motivo", new Area(100, 100, 540, 540), 1, importado: false);
-        fraca.ConcluirExtracao(
-            new ResumoLayout(2480, 3508, 20, 4, 4, 0, 0, new Area(100, 100, 540, 540)),
-            new ArquivosDoLayout("l.json", "ref.png", "h", "hash-do-master"), _template,
-            [new AvisoDeLayout(CodigosDeAviso.AlinhamentoFraco, "Pouca estrutura.")]);
-        _falsos.Layouts.ObterAsync(5, 3, Ct).Returns(fraca);
+        var fraca = ComAvisos(new AvisoDeLayout(CodigosDeAviso.AlinhamentoFraco, "Pouca estrutura."));
 
         var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(
             () => Layouts.PublicarAsync(_template.PublicId, 3, Ct));
@@ -78,6 +73,52 @@ public sealed class PublicacaoDoDesenhoTestes
         Assert.False(_template.TemMaster);
         Assert.Equal(SituacaoLayout.Rascunho, fraca.Situacao);
         _falsos.Posicoes.DidNotReceiveWithAnyArgs().Adicionar(default!);
+    }
+
+    [Fact]
+    public async Task Publicar_com_conferencia_reprovada_e_recusado_com_as_mensagens()
+    {
+        var reprovada = ComAvisos(
+            new AvisoDeLayout("bolha-nao-detectada", "A bolha A da questão 1 não foi detectada.", Bloqueante: true),
+            new AvisoDeLayout("centro-deslocado", "O centro da bolha B saiu do lugar.", Bloqueante: true),
+            new AvisoDeLayout("sobreposicao", "Aviso que não bloqueia."));
+
+        var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(
+            () => Layouts.PublicarAsync(_template.PublicId, 3, Ct));
+
+        Assert.Equal("conferencia-reprovada", erro.Codigo);
+        Assert.Equal(
+            ["A bolha A da questão 1 não foi detectada.", "O centro da bolha B saiu do lugar."], erro.Errors!["avisos"]);
+        Assert.False(_template.TemMaster);
+        Assert.Equal(SituacaoLayout.Rascunho, reprovada.Situacao);
+        _falsos.Posicoes.DidNotReceiveWithAnyArgs().Adicionar(default!);
+    }
+
+    [Fact]
+    public async Task Alinhamento_fraco_tem_prioridade_e_a_resposta_diz_o_que_bloqueia()
+    {
+        ComAvisos(
+            new AvisoDeLayout("bolha-nao-detectada", "Bolha não detectada.", Bloqueante: true),
+            new AvisoDeLayout(CodigosDeAviso.AlinhamentoFraco, "Pouca estrutura."),
+            new AvisoDeLayout("sobreposicao", "Aviso que não bloqueia."));
+
+        var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(
+            () => Layouts.PublicarAsync(_template.PublicId, 3, Ct));
+        var resumo = Assert.Single(await Layouts.ListarAsync(_template.PublicId, Ct), l => l.Versao == 3);
+
+        Assert.Equal("alinhamento-fraco", erro.Codigo);
+        Assert.Equal(["bolha-nao-detectada", "alinhamento-fraco"], resumo.Bloqueios);
+    }
+
+    private VersaoLayout ComAvisos(params AvisoDeLayout[] avisos)
+    {
+        var versao = VersaoLayout.Desenho(5, 3, "Motivo", new Area(100, 100, 540, 540), 1, importado: false);
+        versao.ConcluirExtracao(
+            new ResumoLayout(2480, 3508, 20, 4, 4, 0, 0, new Area(100, 100, 540, 540)),
+            new ArquivosDoLayout("l.json", "ref.png", "h", "hash-do-master"), _template, avisos);
+        _falsos.Layouts.ObterAsync(5, 3, Ct).Returns(versao);
+        _falsos.Layouts.ListarAsync(5, Ct).Returns([versao]);
+        return versao;
     }
 
     [Theory]

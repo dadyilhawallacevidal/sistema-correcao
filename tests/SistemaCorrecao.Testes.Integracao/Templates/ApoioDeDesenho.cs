@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using SistemaCorrecao.Avaliacoes.Contracts;
 using SistemaCorrecao.Compartilhado.Dominio;
+using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Templates.Domain.Desenho;
 
 namespace SistemaCorrecao.Testes.Integracao.Templates;
@@ -109,4 +111,17 @@ public abstract class TesteDeDesenho(ApiFixture api) : TesteDeTemplates(api)
 
     protected static IEnumerable<string> Codigos(JsonElement resposta, string lista = "problemas")
         => resposta.Em(lista).EnumerateArray().Select(p => p.Texto("codigo"));
+
+    protected static async Task<string> EnviarImagemAsync(HttpClient http, string id, int lado = 80)
+        => (await http.Enviar("POST", $"/templates/{id}/desenho/imagens", Png(Imagens.Png(lado, lado))).Json(201))
+            .Texto("imagemId");
+
+    /// <summary>Os detalhes da auditoria do admin da rede A.</summary>
+    private protected async Task<List<string?>> AuditoriaDoAdminAsync(WebApplicationFactory<Program> fabrica)
+    {
+        await using var escopo = fabrica.Services.CreateAsyncScope();
+        var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+        var usuario = await db.Usuarios.Where(u => u.PublicId == Guid.Parse(M.A1.Admin.Id)).Select(u => u.Id).SingleAsync(Ct);
+        return await db.Auditoria.Where(a => a.UsuarioId == usuario).Select(a => a.Detalhe).ToListAsync(Ct);
+    }
 }

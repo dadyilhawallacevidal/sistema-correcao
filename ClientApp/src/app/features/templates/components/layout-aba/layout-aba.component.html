@@ -1,6 +1,9 @@
 @if (desenhado()) {
   <app-desenho-do-cartao [template]="template()" [podeEditar]="podeEditar()" />
 } @else {
+  @if (editavelNoSistema()) {
+    <app-editar-no-sistema [template]="template()" />
+  }
   <app-master-envio
     [template]="template()"
     [podeEditar]="podeEditar()"

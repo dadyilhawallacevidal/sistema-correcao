@@ -3,6 +3,7 @@
  * specs/001-editor-layout-master/contracts/desenho-v1.md. O servidor é quem vale; o editor
  * repete as mesmas contas para desenhar na tela.
  */
+import { signal } from '@angular/core';
 import {
   Bolha,
   Elemento,
@@ -12,7 +13,11 @@ import {
   ElementoLinha,
   ElementoQuadroDeFlags,
   ElementoTexto,
+  FamiliaDeFonte,
   PerfilDoDesenho,
+  DocumentoDesenho,
+  MarcaDagua,
+  Pagina,
 } from '../../models/desenho.model';
 
 export const LARGURA_PAGINA = 2480;
@@ -44,6 +49,18 @@ export const ptParaPontos = (pt: number): number => (pt * 300) / 72;
 export function encaixar(pontos: number, passoMm: number): number {
   return mmParaPontos(arredondar(pontos / PONTOS_POR_MM / passoMm) * passoMm);
 }
+
+/** Luminância relativa (WCAG) de `#rrggbb`, 0..1. */
+export function luminancia(cor: string): number {
+  const [r, v, a] = [1, 3, 5].map((i) => {
+    const c = parseInt(cor.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * v + 0.0722 * a;
+}
+
+/** Texto quase branco não é tinta nem estrutura de alinhamento. */
+export const textoClaro = (cor: string | undefined): boolean => !!cor && luminancia(cor) > 0.85;
 
 export interface Caixa {
   x: number;
@@ -110,6 +127,8 @@ export function bolhasDoElemento(e: Elemento, perfil: PerfilDoDesenho): BolhaPos
         letra,
       }));
     }
+    case 'Imagem':
+      return [];
     default:
       return [];
   }
@@ -187,11 +206,72 @@ export function caixaDaLinha(l: ElementoLinha): Caixa {
     : { x: l.x, y: l.y, largura: l.espessura, altura: l.comprimento };
 }
 
-/** Largura média de um caractere (DejaVu Sans), em múltiplos do corpo. Só para a tela. */
-const larguraDoCaractere = (negrito: boolean) => (negrito ? 0.64 : 0.58);
+/**
+ * Largura média de um caractere por família (normal, negrito), em múltiplos do corpo, para quando
+ * não há como medir a fonte. Só para a tela: a quebra definitiva é a do servidor.
+ */
+export const LARGURA_DO_CARACTERE: Record<FamiliaDeFonte, readonly [number, number]> = {
+  'DejaVu Sans': [0.58, 0.64],
+  'DejaVu Serif': [0.6, 0.66],
+  'DejaVu Sans Mono': [0.6, 0.6],
+  'Liberation Sans': [0.52, 0.56],
+  'Liberation Serif': [0.48, 0.51],
+  'Liberation Mono': [0.6, 0.6],
+};
 
-export const larguraEstimada = (texto: string, corpo: number, negrito = false): number =>
-  texto.length * corpo * larguraDoCaractere(negrito);
+const larguraDoCaractere = (negrito: boolean, familia: FamiliaDeFonte = 'DejaVu Sans') =>
+  (LARGURA_DO_CARACTERE[familia] ?? LARGURA_DO_CARACTERE['DejaVu Sans'])[negrito ? 1 : 0];
+
+export const larguraEstimada = (
+  texto: string,
+  corpo: number,
+  negrito = false,
+  familia?: FamiliaDeFonte,
+): number => texto.length * corpo * larguraDoCaractere(negrito, familia);
+
+/** Só existe no navegador; sem ele (testes), vale a estimativa por caractere. */
+let contexto: OffscreenCanvasRenderingContext2D | null | undefined;
+
+/** Sobe quando uma fonte termina de carregar: quem mediu antes mede de novo. */
+const fontesCarregadas = signal(0);
+
+function telaDeMedida(): OffscreenCanvasRenderingContext2D | null {
+  if (contexto === undefined) {
+    contexto =
+      typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d');
+    if (contexto) {
+      document.fonts.addEventListener('loadingdone', () => fontesCarregadas.update((n) => n + 1));
+    }
+  }
+  return contexto;
+}
+
+/** A largura que a linha ocupa, medida com a fonte do cartão (a mesma do servidor). */
+export function larguraMedida(
+  texto: string,
+  corpo: number,
+  negrito: boolean,
+  familia: FamiliaDeFonte = 'DejaVu Sans',
+  italico = false,
+): number {
+  const tela = telaDeMedida();
+  if (!tela) return larguraEstimada(texto, corpo, negrito, familia);
+  fontesCarregadas();
+  const estilo = `${italico ? 'italic ' : ''}${negrito ? 'bold ' : ''}`;
+  tela.font = `${estilo}${corpo}px "SC ${familia}"`;
+  return tela.measureText(texto).width;
+}
+
+/** Quantos caracteres do começo cabem (ao menos 1, menos que a palavra): a largura só cresce, então busca binária. */
+function maiorPrefixo(palavra: string, cabe: (s: string) => boolean): number {
+  let [cabem, naoCabem] = [1, palavra.length];
+  while (naoCabem - cabem > 1) {
+    const meio = (cabem + naoCabem) >> 1;
+    if (cabe(palavra.slice(0, meio))) cabem = meio;
+    else naoCabem = meio;
+  }
+  return cabem;
+}
 
 /** Quebra por palavra; palavra maior que a linha é partida. */
 export function quebrarTexto(
@@ -199,21 +279,25 @@ export function quebrarTexto(
   largura: number,
   corpo: number,
   negrito: boolean,
+  familia?: FamiliaDeFonte,
+  italico = false,
 ): string[] {
-  const porLinha = Math.max(1, Math.floor(largura / (corpo * larguraDoCaractere(negrito))));
+  // A folga cobre o erro de ponto flutuante na divisão exata.
+  const cabe = (s: string) => larguraMedida(s, corpo, negrito, familia, italico) <= largura + 0.01;
   return texto.split('\n').flatMap((paragrafo) => {
     const linhas: string[] = [];
     let atual = '';
     for (let palavra of paragrafo.split(' ')) {
       const junta = atual ? `${atual} ${palavra}` : palavra;
-      if (junta.length <= porLinha) {
+      if (cabe(junta)) {
         atual = junta;
         continue;
       }
       if (atual) linhas.push(atual);
-      while (palavra.length > porLinha) {
-        linhas.push(palavra.slice(0, porLinha));
-        palavra = palavra.slice(porLinha);
+      while (palavra.length > 1 && !cabe(palavra)) {
+        const corte = maiorPrefixo(palavra, cabe);
+        linhas.push(palavra.slice(0, corte));
+        palavra = palavra.slice(corte);
       }
       atual = palavra;
     }
@@ -239,10 +323,10 @@ export function linhasDoTexto(e: ElementoTexto | ElementoCaixaDeTexto): {
   const util = e.largura - 2 * MARGEM_DO_TEXTO;
   const alturaUtil = e.altura - 2 * MARGEM_DO_TEXTO;
   if (!e.texto.trim()) return { linhas: [], cortado: false };
-  const todas = quebrarTexto(e.texto, util, corpo, e.negrito);
+  const todas = quebrarTexto(e.texto, util, corpo, e.negrito, e.familia, e.italico);
   const cabem = Math.max(0, Math.floor(alturaUtil / (corpo * ENTRELINHA)));
   const linhas = todas.slice(0, cabem).map((texto, i): LinhaDeTexto => {
-    const largura = Math.min(util, larguraEstimada(texto, corpo, e.negrito));
+    const largura = Math.min(util, larguraMedida(texto, corpo, e.negrito, e.familia, e.italico));
     const topo = e.y + MARGEM_DO_TEXTO + i * corpo * ENTRELINHA;
     const esquerda = e.x + MARGEM_DO_TEXTO;
     const x =
@@ -253,7 +337,9 @@ export function linhasDoTexto(e: ElementoTexto | ElementoCaixaDeTexto): {
           : esquerda + util;
     const inicio =
       e.alinhamento === 'esquerda' ? x : e.alinhamento === 'centro' ? x - largura / 2 : x - largura;
-    return { texto, x, y: topo, caixa: { x: inicio, y: topo, largura, altura: corpo } };
+    // O traço do sublinhado desce além do corpo e também é tinta.
+    const altura = e.sublinhado ? corpo * 1.15 : corpo;
+    return { texto, x, y: topo, caixa: { x: inicio, y: topo, largura, altura } };
   });
   return { linhas, cortado: todas.length > cabem };
 }
@@ -265,6 +351,7 @@ export interface Tinta extends Caixa {
     | 'preenchimento'
     | 'linha'
     | 'logo'
+    | 'imagem'
     | 'glifos'
     | 'numero'
     | 'letra-cabecalho'
@@ -300,22 +387,25 @@ export function caixasDeTinta(e: Elemento, bolha: Bolha): Tinta[] {
     largura: l.largura,
     altura: l.altura,
   });
+  // Texto quase branco não conta como tinta (a borda da caixa, sim).
+  const glifos = (t: ElementoTexto | ElementoCaixaDeTexto): Tinta[] =>
+    textoClaro(t.cor) ? [] : linhasDoTexto(t).linhas.map((l) => marcar('glifos', l.caixa));
   switch (e.tipo) {
     case 'Retangulo':
       return e.preenchimento === 'cinza'
         ? [marcar('preenchimento', caixa(e))]
         : borda(e, e.espessura, e.id);
     case 'CaixaDeTexto':
-      return [
-        ...borda(e, e.espessura, e.id),
-        ...linhasDoTexto(e).linhas.map((l) => marcar('glifos', l.caixa)),
-      ];
+      return [...borda(e, e.espessura, e.id), ...glifos(e)];
     case 'Texto':
-      return linhasDoTexto(e).linhas.map((l) => marcar('glifos', l.caixa));
+      return glifos(e);
     case 'Linha':
       return [marcar('linha', caixaDaLinha(e))];
     case 'Logo':
       return [marcar('logo', caixa(e))];
+    // A caixa toda: ajustada à proporção, a imagem só ocupa menos do que isto.
+    case 'Imagem':
+      return [marcar('imagem', caixa(e))];
     case 'GradeDeQuestoes':
       return [
         ...numerosDaGrade(e, bolha.raio).map((r) => marcar('numero', r.caixa)),
@@ -345,6 +435,8 @@ export function caixaDoElemento(e: Elemento, bolha: Bolha, perfil: PerfilDoDesen
   switch (e.tipo) {
     case 'Linha':
       return caixaDaLinha(e);
+    case 'Imagem':
+      return { x: e.x, y: e.y, largura: e.largura, altura: e.altura };
     case 'GradeDeQuestoes':
     case 'QuadroDeFlags':
     case 'CodigoDeficiencia': {
@@ -371,15 +463,53 @@ export function caixaDoElemento(e: Elemento, bolha: Bolha, perfil: PerfilDoDesen
 
 /** Distância do ponto à caixa (0 dentro dela). */
 export function distanciaAteCaixa(x: number, y: number, c: Caixa): number {
-  return Math.hypot(Math.max(c.x - x, 0, x - c.x - c.largura), Math.max(c.y - y, 0, y - c.y - c.altura));
+  return Math.hypot(
+    Math.max(c.x - x, 0, x - c.x - c.largura),
+    Math.max(c.y - y, 0, y - c.y - c.altura),
+  );
 }
 
 export const sobrepoem = (a: Caixa, b: Caixa): boolean =>
-  a.x < b.x + b.largura &&
-  b.x < a.x + a.largura &&
-  a.y < b.y + b.altura &&
-  b.y < a.y + a.altura;
+  a.x < b.x + b.largura && b.x < a.x + a.largura && a.y < b.y + b.altura && b.y < a.y + a.altura;
 
 /** Passos entre linhas e colunas de uma grade de código, no perfil. */
 export const linhasDoCodigo = (e: ElementoCodigoDeficiencia, perfil: PerfilDoDesenho): number =>
   Math.ceil(perfil.letrasCodigo.length / Math.max(1, perfil.porLinha));
+
+/** Folga do disco branco sob cada bolha quando há fundo ou marca d'água (contrato). */
+export const raioDeLimpeza = (bolha: Bolha): number => 1.6 * bolha.raio + 8;
+
+export interface Limpeza {
+  discos: { x: number; y: number; raio: number }[];
+  regioes: Caixa[];
+}
+
+/**
+ * O que é apagado do fundo e da marca antes dos componentes: um disco sob cada bolha e a região
+ * do QR. Sem fundo nem marca não há o que limpar.
+ */
+export function limpeza(documento: DocumentoDesenho, perfil: PerfilDoDesenho): Limpeza {
+  const { fundo, marcaDagua } = documento.pagina;
+  if ((!fundo || fundo.tipo === 'nenhum') && !marcaDagua) return { discos: [], regioes: [] };
+  const raio = raioDeLimpeza(documento.bolha);
+  return {
+    discos: documento.elementos.flatMap((e) =>
+      bolhasDoElemento(e, perfil).map((b) => ({ x: b.x, y: b.y, raio })),
+    ),
+    regioes: documento.elementos.flatMap((e) =>
+      e.tipo === 'Qr' ? [{ x: e.x, y: e.y, largura: e.largura, altura: e.altura }] : [],
+    ),
+  };
+}
+
+/** Caixa da marca d'água antes da rotação: largura em % da página, altura pela proporção. */
+export function caixaDaMarca(
+  marca: MarcaDagua,
+  pagina: Pagina,
+  imagem: { largura: number; altura: number },
+): Caixa {
+  const largura = (pagina.largura * marca.escala) / 100;
+  const altura = (largura * imagem.altura) / Math.max(1, imagem.largura);
+  const centro = marca.centro ?? { x: pagina.largura / 2, y: pagina.altura / 2 };
+  return { x: centro.x - largura / 2, y: centro.y - altura / 2, largura, altura };
+}

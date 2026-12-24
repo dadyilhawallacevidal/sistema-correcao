@@ -54,6 +54,7 @@ public enum DonoDoLogo
 [JsonDerivedType(typeof(ElementoGradeDeQuestoes), "GradeDeQuestoes")]
 [JsonDerivedType(typeof(ElementoQuadroDeFlags), "QuadroDeFlags")]
 [JsonDerivedType(typeof(ElementoCodigoDeficiencia), "CodigoDeficiencia")]
+[JsonDerivedType(typeof(ElementoImagem), "Imagem")]
 public abstract record ElementoDoDesenho(string Id, int X, int Y);
 
 /// <summary>Região do QR; nada é impresso nela pelo desenho.</summary>
@@ -79,7 +80,11 @@ public sealed record ElementoCaixaDeTexto(
     string Texto,
     int TamanhoFonte,
     bool Negrito = false,
-    AlinhamentoDoTexto Alinhamento = AlinhamentoDoTexto.Esquerda) : ElementoDoDesenho(Id, X, Y);
+    AlinhamentoDoTexto Alinhamento = AlinhamentoDoTexto.Esquerda,
+    string Familia = FamiliasDeFonte.Padrao,
+    bool Italico = false,
+    bool Sublinhado = false,
+    string Cor = CorDoDesenho.Preto) : ElementoDoDesenho(Id, X, Y);
 
 public sealed record ElementoLinha(string Id, int X, int Y, int Comprimento, OrientacaoDaLinha Orientacao, int Espessura)
     : ElementoDoDesenho(Id, X, Y)
@@ -100,7 +105,11 @@ public sealed record ElementoTexto(
     string Texto,
     int TamanhoFonte,
     bool Negrito = false,
-    AlinhamentoDoTexto Alinhamento = AlinhamentoDoTexto.Esquerda) : ElementoDoDesenho(Id, X, Y);
+    AlinhamentoDoTexto Alinhamento = AlinhamentoDoTexto.Esquerda,
+    string Familia = FamiliasDeFonte.Padrao,
+    bool Italico = false,
+    bool Sublinhado = false,
+    string Cor = CorDoDesenho.Preto) : ElementoDoDesenho(Id, X, Y);
 
 public sealed record ElementoLogo(string Id, int X, int Y, int Largura, int Altura, DonoDoLogo Dono)
     : ElementoDoDesenho(Id, X, Y);
@@ -146,3 +155,18 @@ public sealed record ElementoQuadroDeFlags(
 /// <summary>A quantidade de bolhas e o número por linha são os do perfil efetivo do template.</summary>
 public sealed record ElementoCodigoDeficiencia(string Id, int X, int Y, int PassoX, int PassoY, bool Rotulos = true)
     : ElementoDoDesenho(Id, X, Y);
+
+/// <summary>Uma imagem do repositório do template.</summary>
+/// <param name="ManterProporcao">Verdadeiro: inteira e centrada na caixa; falso: esticada.</param>
+public sealed record ElementoImagem(
+    string Id,
+    int X,
+    int Y,
+    int Largura,
+    int Altura,
+    Guid ImagemId,
+    double Opacidade = 1,
+    bool ManterProporcao = true) : ElementoDoDesenho(Id, X, Y)
+{
+    public const double OpacidadeMinima = 0.05;
+}

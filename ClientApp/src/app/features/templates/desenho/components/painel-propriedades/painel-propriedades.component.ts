@@ -5,6 +5,7 @@ import { DynamicFormComponent } from '@shared/components/dynamic-form';
 import { EditorDesenho } from '../../estado/editor-desenho';
 import { CartaoForm, QuadroDeFlagsForm, formularioDoElemento } from '../../forms/propriedades.form';
 import { NOME_DO_TIPO, nomeDoElemento } from '../../utils/elementos';
+import { PropriedadesPaginaComponent } from '../propriedades-pagina';
 
 /**
  * Propriedades do componente selecionado; sem seleção, as do cartão. Cada alteração vale um
@@ -12,7 +13,12 @@ import { NOME_DO_TIPO, nomeDoElemento } from '../../utils/elementos';
  */
 @Component({
   selector: 'app-painel-propriedades',
-  imports: [ReactiveFormsModule, AvisoComponent, DynamicFormComponent],
+  imports: [
+    ReactiveFormsModule,
+    AvisoComponent,
+    DynamicFormComponent,
+    PropriedadesPaginaComponent,
+  ],
   templateUrl: './painel-propriedades.component.html',
   styleUrl: './painel-propriedades.component.scss',
 })
@@ -53,6 +59,14 @@ export class PainelPropriedadesComponent {
     const e = this.elemento();
     if (e) this.editor.atualizar(e.id, form.alteracoes());
     else this.editor.atualizarBolha(form.alteracoes());
+  }
+
+  /** Controle de cor do texto selecionado, para o seletor do navegador. */
+  protected readonly cor = computed(() => this.formulario().controls['cor'] ?? null);
+
+  /** O `change` sobe até o `section`, que aplica. */
+  protected escolherCor(evento: Event): void {
+    this.cor()?.setValue((evento.target as HTMLInputElement).value);
   }
 
   protected incluirItem(): void {

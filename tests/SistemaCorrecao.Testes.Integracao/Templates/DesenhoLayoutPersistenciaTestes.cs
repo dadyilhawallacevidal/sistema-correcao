@@ -62,7 +62,7 @@ public sealed class DesenhoLayoutPersistenciaTestes(ApiFixture api) : TesteDeApi
         var lido = await repositorio.ObterAsync(templateId, Ct);
 
         Assert.NotNull(lido);
-        Assert.Equal((1, 1, true, (long?)templateId), (lido.Revisao, lido.VersaoEsquema, lido.Importado, lido.ImportadoDeTemplateId));
+        Assert.Equal((1, DocumentoDesenho.VersaoAtual, true, (long?)templateId), (lido.Revisao, lido.VersaoEsquema, lido.Importado, lido.ImportadoDeTemplateId));
         Assert.Equal(EsquemaDoDesenho.Serializar(documento), EsquemaDoDesenho.Serializar(lido.Documento));
         Assert.Equal([templateId], await repositorio.ComDesenhoAsync([templateId, -1], Ct));
 

@@ -42,7 +42,7 @@
   display: block;
   user-select: none;
   touch-action: none;
-  font-family: 'DejaVu Sans', Verdana, sans-serif;
+  font-family: 'SC DejaVu Sans', 'DejaVu Sans', Verdana, sans-serif;
 }
 .fundo {
   fill: var(--editor-papel);
@@ -126,4 +126,12 @@ text {
 .alca-ne,
 .alca-sw {
   cursor: nesw-resize;
+}
+
+/* Fundo e marca ficam sob tudo; o branco da limpeza é o do papel, também no tema escuro. */
+.camada {
+  pointer-events: none;
+}
+.limpeza {
+  fill: #fff;
 }

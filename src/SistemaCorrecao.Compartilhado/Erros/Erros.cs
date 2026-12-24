@@ -99,6 +99,31 @@ public static class Erro
             "O cartão tem pouca estrutura para o alinhamento da leitura.",
             "Inclua uma moldura, uma linha ou um texto no desenho e renderize de novo.");
 
+    /// <summary>A conferência pelo motor reprovou o cartão desenhado; <c>errors.avisos</c> diz por quê.</summary>
+    public static ErroAplicacaoException ConferenciaReprovada(IReadOnlyList<string> avisos)
+        => new(
+            409,
+            "conferencia-reprovada",
+            "A conferência do cartão reprovou a versão.",
+            "Ajuste o fundo, a marca d'água ou as imagens e renderize de novo.",
+            new Dictionary<string, string[]> { ["avisos"] = [.. avisos] });
+
+    /// <summary>O template já tem o máximo de imagens.</summary>
+    public static ErroAplicacaoException LimiteImagens(int maximo)
+        => new(400, "limite-imagens", $"O template já tem {maximo} imagens.", "Apague as que não são usadas.");
+
+    /// <summary>Só uma importação com recuperação de conteúdo por vez no servidor.</summary>
+    public static ErroAplicacaoException ImportacaoEmAndamento()
+        => new(503, "importacao-em-andamento", "Outra importação está em andamento.", "Tente de novo em instantes.");
+
+    /// <summary>A importação passou do prazo total; nada foi gravado.</summary>
+    public static ErroAplicacaoException ImportacaoExpirou()
+        => new(503, "importacao-expirou", "A importação demorou demais e foi cancelada.", "Nada mudou. Tente de novo.");
+
+    /// <summary>A geometria do cartão tem um número de letras de código que o cadastro não aceita.</summary>
+    public static ErroAplicacaoException CodigoDeficienciaInvalido(string detalhe)
+        => new(400, "codigo-deficiencia-invalido", "Código de deficiência incompatível com o cadastro.", detalhe);
+
     /// <summary>Desativar turma que ainda tem aluno ativo (adendo 1 do piloto).</summary>
     public static ErroAplicacaoException TurmaComAlunos()
         => new(409, "turma-com-alunos", "A turma tem alunos ativos.");

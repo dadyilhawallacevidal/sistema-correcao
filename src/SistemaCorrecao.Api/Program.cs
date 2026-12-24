@@ -155,6 +155,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UsarFontesDoCartao();
 app.UsarArquivosDaSpa();
 app.UseRouting();
 app.UseCors();

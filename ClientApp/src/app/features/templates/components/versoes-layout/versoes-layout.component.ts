@@ -40,6 +40,7 @@ export class VersoesLayoutComponent {
   protected impedimento(v: LayoutResumo): string {
     if (!v.consistente) return 'O layout diverge do cadastro.';
     if (v.bloqueios.includes('alinhamento-fraco')) return 'O alinhamento da leitura é fraco.';
+    if (v.bloqueios.length) return 'A conferência da leitura reprovou.';
     if (v.origem !== 'Desenho') return '';
     if (!this.desenhado()) return 'A origem do master deste template voltou a ser arquivo.';
     return this.emUso() ? 'Template em uso não troca o master.' : '';

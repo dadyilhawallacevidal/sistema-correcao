@@ -3,6 +3,9 @@
     <RootNamespace>SistemaCorrecao.Api</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Comum/Fontes/FontesDejaVu.cs" Link="Fontes/FontesDejaVu.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Modulos/Identidade/SistemaCorrecao.Identidade.Infra/SistemaCorrecao.Identidade.Infra.csproj" />
     <ProjectReference Include="../Modulos/Tenancy/SistemaCorrecao.Tenancy.Infra/SistemaCorrecao.Tenancy.Infra.csproj" />
     <ProjectReference Include="../SistemaCorrecao.Infra.Arquivos/SistemaCorrecao.Infra.Arquivos.csproj" />

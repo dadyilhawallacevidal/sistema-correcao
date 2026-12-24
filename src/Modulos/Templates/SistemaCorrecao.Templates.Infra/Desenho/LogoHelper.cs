@@ -47,6 +47,23 @@ public static class LogoHelper
         }
     }
 
+    /// <summary>A imagem decodificada e, se for maior que o alvo nas duas medidas, reduzida a ele.</summary>
+    public static SKBitmap? Reduzida(byte[] conteudo, SKSizeI alvo)
+    {
+        var bitmap = Decodificar(conteudo);
+        if (bitmap is null || bitmap.Width <= alvo.Width || bitmap.Height <= alvo.Height)
+        {
+            return bitmap;
+        }
+
+        using (bitmap)
+        {
+            return bitmap.Resize(
+                new SKImageInfo(Math.Max(1, alvo.Width), Math.Max(1, alvo.Height), bitmap.ColorType, bitmap.AlphaType),
+                new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        }
+    }
+
     private static SKSizeI? Dimensoes(SKCodec codec)
     {
         var (largura, altura) = (codec.Info.Width, codec.Info.Height);

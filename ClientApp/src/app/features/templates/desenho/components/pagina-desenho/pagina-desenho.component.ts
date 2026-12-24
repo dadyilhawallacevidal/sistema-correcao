@@ -1,8 +1,16 @@
 import { CdkDrag, CdkDragEnd } from '@angular/cdk/drag-drop';
 import { Component, DestroyRef, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
 import { EditorDesenho, Alca } from '../../estado/editor-desenho';
+import { ImagensDoEditor } from '../../estado/imagens-do-editor';
 import { ItemDaPaleta, nomeDoElemento } from '../../utils/elementos';
-import { ALTURA_PAGINA, Caixa, LARGURA_PAGINA, caixaDoElemento } from '../../utils/geometria';
+import {
+  ALTURA_PAGINA,
+  Caixa,
+  LARGURA_PAGINA,
+  caixaDaMarca,
+  caixaDoElemento,
+  limpeza,
+} from '../../utils/geometria';
 import { primitivas } from '../../utils/primitivas';
 import { Elemento } from '../../../models/desenho.model';
 import { ReguaComponent } from './regua.component';
@@ -46,6 +54,8 @@ function alcasDe(e: Elemento, c: Caixa): Manipulador[] {
     case 'QuadroDeFlags':
     case 'CodigoDeficiencia':
       return todas.filter((m) => m.alca === 'se');
+    case 'Imagem':
+      return todas;
     default:
       return todas;
   }
@@ -63,6 +73,35 @@ export class PaginaDesenhoComponent {
   readonly destacados = input<ReadonlySet<string>>(new Set<string>());
 
   protected readonly editor = inject(EditorDesenho);
+  private readonly imagens = inject(ImagensDoEditor, { optional: true });
+  /** `blob:` por imagem; sem a entrada, a página mostra o lugar dela. */
+  protected readonly urls = computed<Record<string, string>>(() => this.imagens?.urls() ?? {});
+
+  /** O que fica sob os componentes: fundo, marca d'água e a limpeza sob as bolhas e o QR. */
+  protected readonly camada = computed(() => {
+    const documento = this.editor.documento();
+    const { fundo, marcaDagua } = documento.pagina;
+    const imagem = marcaDagua && this.imagens?.imagem(marcaDagua.imagemId);
+    let marca = null;
+    if (marcaDagua && imagem) {
+      const c = caixaDaMarca(marcaDagua, documento.pagina, imagem);
+      marca = {
+        ...c,
+        href: this.urls()[marcaDagua.imagemId],
+        opacidade: marcaDagua.opacidade,
+        giro: `rotate(${marcaDagua.rotacao} ${c.x + c.largura / 2} ${c.y + c.altura / 2})`,
+      };
+    }
+    return {
+      cor: fundo?.tipo === 'cor' ? fundo.cor : null,
+      fundo:
+        fundo?.tipo === 'imagem' && fundo.imagemId
+          ? { href: this.urls()[fundo.imagemId], opacidade: fundo.opacidade ?? 0.3 }
+          : null,
+      marca,
+      ...limpeza(documento, this.editor.perfil()),
+    };
+  });
   private readonly mesa = viewChild.required<ElementRef<HTMLElement>>('mesa');
   private readonly pagina = viewChild.required<ElementRef<SVGSVGElement>>('pagina');
 

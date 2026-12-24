@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using OmrEngine.Layouts;
@@ -14,6 +15,7 @@ using SistemaCorrecao.Templates.Contracts;
 using SistemaCorrecao.Templates.Domain;
 using SistemaCorrecao.Templates.Domain.Desenho;
 using Xunit;
+using Imagens = SistemaCorrecao.Testes.Unidade.Apoio.Imagens;
 
 namespace SistemaCorrecao.Testes.Unidade.Templates.Desenho;
 
@@ -26,17 +28,24 @@ public sealed class DesenhoServiceTestes
     private readonly IDesenhistaDeMaster _desenhista = Substitute.For<IDesenhistaDeMaster>();
     private readonly IMotorDeDesenho _motor = Substitute.For<IMotorDeDesenho>();
     private readonly ILogosDoCliente _logos = Substitute.For<ILogosDoCliente>();
+    private readonly IRecuperadorDeConteudo _recuperador = Substitute.For<IRecuperadorDeConteudo>();
+    private readonly SemaforoDeImportacao _semaforo = new();
+    private readonly TravasPorTemplate _travas = new();
     private readonly Template _template;
+    private PrazosDaImportacao _prazos = PrazosDaImportacao.Padrao;
 
     public DesenhoServiceTestes()
     {
         _template = _falsos.Com(DesenhosDeTeste.Template(), 5);
-        _desenhista.MedirTextos(default!, default).ReturnsForAnyArgs(new Dictionary<string, IReadOnlyList<Area>>());
+        _desenhista.MedirTextos(default!, default, default).ReturnsForAnyArgs(new Dictionary<string, IReadOnlyList<Area>>());
     }
 
     private DesenhoService Servico => new(
         _falsos.Acesso, _falsos.Templates, _desenhos, _falsos.Layouts, _falsos.Posicoes, _falsos.Avaliacoes,
-        _falsos.Arquivos, _desenhista, _motor, _logos, _falsos.Fila, _falsos.Unidade);
+        _falsos.Arquivos, _desenhista, _motor, _logos, _falsos.Fila, _falsos.Unidade, _falsos.Imagens,
+        new ImportacaoDeDesenho(
+            _falsos.Acesso, _falsos.Imagens, _falsos.Arquivos, _recuperador, _semaforo, _prazos, _travas,
+            NullLogger<ImportacaoDeDesenho>.Instance));
 
     [Fact]
     public async Task Sem_desenho_devolve_a_pagina_em_branco_com_perfil_e_o_que_falta()
@@ -129,13 +138,14 @@ public sealed class DesenhoServiceTestes
     {
         var documento = DesenhosDeTeste.Padrao();
         Existente(documento);
-        _desenhista.Desenhar(default!, default!, default!, default).ReturnsForAnyArgs(new MasterDesenhado([1, 2], 1240, 1754, []));
+        _desenhista.Desenhar(default!, default!, default!, default, default).ReturnsForAnyArgs(new MasterDesenhado([1, 2], 1240, 1754, []));
 
         await using var previa = await Servico.PreviaAsync(_template.PublicId, Ct);
 
         Assert.Equal(("image/png", 2L), (previa.TipoConteudo, previa.Tamanho));
         _desenhista.Received(1).Desenhar(
-            Arg.Any<DocumentoDesenho>(), Arg.Any<PerfilDeVersao>(), Arg.Any<LogosDoDesenho>(), 1240);
+            Arg.Any<DocumentoDesenho>(), Arg.Any<PerfilDeVersao>(), Arg.Any<LogosDoDesenho>(), 1240,
+            Arg.Any<ImagensDoDesenho>());
     }
 
     [Fact]
@@ -216,7 +226,7 @@ public sealed class DesenhoServiceTestes
         var origem = _falsos.Com(DesenhosDeTeste.Template(), 6);
         var doOrigem = new DesenhoLayout(6);
         doOrigem.Substituir(DesenhosDeTeste.Padrao(), importado: true, null, 0);
-        _desenhos.ObterAsync(6, Ct).Returns(doOrigem);
+        _desenhos.ObterAsync(6, Arg.Any<CancellationToken>()).Returns(doOrigem);
 
         var resposta = await Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0), Ct);
 
@@ -234,10 +244,10 @@ public sealed class DesenhoServiceTestes
         var layout = VersaoLayout.CargaInicial(
             origem, new ResumoLayout(2480, 3508, 20, 4, 0, 0, 0, new Area(200, 200, 600, 600)),
             new ArquivosDoLayout("origem/layout.json", "origem/ref.png", "h", null), DateTime.UtcNow, 1);
-        _falsos.Layouts.PublicadaAsync(6, Ct).Returns(layout);
+        _falsos.Layouts.PublicadaAsync(6, default).ReturnsForAnyArgs(layout);
         _falsos.Arquivos.Gravados["origem/layout.json"] = "{}"u8.ToArray();
         _motor.LerGeometria("{}").Returns(new GeometriaGerada(23, [], [], [], new Area(200, 200, 600, 600)));
-        _falsos.Posicoes.ListarAsync(6, Ct).Returns(
+        _falsos.Posicoes.ListarAsync(6, default).ReturnsForAnyArgs(
         [
             new PosicaoTemplate(6, new Posicao(CampoDoCartao.Qr, new Area(300, 300, 300, 300), null)),
             new PosicaoTemplate(6, new Posicao(CampoDoCartao.Turma, new Area(900, 900, 700, 60), 12)),
@@ -276,7 +286,7 @@ public sealed class DesenhoServiceTestes
 
         Assert.Equal("estado-invalido", erro.Codigo);
         Assert.Contains("documento", erro.Errors!.Keys);
-        _desenhista.DidNotReceiveWithAnyArgs().Desenhar(default!, default!, default!, default);
+        _desenhista.DidNotReceiveWithAnyArgs().Desenhar(default!, default!, default!, default, default);
     }
 
     [Fact]
@@ -311,9 +321,9 @@ public sealed class DesenhoServiceTestes
         var layout = VersaoLayout.CargaInicial(
             origem, new ResumoLayout(2480, 3508, 20, 4, 0, 0, 0, new Area(200, 200, 600, 600)),
             new ArquivosDoLayout("origem/layout.json", "origem/ref.png", "h", null), DateTime.UtcNow, 1);
-        _falsos.Layouts.PublicadaAsync(6, Ct).Returns(layout);
+        _falsos.Layouts.PublicadaAsync(6, default).ReturnsForAnyArgs(layout);
         _falsos.Arquivos.Gravados["origem/layout.json"] = "{}"u8.ToArray();
-        _falsos.Posicoes.ListarAsync(6, Ct).Returns([]);
+        _falsos.Posicoes.ListarAsync(6, default).ReturnsForAnyArgs([]);
         if (ilegivel)
         {
             _motor.LerGeometria("{}").Throws(new InvalidDataException("JSON de layout inválido."));
@@ -328,6 +338,229 @@ public sealed class DesenhoServiceTestes
         await Recusado(() => Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0), Ct));
 
         _desenhos.DidNotReceiveWithAnyArgs().Adicionar(default!);
+    }
+
+    [Fact]
+    public async Task Imagem_ausente_bloqueia_a_renderizacao_e_a_presente_e_copiada_para_a_versao()
+    {
+        var imagem = Guid.NewGuid();
+        Existente(DesenhosDeTeste.Padrao(new ElementoImagem("img", 1800, 700, 100, 100, imagem)));
+        var semArquivo = await Assert.ThrowsAsync<ErroAplicacaoException>(
+            () => Servico.RenderizarAsync(_template.PublicId, new(1, "Motivo"), Ct));
+        var pasta = $"clientes/{Falsos.Cliente}/templates/{_template.PublicId}/";
+        _falsos.Arquivos.Gravados[$"{pasta}desenho/imagens/{imagem:N}.png"] = Imagens.Png(8, 8);
+        _falsos.Layouts.UltimaVersaoAsync(5, Ct).Returns(0);
+
+        await Servico.RenderizarAsync(_template.PublicId, new(1, "Motivo"), Ct);
+
+        Assert.Contains("elementos.img", semArquivo.Errors!.Keys);
+        Assert.Contains($"{pasta}layouts/v1/img-{imagem:N}.png", _falsos.Arquivos.Gravados.Keys);
+    }
+
+    [Fact]
+    public async Task Fundo_escuro_medido_pelo_desenhista_e_problema()
+    {
+        var documento = DesenhosDeTeste.Padrao() with
+        {
+            Pagina = DocumentoDesenho.PaginaA4 with { Fundo = new FundoDaPagina(TipoDeFundo.Cor, "#ffffff") },
+        };
+        Existente(documento);
+        _desenhista.MedirFundo(default!, default).ReturnsForAnyArgs(100);
+
+        var resposta = await Servico.ObterAsync(_template.PublicId, Ct);
+
+        Assert.Contains(resposta.Problemas, p => p.Codigo == "fundo-escuro");
+    }
+
+    [Fact]
+    public async Task Importar_copia_as_imagens_troca_o_id_ocupado_e_tira_a_que_sumiu()
+    {
+        var (presente, ocupada, sumida) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var origem = _falsos.Com(DesenhosDeTeste.Template(), 6);
+        ComDesenho(origem, 6,
+            new ElementoImagem("a", 1800, 700, 100, 100, presente),
+            new ElementoImagem("b", 1950, 700, 100, 100, ocupada),
+            new ElementoImagem("c", 2100, 700, 100, 100, sumida));
+        Arquivo(origem, presente, 20);
+        Arquivo(origem, ocupada, 30);
+        _falsos.Imagens.Linhas.Add(new ImagemDeTemplate(6, presente, 20, 20, 100, recuperada: true));
+        _falsos.Imagens.Linhas.Add(new ImagemDeTemplate(5, ocupada, 9, 9, 100));
+
+        var resposta = await Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0), Ct);
+
+        var elementos = resposta.Documento.GetProperty("elementos").EnumerateArray()
+            .Where(e => e.GetProperty("tipo").GetString() == "Imagem")
+            .ToDictionary(e => e.GetProperty("id").GetString()!, e => e.GetProperty("imagemId").GetGuid());
+        Assert.Equal(["a", "b"], elementos.Keys);
+        Assert.Equal(presente, elementos["a"]);
+        Assert.NotEqual(ocupada, elementos["b"]);
+        Assert.Equal(["imagem-ausente"], resposta.Avisos.Select(a => a.Codigo));
+        Assert.Null(resposta.Recuperados);
+        var novas = _falsos.Imagens.Linhas.Where(i => i.TemplateId == 5 && i.ImagemId != ocupada).ToList();
+        Assert.Equal(
+            [(presente, true), (elementos["b"], false)],
+            novas.OrderByDescending(i => i.Recuperada).Select(i => (i.ImagemId, i.Recuperada)));
+        Assert.All(novas, i => Assert.Contains(Chave(_template, i.ImagemId), _falsos.Arquivos.Gravados.Keys));
+    }
+
+    [Fact]
+    public async Task Importar_com_falha_ao_salvar_nao_apaga_os_recortes_antigos()
+    {
+        var (antigo, novo) = (Guid.NewGuid(), Guid.NewGuid());
+        var origem = _falsos.Com(DesenhosDeTeste.Template(), 6);
+        ComDesenho(origem, 6, new ElementoImagem("a", 1800, 700, 100, 100, novo));
+        Arquivo(origem, novo, 20);
+        Existente(DesenhosDeTeste.Padrao(new ElementoImagem("v", 1800, 700, 100, 100, antigo)));
+        Arquivo(_template, antigo, 10);
+        _falsos.Imagens.Linhas.Add(new ImagemDeTemplate(5, antigo, 10, 10, 100, recuperada: true));
+        _falsos.Unidade.SalvarAsync(default).ThrowsAsyncForAnyArgs(new InvalidOperationException("banco fora"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(1), Ct));
+
+        // A cópia mantém o id da origem: o arquivo fica, como órfão aceito (R11).
+        Assert.Empty(_falsos.Arquivos.Apagados);
+        Assert.Contains(Chave(_template, novo), _falsos.Arquivos.Gravados.Keys);
+        Assert.Contains(Chave(_template, antigo), _falsos.Arquivos.Gravados.Keys);
+    }
+
+    [Fact]
+    public async Task Excluir_imagem_durante_a_importacao_que_a_reusa_nao_a_apaga()
+    {
+        var (naOrigem, noDestino) = (Guid.NewGuid(), Guid.NewGuid());
+        var origem = _falsos.Com(DesenhosDeTeste.Template(), 6);
+        ComDesenho(origem, 6, new ElementoImagem("a", 1800, 700, 100, 100, naOrigem));
+        Arquivo(origem, naOrigem, 20);
+        // O destino já tem os mesmos bytes, com outro id, sem uso no desenho: a cópia os reaproveita.
+        Arquivo(_template, noDestino, 20);
+        _falsos.Imagens.Linhas.Add(new ImagemDeTemplate(5, noDestino, 20, 20, 100));
+        var commit = new TaskCompletionSource();
+        var confirmado = new DesenhoLayout(5);
+        var noCommit = new TaskCompletionSource();
+        _falsos.Unidade.SalvarAsync(default).ReturnsForAnyArgs(async _ =>
+        {
+            noCommit.TrySetResult();
+            await commit.Task;
+            confirmado.Salvar(
+                DesenhosDeTeste.Padrao(new ElementoImagem("a", 1800, 700, 100, 100, noDestino)), 0);
+        });
+        // A exclusão é outra requisição: só enxerga o que já foi confirmado.
+        var desenhosDaExclusao = Substitute.For<IDesenhoLayoutRepositorio>();
+        desenhosDaExclusao.ObterAsync(5, default).ReturnsForAnyArgs(_ => confirmado);
+        var imagens = new ImagensService(
+            _falsos.Acesso, _falsos.Imagens, desenhosDaExclusao, _falsos.Arquivos, Substitute.For<ITratadorDeImagem>(),
+            _falsos.Unidade, _travas, NullLogger<ImagensService>.Instance);
+
+        var importar = Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0), Ct);
+        await noCommit.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        var apagar = imagens.ApagarAsync(_template.PublicId, noDestino, Ct);
+        Assert.False(apagar.IsCompleted);
+        commit.SetResult();
+        await importar;
+        var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(() => apagar);
+
+        Assert.Equal("estado-invalido", erro.Codigo);
+        Assert.Contains(_falsos.Imagens.Linhas, i => i.ImagemId == noDestino);
+        Assert.Contains(Chave(_template, noDestino), _falsos.Arquivos.Gravados.Keys);
+    }
+
+    [Fact]
+    public async Task Salvar_o_desenho_espera_a_trava_do_template()
+    {
+        Task salvar;
+        using (await _travas.AguardarAsync(5, Ct))
+        {
+            salvar = Servico.SalvarAsync(_template.PublicId, Pedido(0, DesenhosDeTeste.Padrao()), Ct);
+            Assert.False(salvar.IsCompleted);
+            await _falsos.Unidade.DidNotReceiveWithAnyArgs().SalvarAsync(default);
+        }
+
+        await salvar;
+
+        await _falsos.Unidade.ReceivedWithAnyArgs(1).SalvarAsync(default);
+    }
+
+    [Fact]
+    public async Task Importar_copiando_um_desenho_tambem_tem_o_prazo_total()
+    {
+        _prazos = _prazos with { Total = TimeSpan.FromMilliseconds(100) };
+        var origem = _falsos.Com(DesenhosDeTeste.Template(), 6);
+        _desenhos.ObterAsync(6, default).ReturnsForAnyArgs(async c =>
+        {
+            if (c.Arg<long>() == 6)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(30), c.Arg<CancellationToken>());
+            }
+
+            return null;
+        });
+
+        var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(
+            () => Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0), Ct));
+
+        Assert.Equal((503, "importacao-expirou"), (erro.Status, erro.Codigo));
+        await _falsos.Unidade.DidNotReceiveWithAnyArgs().SalvarAsync(default);
+    }
+
+    [Fact]
+    public async Task Importar_grava_o_commit_sem_cancelamento()
+    {
+        var origem = _falsos.Com(DesenhosDeTeste.Template(), 6);
+        ComDesenho(origem, 6);
+        using var requisicao = new CancellationTokenSource();
+
+        await Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0), requisicao.Token);
+
+        await _falsos.Unidade.Received(1).SalvarAsync(Arg.Is<CancellationToken>(t => !t.CanBeCanceled));
+    }
+
+    [Theory]
+    [InlineData("hash", true, null)]
+    [InlineData("outro", true, "master-diferente")]
+    [InlineData(null, true, "master-indisponivel")]
+    [InlineData("hash", false, null)]
+    public async Task Importar_sem_desenho_recupera_o_conteudo_do_master_da_origem(
+        string? hashDaOrigem, bool recuperar, string? aviso)
+    {
+        var origem = _falsos.Com(DesenhosDeTeste.Template(), 6);
+        if (hashDaOrigem is not null)
+        {
+            origem.DefinirMaster("origem/master.png", 2480, 3508, hashDaOrigem);
+            _falsos.Arquivos.Gravados["origem/master.png"] = [1];
+        }
+
+        var layout = VersaoLayout.CargaInicial(
+            origem, new ResumoLayout(2480, 3508, 20, 4, 0, 0, 0, new Area(200, 200, 600, 600)),
+            new ArquivosDoLayout("origem/layout.json", "origem/ref.png", "h", "hash"), DateTime.UtcNow, 1);
+        _falsos.Layouts.PublicadaAsync(6, default).ReturnsForAnyArgs(layout);
+        _falsos.Arquivos.Gravados["origem/layout.json"] = "{}"u8.ToArray();
+        _motor.LerGeometria("{}").Returns(new GeometriaGerada(23, [], [], [], new Area(200, 200, 600, 600)));
+        _recuperador.RecuperarAsync(default!, default!, default!, default, default).ReturnsForAnyArgs(new ConteudoRecuperado(
+            [new ElementoTexto("rec-t1", 700, 700, 800, 100, "Recuperado", 10)], [],
+            new ContagemRecuperada(1, 0, 0, 0, 0), []));
+
+        var resposta = await Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0, recuperar), Ct);
+
+        var recuperou = recuperar && aviso is null;
+        var ids = resposta.Documento.GetProperty("elementos").EnumerateArray()
+            .Select(e => e.GetProperty("id").GetString()).ToList();
+        Assert.Equal(recuperou, ids.Contains("rec-t1"));
+        Assert.Equal(recuperou, !ids.Contains("linha"));
+        Assert.Equal(recuperou, resposta.Recuperados is not null);
+        Assert.Equal(aviso is null ? [] : new[] { aviso }, resposta.Avisos.Select(a => a.Codigo));
+    }
+
+    private static string Chave(Template template, Guid imagem)
+        => $"clientes/{Falsos.Cliente}/templates/{template.PublicId}/desenho/imagens/{imagem:N}.png";
+
+    private void Arquivo(Template template, Guid imagem, int lado)
+        => _falsos.Arquivos.Gravados[Chave(template, imagem)] = Imagens.Png(lado, lado);
+
+    private void ComDesenho(Template template, long id, params ElementoDoDesenho[] extras)
+    {
+        var desenho = new DesenhoLayout(id);
+        desenho.Salvar(DesenhosDeTeste.Padrao(extras), 0);
+        _desenhos.ObterAsync(template.Id, default).ReturnsForAnyArgs(c => c.Arg<long>() == id ? desenho : null);
     }
 
     private DesenhoLayout Existente(DocumentoDesenho documento)

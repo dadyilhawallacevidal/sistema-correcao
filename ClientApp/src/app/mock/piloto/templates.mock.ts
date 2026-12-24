@@ -20,8 +20,11 @@ import {
   TipoTemplate,
   VERSOES_TXT,
 } from '@features/templates/models/templates.model';
-import { DocumentoDesenho, PerfilDoDesenho } from '@features/templates/models/desenho.model';
-import { impedePublicar } from '@features/templates/utils/avisos';
+import {
+  AvisoDeLayout,
+  DocumentoDesenho,
+  PerfilDoDesenho,
+} from '@features/templates/models/desenho.model';
 import { duplicado, invalido, MockErro, naoEncontrado, negado } from '../mock-erro';
 import { IDS } from '../mock-dados';
 import {
@@ -67,6 +70,8 @@ export type LayoutMock = LayoutDetalhe & {
   jobId: string | null;
   /** Versões de origem `Desenho`. */
   desenho?: FotoDoDesenho;
+  /** O master do template mudou depois desta versão (o servidor compara o `MasterHash`). */
+  masterTrocado?: boolean;
 };
 
 export interface EstadoTemplates {
@@ -342,6 +347,10 @@ function semear(): EstadoTemplates {
   };
 }
 
+/** `alinhamento-fraco` sempre impede publicar; os demais, quando marcados como bloqueantes. */
+const bloqueantes = (avisos: readonly AvisoDeLayout[] = []) =>
+  avisos.filter((a) => a.bloqueante || a.codigo === 'alinhamento-fraco');
+
 /* ---------- apoio das rotas ---------- */
 
 type Pedido = PedidoPiloto<EstadoTemplates>;
@@ -351,9 +360,7 @@ export function escrever(p: PedidoPiloto<unknown>): void {
 }
 
 export function doTenant(p: Pedido, id = p.ids[0]): TemplateMock {
-  const achado = p.estado.templates.find(
-    (t) => t.id === id && t.clienteId === p.ator.clienteId,
-  );
+  const achado = p.estado.templates.find((t) => t.id === id && t.clienteId === p.ator.clienteId);
   if (!achado) throw naoEncontrado();
   return achado;
 }
@@ -390,7 +397,7 @@ const publicarLayout = ({
   ...layout
 }: LayoutMock): LayoutDetalhe => ({
   ...layout,
-  avisos: layout.avisos ?? [],
+  avisos: (layout.avisos ?? []).map((a) => ({ ...a, bloqueante: a.bloqueante ?? false })),
   importado: layout.importado ?? false,
   posicoes: layout.posicoes ?? null,
 });
@@ -469,7 +476,10 @@ function configurarCartao(
   if (template.emUso && origemMaster !== (template.origemMaster ?? 'Arquivo')) {
     throw estadoInvalido('Template em uso não muda a origem do master.');
   }
-  if (origemMaster === 'Desenho' && (payload.tipo !== 'Prova' || !perfilDaVersao(payload.versaoTxt ?? null))) {
+  if (
+    origemMaster === 'Desenho' &&
+    (payload.tipo !== 'Prova' || !perfilDaVersao(payload.versaoTxt ?? null))
+  ) {
     throw invalido({
       origemMaster: ['O desenho vale para templates de prova com .txt de 1.0 a 1.4.'],
     });
@@ -542,6 +552,7 @@ function enviarMaster(p: Pedido) {
     ...normalizado,
     dataUrl: arquivo.tamanho <= LIMITE_GUARDADO ? arquivo.dataUrl : undefined,
   };
+  for (const l of layoutsDe(p, template)) l.masterTrocado = true;
   return { temMaster: true, ...normalizado };
 }
 
@@ -845,7 +856,7 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
         consistente: l.consistente,
         motivo: l.motivo,
         criadoEm: l.criadoEm ?? DATA_PILOTO,
-        bloqueios: impedePublicar(l.avisos ?? []) ? ['alinhamento-fraco'] : [],
+        bloqueios: [...new Set(bloqueantes(l.avisos).map((a) => a.codigo))],
       })),
     ),
     rota('GET', /^\/templates\/([^/]+)\/layouts\/(\d+)$/, (p) =>
@@ -875,16 +886,27 @@ export const templatesMock: ModuloMock<EstadoTemplates> = {
           throw estadoInvalido('A origem do master deste template voltou a ser arquivo.');
         }
         if (template.emUso) throw estadoInvalido('Template em uso não troca o master.');
-        if (impedePublicar(layout.avisos ?? [])) {
+        const impedem = bloqueantes(layout.avisos);
+        if (impedem.some((a) => a.codigo === 'alinhamento-fraco')) {
           throw new MockErro(
             409,
             'alinhamento-fraco',
             'O cartão tem pouca estrutura para o alinhamento da leitura.',
           );
         }
+        if (impedem.length) {
+          throw new MockErro(409, 'conferencia-reprovada', 'A conferência do cartão reprovou.', {
+            avisos: impedem.map((a) => a.mensagem),
+          });
+        }
         template.temMaster = true;
-        template.master = { largura: layout.largura, altura: layout.altura, desenho: layout.desenho };
+        template.master = {
+          largura: layout.largura,
+          altura: layout.altura,
+          desenho: layout.desenho,
+        };
         template.posicoes = layout.posicoes!;
+        for (const l of layoutsDe(p, template)) l.masterTrocado = l !== layout;
       }
       for (const anterior of layoutsDe(p, template)) {
         if (anterior.situacao === 'Publicada') anterior.situacao = 'Arquivada';

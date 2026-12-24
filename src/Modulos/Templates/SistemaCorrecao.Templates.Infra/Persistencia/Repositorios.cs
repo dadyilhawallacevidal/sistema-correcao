@@ -136,6 +136,21 @@ public sealed class DesenhoLayoutRepositorio(AppDbContext db) : IDesenhoLayoutRe
     public void Adicionar(DesenhoLayout desenho) => db.Add(desenho);
 }
 
+public sealed class ImagemDeTemplateRepositorio(AppDbContext db) : IImagemDeTemplateRepositorio
+{
+    private IQueryable<ImagemDeTemplate> Do(long templateId) => db.Set<ImagemDeTemplate>().Where(i => i.TemplateId == templateId);
+
+    public async Task<IReadOnlyList<ImagemDeTemplate>> ListarAsync(long templateId, CancellationToken ct)
+        => await Do(templateId).OrderBy(i => i.Id).ToListAsync(ct);
+
+    public Task<ImagemDeTemplate?> ObterAsync(long templateId, Guid imagemId, CancellationToken ct)
+        => Do(templateId).FirstOrDefaultAsync(i => i.ImagemId == imagemId, ct);
+
+    public void Adicionar(ImagemDeTemplate imagem) => db.Add(imagem);
+
+    public void Remover(ImagemDeTemplate imagem) => db.Remove(imagem);
+}
+
 public sealed class CalibracaoRepositorio(AppDbContext db) : ICalibracaoRepositorio
 {
     public Task<CalibracaoTemplate?> AtualAsync(long templateId, CancellationToken ct)

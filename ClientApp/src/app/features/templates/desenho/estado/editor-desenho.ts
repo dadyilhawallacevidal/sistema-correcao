@@ -3,7 +3,15 @@
  * desfazer/refazer. A página o provê; os componentes o injetam.
  */
 import { Injectable, computed, signal } from '@angular/core';
-import { Bolha, DocumentoDesenho, Elemento, PerfilDoDesenho } from '../../models/desenho.model';
+import {
+  Bolha,
+  DocumentoDesenho,
+  Elemento,
+  FundoDaPagina,
+  MarcaDagua,
+  Pagina,
+  PerfilDoDesenho,
+} from '../../models/desenho.model';
 import {
   ItemDaPaleta,
   LIMITES,
@@ -14,6 +22,7 @@ import {
 } from '../utils/elementos';
 import {
   ALTURA_PAGINA,
+  Caixa,
   LARGURA_PAGINA,
   arredondar,
   caixaDoElemento,
@@ -22,6 +31,7 @@ import {
   mmParaPontos,
   totalDeQuestoes,
 } from '../utils/geometria';
+import { iguais } from '../utils/igualdade';
 
 export const ZOOM_MINIMO = 25;
 export const ZOOM_MAXIMO = 200;
@@ -37,7 +47,7 @@ export interface ContextoDoCartao {
 }
 
 export const documentoVazio = (): DocumentoDesenho => ({
-  versaoEsquema: 1,
+  versaoEsquema: 2,
   pagina: { largura: LARGURA_PAGINA, altura: ALTURA_PAGINA },
   bolha: { raio: 23, espessura: 3 },
   elementos: [],
@@ -153,30 +163,75 @@ function redimensionado(
             : e.passoY,
       };
     }
+    case 'Imagem': {
+      const caixa = redimensionadaLivre(e, alca, dx, dy, ajustar);
+      return e.manterProporcao ? { ...e, ...proporcional(e, caixa, alca) } : { ...e, ...caixa };
+    }
     default: {
-      const [minimo, maximo] = e.tipo === 'Qr' ? LIMITES.qr : [LIMITES.minimoDaCaixa, ALTURA_PAGINA];
-      let { x, y, largura, altura } = e;
-      const direita = x + largura;
-      const base = y + altura;
-      /** Maior medida que cabe entre a borda fixa do elemento e a da página. */
-      const ate = (espaco: number) => Math.max(minimo, Math.min(maximo, espaco));
-      if (alca.includes('e')) {
-        largura = limitar(ajustar(direita + dx) - x, minimo, ate(LARGURA_PAGINA - x));
-      }
-      if (alca.includes('s')) {
-        altura = limitar(ajustar(base + dy) - y, minimo, ate(ALTURA_PAGINA - y));
-      }
-      if (alca.includes('w')) {
-        largura = limitar(direita - ajustar(x + dx), minimo, ate(direita));
-        x = direita - largura;
-      }
-      if (alca.includes('n')) {
-        altura = limitar(base - ajustar(y + dy), minimo, ate(base));
-        y = base - altura;
-      }
-      return { ...e, x, y, largura, altura };
+      const [minimo, maximo] =
+        e.tipo === 'Qr' ? LIMITES.qr : [LIMITES.minimoDaCaixa, ALTURA_PAGINA];
+      return { ...e, ...redimensionadaLivre(e, alca, dx, dy, ajustar, minimo, maximo) };
     }
   }
+}
+
+/** As oito alças de uma caixa, dentro da página. */
+function redimensionadaLivre(
+  e: Caixa,
+  alca: Alca,
+  dx: number,
+  dy: number,
+  ajustar: (v: number) => number,
+  minimo: number = LIMITES.minimoDaCaixa,
+  maximo: number = ALTURA_PAGINA,
+): Caixa {
+  let { x, y, largura, altura } = e;
+  const direita = x + largura;
+  const base = y + altura;
+  /** Maior medida que cabe entre a borda fixa do elemento e a da página. */
+  const ate = (espaco: number) => Math.max(minimo, Math.min(maximo, espaco));
+  if (alca.includes('e')) {
+    largura = limitar(ajustar(direita + dx) - x, minimo, ate(LARGURA_PAGINA - x));
+  }
+  if (alca.includes('s')) {
+    altura = limitar(ajustar(base + dy) - y, minimo, ate(ALTURA_PAGINA - y));
+  }
+  if (alca.includes('w')) {
+    largura = limitar(direita - ajustar(x + dx), minimo, ate(direita));
+    x = direita - largura;
+  }
+  if (alca.includes('n')) {
+    altura = limitar(base - ajustar(y + dy), minimo, ate(base));
+    y = base - altura;
+  }
+  return { x, y, largura, altura };
+}
+
+/**
+ * Mantém a razão da caixa de antes: o lado que o gesto mais mudou manda, a borda oposta à alça
+ * fica parada e o resultado não passa da página.
+ */
+function proporcional(antes: Caixa, livre: Caixa, alca: Alca): Caixa {
+  const razao = antes.largura / antes.altura;
+  const porLargura =
+    alca === 'e' || alca === 'w'
+      ? true
+      : alca === 'n' || alca === 's'
+        ? false
+        : Math.abs(livre.largura / antes.largura - 1) >= Math.abs(livre.altura / antes.altura - 1);
+  let largura = porLargura ? livre.largura : livre.altura * razao;
+  const direita = antes.x + antes.largura;
+  const base = antes.y + antes.altura;
+  const espacoX = alca.includes('w') ? direita : LARGURA_PAGINA - antes.x;
+  const espacoY = alca.includes('n') ? base : ALTURA_PAGINA - antes.y;
+  largura = Math.floor(Math.min(largura, espacoX, espacoY * razao));
+  const altura = Math.max(1, Math.round(largura / razao));
+  return {
+    x: alca.includes('w') ? direita - largura : antes.x,
+    y: alca.includes('n') ? base - altura : antes.y,
+    largura,
+    altura,
+  };
 }
 
 @Injectable()
@@ -211,7 +266,7 @@ export class EditorDesenho {
   readonly textoExcedido = computed(
     () => totalDeCaracteres(this.atual().elementos) > LIMITES.maximoDeCaracteres,
   );
-  readonly alterado = computed(() => this.atual() !== this.salvo());
+  readonly alterado = computed(() => !iguais(this.atual(), this.salvo()));
   readonly podeDesfazer = computed(() => !this.somenteLeitura() && this.passado().length > 0);
   readonly podeRefazer = computed(() => !this.somenteLeitura() && this.futuro().length > 0);
 
@@ -329,7 +384,7 @@ export class EditorDesenho {
     const antes = this.antesDoGesto;
     this.antesDoGesto = null;
     if (!antes) return;
-    if (JSON.stringify(antes) === JSON.stringify(this.atual())) this.atual.set(antes);
+    if (iguais(antes, this.atual())) this.atual.set(antes);
     else this.registrar(antes);
   }
 
@@ -346,6 +401,25 @@ export class EditorDesenho {
   atualizarBolha(parcial: Partial<Bolha>): void {
     const documento = this.atual();
     this.aplicar({ ...documento, bolha: { ...documento.bolha, ...parcial } });
+  }
+
+  /** `null` remove o fundo. */
+  definirFundo(fundo: FundoDaPagina | null): void {
+    this.mudarPagina('fundo', fundo && fundo.tipo !== 'nenhum' ? fundo : null);
+  }
+
+  /** `null` remove a marca d'água. */
+  definirMarcaDagua(marca: MarcaDagua | null): void {
+    this.mudarPagina('marcaDagua', marca);
+  }
+
+  private mudarPagina<C extends 'fundo' | 'marcaDagua'>(campo: C, valor: Pagina[C] | null): void {
+    const documento = this.atual();
+    if (iguais(documento.pagina[campo] ?? null, valor)) return;
+    const pagina = { ...documento.pagina };
+    if (valor) pagina[campo] = valor;
+    else delete pagina[campo];
+    this.aplicar({ ...documento, pagina });
   }
 
   duplicar(id: string): void {
@@ -391,7 +465,7 @@ export class EditorDesenho {
     const antes = documento.elementos.find((e) => e.id === id);
     if (!antes) return;
     const depois = mudar(antes);
-    if (JSON.stringify(antes) === JSON.stringify(depois)) return;
+    if (iguais(antes, depois)) return;
     this.aplicar(
       { ...documento, elementos: documento.elementos.map((e) => (e.id === id ? depois : e)) },
       noMesmoPasso,

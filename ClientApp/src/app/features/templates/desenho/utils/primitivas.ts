@@ -1,5 +1,10 @@
 /* Traduz um elemento do documento nos retângulos, círculos e textos que a tela desenha. */
-import { Bolha, Elemento, PerfilDoDesenho } from '../../models/desenho.model';
+import {
+  Bolha,
+  Elemento,
+  FamiliaDeFonte,
+  PerfilDoDesenho,
+} from '../../models/desenho.model';
 import { NOME_DO_CAMPO, NOME_DO_DONO } from './elementos';
 import {
   Caixa,
@@ -36,9 +41,24 @@ export interface Escrita {
   ancora: 'start' | 'middle' | 'end';
   negrito: boolean;
   classe: 'impresso' | 'na-bolha' | 'guia';
+  /* Só nos textos do usuário; nos demais valem os da página. */
+  familia?: string;
+  italico?: boolean;
+  sublinhado?: boolean;
+  cor?: string;
+}
+
+/** `font-family` da fonte servida pelo backend, com a instalada como reserva. */
+export const familiaCss = (familia: FamiliaDeFonte): string => `'SC ${familia}', '${familia}'`;
+
+export interface Figura extends Caixa {
+  imagemId: string;
+  opacidade: number;
+  proporcao: 'xMidYMid meet' | 'none';
 }
 
 export interface Primitivas {
+  imagens: Figura[];
   retangulos: Retangulo[];
   circulos: Circulo[];
   textos: Escrita[];
@@ -84,7 +104,7 @@ const guia = (c: Caixa, texto: string): Escrita => ({
 });
 
 export function primitivas(e: Elemento, bolha: Bolha, perfil: PerfilDoDesenho): Primitivas {
-  const p: Primitivas = { retangulos: [], circulos: [], textos: [] };
+  const p: Primitivas = { imagens: [], retangulos: [], circulos: [], textos: [] };
   switch (e.tipo) {
     // QR e campos do aluno não saem no master: aparecem só como região.
     case 'Qr':
@@ -119,6 +139,10 @@ export function primitivas(e: Elemento, bolha: Bolha, perfil: PerfilDoDesenho): 
             ancora,
             negrito: e.negrito,
             classe: 'impresso',
+            familia: familiaCss(e.familia ?? 'DejaVu Sans'),
+            italico: e.italico,
+            sublinhado: e.sublinhado,
+            cor: e.cor,
           }),
         ),
       );
@@ -130,6 +154,18 @@ export function primitivas(e: Elemento, bolha: Bolha, perfil: PerfilDoDesenho): 
     case 'Logo':
       p.retangulos.push(retangulo(e, 'logo'));
       p.textos.push(guia(e, NOME_DO_DONO[e.dono]));
+      break;
+    // Explícito: no padrão, a imagem viraria um grupo de bolhas vazio e sumiria da página.
+    case 'Imagem':
+      p.imagens.push({
+        x: e.x,
+        y: e.y,
+        largura: e.largura,
+        altura: e.altura,
+        imagemId: e.imagemId,
+        opacidade: e.opacidade,
+        proporcao: e.manterProporcao ? 'xMidYMid meet' : 'none',
+      });
       break;
     default: {
       const { raio, espessura } = bolha;

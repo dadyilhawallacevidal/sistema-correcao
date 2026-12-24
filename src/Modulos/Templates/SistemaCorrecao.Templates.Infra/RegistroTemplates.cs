@@ -12,6 +12,7 @@ using SistemaCorrecao.Templates.Application.Validators;
 using SistemaCorrecao.Templates.Contracts;
 using SistemaCorrecao.Templates.Domain;
 using SistemaCorrecao.Templates.Infra.Desenho;
+using SistemaCorrecao.Templates.Infra.Desenho.Recuperacao;
 using SistemaCorrecao.Templates.Infra.Motor;
 using SistemaCorrecao.Templates.Infra.Persistencia;
 
@@ -30,11 +31,22 @@ public static class RegistroTemplates
         services.AddScoped<ICalibracaoRepositorio, CalibracaoRepositorio>();
         services.AddScoped<IPosicaoRepositorio, PosicaoRepositorio>();
         services.AddScoped<IDesenhoLayoutRepositorio, DesenhoLayoutRepositorio>();
+        services.AddScoped<IImagemDeTemplateRepositorio, ImagemDeTemplateRepositorio>();
         services.AddSingleton<IDesenhistaDeMaster, DesenhistaDeMaster>();
         services.AddSingleton<IMotorDeDesenho, MotorDoDesenho>();
         services.AddScoped<ILogosDoCliente, LogosDoCliente>();
         services.AddSingleton<IMotorDeLayout, MotorDeLayout>();
         services.AddSingleton<IOrigemDosMasters, OrigemDosMasters>();
+        services.AddSingleton<ITratadorDeImagem, TratadorDeImagem>();
+
+        // Importação do cartão: uma com recuperação por vez no processo (semáforo singleton).
+        services.AddSingleton(new OpcoesDoOcr(
+            configuracao["Ocr:Executavel"] is { Length: > 0 } executavel ? executavel : null));
+        services.AddSingleton(PrazosDaImportacao.Padrao);
+        services.AddSingleton<SemaforoDeImportacao>();
+        services.AddSingleton<TravasPorTemplate>();
+        services.AddSingleton<IReconhecedorDeTexto, ReconhecedorTesseract>();
+        services.AddSingleton<IRecuperadorDeConteudo, RecuperadorDeConteudo>();
 
         services.AddScoped<AcessoTemplates>();
         services.AddScoped<ITemplateService, TemplateService>();
@@ -42,6 +54,8 @@ public static class RegistroTemplates
         services.AddScoped<ICalibracaoService, CalibracaoService>();
         services.AddScoped<IPosicaoService, PosicaoService>();
         services.AddScoped<IDesenhoService, DesenhoService>();
+        services.AddScoped<ImportacaoDeDesenho>();
+        services.AddScoped<IImagensDoDesenhoService, ImagensService>();
         services.AddScoped<ICargaInicialService, CargaInicialService>();
         services.AddScoped<IConsultaTemplates, ConsultaTemplates>();
         services.AdicionarJob<ExtrairLayoutParametros, ExtrairLayoutJob>(TipoJob.ExtrairLayout, Perfil.AdminCliente);
@@ -56,6 +70,7 @@ public static class RegistroTemplates
         services.AddSingleton<IValidator<SalvarDesenhoRequest>, SalvarDesenhoRequestValidator>();
         services.AddSingleton<IValidator<RenderizarDesenhoRequest>, RenderizarDesenhoRequestValidator>();
         services.AddSingleton<IValidator<ImportarDesenhoRequest>, ImportarDesenhoRequestValidator>();
+        services.AddSingleton<IValidator<ImportarDeArquivoRequest>, ImportarDeArquivoRequestValidator>();
 
         return services;
     }

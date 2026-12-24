@@ -1,7 +1,9 @@
 import { CdkDrag, CdkDragEnd, CdkDropList } from '@angular/cdk/drag-drop';
-import { Component, computed, inject, output } from '@angular/core';
+import { Component, computed, inject, output, signal } from '@angular/core';
+import { ImagemDoDesenho } from '../../../models/desenho.model';
 import { EditorDesenho } from '../../estado/editor-desenho';
 import { ItemDaPaleta, PALETA } from '../../utils/elementos';
+import { ImagensDoTemplateComponent } from '../imagens-do-template';
 
 export interface SolturaDaPaleta {
   item: ItemDaPaleta;
@@ -15,15 +17,17 @@ export interface SolturaDaPaleta {
  */
 @Component({
   selector: 'app-paleta-componentes',
-  imports: [CdkDrag, CdkDropList],
+  imports: [CdkDrag, CdkDropList, ImagensDoTemplateComponent],
   templateUrl: './paleta-componentes.component.html',
   styleUrl: './paleta-componentes.component.scss',
 })
 export class PaletaComponentesComponent {
   readonly soltar = output<SolturaDaPaleta>();
 
-  private readonly editor = inject(EditorDesenho);
+  protected readonly editor = inject(EditorDesenho);
   private arrastou = false;
+  /** A imagem precisa ser escolhida: o botão abre o painel em vez de inserir. */
+  protected readonly comImagens = signal(false);
 
   protected readonly grupos = computed(() => {
     const perfil = this.editor.perfil();
@@ -41,6 +45,10 @@ export class PaletaComponentesComponent {
       }),
     }));
   });
+
+  protected inserirImagem(imagem: ImagemDoDesenho): void {
+    this.editor.inserir({ chave: 'imagem', tipo: 'Imagem', rotulo: 'Imagem', imagem });
+  }
 
   protected clicar(item: ItemDaPaleta): void {
     // O fim de um arraste também dispara `click` no botão.

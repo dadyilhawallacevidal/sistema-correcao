@@ -186,3 +186,29 @@ Desvios aceitos no piloto, achados na revisão do backend.
 - **Sem FK: `cartao.leitura_atual_id`.** Fecharia um ciclo (`leitura.cartao_id` já aponta para o cartão). `resultado_pedido.aluno_id` também: 0 é o pedido do simulado inteiro.
 - **Escopo de unidade nas contagens.** `IConsultaLeitura.PendenciasAsync` e `CartoesLidosAsync` recebem a unidade de quem pede; nulo conta o simulado inteiro (é o que valem as transições de estado).
 - **Limite de envio de 200 MB (item 8).** O contrato, item 50, prevê 500 MB por lote; no piloto o limite é 200 MB (o nginx aceita 220 MB). 500 MB fica para a fase seguinte.
+
+## 11. Desenho v2: fontes, fundo, imagens e recuperação (feature 002)
+
+- **Fontes.** Lista fechada: DejaVu (Sans, Serif, Sans Mono) e Liberation (Sans, Serif, Mono), em
+  `ClientApp/src/assets/familias-de-fonte.json`, conferida contra o servidor por `FamiliasDeFonteTestes`. O editor
+  carrega os mesmos arquivos do desenhista por `GET /fontes/{arquivo}.ttf` (`FontesDoCartao`), com `@font-face` de
+  nome `SC <família>`. **Desvio consciente:** a rota fica fora de `/api/v1` e é anônima, porque o CSS não manda o
+  token; só serve os arquivos de fonte. O `proxy.conf.json` do ClientApp a repassa em desenvolvimento.
+- **OCR.** `tesseract` com o idioma `por`, instalado na imagem. `Ocr:Executavel` aponta outro binário; sem ele vale o
+  `PATH`. Sem o programa, a importação segue só com imagens e avisa `ocr-indisponivel`. O texto reconhecido não vai
+  para log.
+- **Imagens do template.** Tabela `template_imagem` (uma linha por `imagemId`), arquivo PNG no armazenamento.
+  Envio de PNG ou JPEG até 5 MB e 4000 px de lado; guardado com no máximo 2480 px; 20 por template; 30 megapixels
+  somados por documento. Quem grava imagem toma a trava do template (`TravasPorTemplate`), que só vale numa
+  instância da API.
+- **Portas** (`Application/Portas/Desenho.cs`): `IRecuperadorDeConteudo`, `IReconhecedorDeTexto` e
+  `ITratadorDeImagem`, além das três da 001.
+- **Importação.** Síncrona: 60 s no total, 50 s para a recuperação e 45 s para o OCR. Uma recuperação por vez no
+  servidor (503 `importacao-em-andamento`); estouro do total é 503 `importacao-expirou` e nada muda. Teto de 150
+  regiões, 200 componentes, 2000 caracteres por texto e 20.000 no documento.
+- **Conferência bloqueante.** Versão desenhada com fundo, marca d'água ou imagem é lida pelo motor antes de poder
+  publicar; bolha que não é detectada ou que parece marcada bloqueia (409 `conferencia-reprovada`).
+- **Limpeza branca.** O desenhista apaga o fundo e a marca d'água numa área em volta de cada bolha, antes de imprimir
+  os anéis.
+- **Fundo claro.** Cor de fundo precisa de luminância a partir de 0,85. Imagem preta com as opacidades padrão (fundo
+  0,3, marca d'água 0,15) é recusada como `fundo-escuro`: use imagens claras ou reduza a opacidade.

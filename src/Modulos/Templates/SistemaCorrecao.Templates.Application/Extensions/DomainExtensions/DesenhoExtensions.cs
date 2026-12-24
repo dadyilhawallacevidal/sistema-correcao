@@ -20,4 +20,19 @@ public static class DesenhoExtensions
             new PerfilDoDesenhoResponse(perfil.Flags, perfil.LetrasCodigo, perfil.PorLinha),
             new LogosDoDesenhoResponse(logos.Cliente is not null, logos.Empresa is not null),
             [.. problemas.Select(p => new ProblemaDoDesenhoResponse(p.Codigo, p.Mensagem, p.ElementoId))]);
+
+    public static ImagemDoDesenhoResponse ToResponse(this ImagemDeTemplate i, bool referenciada)
+        => new(i.ImagemId, i.Largura, i.Altura, i.Bytes, referenciada);
+
+    /// <summary>O resumo de uma importação; sem nada segmentado, só os avisos.</summary>
+    public static DesenhoResponse ComImportacao(
+        this DesenhoResponse resposta, ContagemRecuperada? contagem, IReadOnlyList<AvisoDeImportacao> avisos)
+        => resposta with
+        {
+            Recuperados = contagem is null or { Textos: 0, Imagens: 0, Linhas: 0, Retangulos: 0, Ignorados: 0 }
+                ? null
+                : new RecuperadosResponse(
+                    contagem.Textos, contagem.Imagens, contagem.Linhas, contagem.Retangulos, contagem.Ignorados),
+            Avisos = [.. avisos.Select(a => new AvisoDeImportacaoResponse(a.Codigo, a.Mensagem))],
+        };
 }

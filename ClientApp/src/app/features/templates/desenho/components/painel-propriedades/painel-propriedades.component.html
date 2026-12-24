@@ -16,6 +16,21 @@
     </app-aviso>
   }
   <app-dynamic-form [formulario]="formulario()" [campos]="formulario().campos" [colunas]="1" />
+  @if (cor(); as c) {
+    <label class="seletor-de-cor">
+      Escolher a cor
+      <input
+        type="color"
+        data-teste="cor"
+        [value]="c.valid ? c.value : '#000000'"
+        [disabled]="editor.somenteLeitura()"
+        (change)="escolherCor($event)"
+      />
+    </label>
+  }
+  @if (!elemento()) {
+    <app-propriedades-pagina />
+  }
   @if (quadro(); as q) {
     @for (item of q.itens.controls; track $index) {
       <fieldset>

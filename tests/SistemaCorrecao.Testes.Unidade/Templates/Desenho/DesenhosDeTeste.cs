@@ -58,5 +58,70 @@ internal static class DesenhosDeTeste
         return template;
     }
 
+    /// <summary>
+    /// Os três desenhos de referência (SC-004 e SC-005 da 002): só recursos da versão 1 do documento, para o master
+    /// gerado ser comparável, pixel a pixel, com o da 0.3.0.
+    /// </summary>
+    public static readonly string[] NomesDasReferencias =
+        ["referencia-basico", "referencia-grade-dupla", "referencia-flags-codigo"];
+
+    public static (DocumentoDesenho Documento, Template Template) Referencia(string nome) => nome switch
+    {
+        "referencia-basico" => (
+            Documento(
+                [
+                    .. Cabecalho(),
+                    .. Adornos(),
+                    new ElementoGradeDeQuestoes("g", 500, 1400, 2, 10, 1, 4, 90, 100, 900),
+                    Flags(x: 300, y: 900),
+                ]),
+            Template(20)),
+        "referencia-grade-dupla" => (
+            Documento(
+                [
+                    .. Cabecalho(),
+                    .. Adornos(),
+                    new ElementoCaixaDeTexto(
+                        "avisos", 800, 850, 1400, 150, 3, "Instruções: não rasure, não dobre e use caneta azul ou preta.",
+                        9, Negrito: true, Alinhamento: AlinhamentoDoTexto.Centro),
+                    new ElementoRetangulo("faixa", 800, 1010, 1400, 40, 2, PreenchimentoDoRetangulo.Cinza),
+                    new ElementoLogo("lg", 900, 1060, 200, 200, DonoDoLogo.Cliente),
+                    new ElementoGradeDeQuestoes(
+                        "g1", 380, 1400, 3, 20, 1, 5, 90, 90, 700, LetraNaBolha: true, CabecalhoDeLetras: true),
+                    Flags(x: 300, y: 900),
+                ]),
+            Template(60, 5)),
+        "referencia-flags-codigo" => (
+            Documento(
+                [
+                    .. Cabecalho(),
+                    .. Adornos(),
+                    new ElementoTexto(
+                        "rodape", 1400, 3000, 800, 80, "Código de deficiência", 8, Alinhamento: AlinhamentoDoTexto.Direita),
+                    new ElementoGradeDeQuestoes("g", 330, 1350, 4, 23, 1, 5, 70, 84, 520, Quantidade: 90),
+                    Flags(x: 300, y: 900),
+                    Codigo(x: 1400, y: 945),
+                ]),
+            Template(90, 5, codigo: 10)),
+        _ => throw new ArgumentOutOfRangeException(nameof(nome), nome, null),
+    };
+
+    private static ElementoDoDesenho[] Cabecalho() =>
+    [
+        new ElementoQr("qr", 200, 200, 540, 540),
+        new ElementoCampoAluno("nome", 800, 300, CampoDoCartao.Nome, 1450, 70, 11),
+        new ElementoCampoAluno("matricula", 800, 400, CampoDoCartao.Matricula, 700, 60, 11),
+        new ElementoCampoAluno("turma", 800, 490, CampoDoCartao.Turma, 900, 60, 11),
+        new ElementoCampoAluno("unidade", 800, 580, CampoDoCartao.Unidade, 1450, 60, 11),
+    ];
+
+    private static ElementoDoDesenho[] Adornos() =>
+    [
+        new ElementoTexto("titulo", 800, 130, 1450, 130, "AVALIAÇÃO DIAGNÓSTICA", 14, true, AlinhamentoDoTexto.Centro),
+        new ElementoLinha("linha", 200, 790, 2080, OrientacaoDaLinha.Horizontal, 5),
+        new ElementoRetangulo("moldura", 200, 1280, 2080, 2010, 4),
+        new ElementoTexto("instrucao", 1400, 1100, 850, 110, "Preencha todo o círculo.", 10),
+    ];
+
     private static string Rotulo(string nome) => char.ToUpperInvariant(nome[0]) + nome[1..];
 }

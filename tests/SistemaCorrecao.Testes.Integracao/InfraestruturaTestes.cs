@@ -17,7 +17,7 @@ public sealed class InfraestruturaTestes(ApiFixture api)
         var pronto = await api.Anonimo().Enviar("GET", "/health/ready").Json(200);
 
         Assert.Equal("Saudavel", vivo.Texto("status"));
-        Assert.Equal("0.3.0", vivo.Texto("versao"));
+        Assert.Equal("0.4.0", vivo.Texto("versao"));
         Assert.EndsWith("Z", vivo.Texto("horaServidor"), StringComparison.Ordinal);
         Assert.Equal("Saudavel", pronto.Texto("componentes.banco"));
         Assert.Equal("Saudavel", pronto.Texto("componentes.armazenamento"));

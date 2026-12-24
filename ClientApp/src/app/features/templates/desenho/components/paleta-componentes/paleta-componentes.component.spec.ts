@@ -25,6 +25,7 @@ describe('PaletaComponentesComponent', () => {
       'QR Code', 'Nome do aluno', 'Matrícula', 'Turma', 'Unidade',
       'Grade de questões', 'Quadro de flags', 'Código de deficiência',
       'Retângulo', 'Caixa de texto', 'Linha', 'Texto', 'Logo do cliente', 'Logo da empresa',
+      'Imagem…',
     ]);
     elemento<HTMLButtonElement>(fixture, 'button[data-item=qr]').click();
     botao(raiz, 'grade').click();

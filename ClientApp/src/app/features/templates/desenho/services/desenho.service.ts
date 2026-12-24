@@ -5,13 +5,15 @@ import { environment } from '@env/environment';
 import { DownloadService } from '@shared/services/download.service';
 import {
   DesenhoResponse,
+  ImagemDoDesenho,
+  ImportarDeArquivoRequest,
   ImportarDesenhoRequest,
   RenderizarDesenhoRequest,
   SalvarDesenhoRequest,
 } from '../../models/desenho.model';
 import { ExtrairLayoutAceito } from '../../models/templates.model';
 
-/** Os cinco endpoints de `contracts/api-desenho.md`. */
+/** Os endpoints de `contracts/api-desenho.md` e `api-desenho-v2.md`. */
 @Injectable({ providedIn: 'root' })
 export class DesenhoService {
   private readonly http = inject(HttpClient);
@@ -60,5 +62,38 @@ export class DesenhoService {
       pedido,
       { context },
     );
+  }
+
+  importarDeArquivo(
+    templateId: string,
+    pedido: ImportarDeArquivoRequest,
+    context?: HttpContext,
+  ): Observable<DesenhoResponse> {
+    return this.http.post<DesenhoResponse>(`${this.url(templateId)}/importar-de-arquivo`, pedido, {
+      context,
+    });
+  }
+
+  imagens(templateId: string): Observable<ImagemDoDesenho[]> {
+    return this.http.get<ImagemDoDesenho[]>(`${this.url(templateId)}/imagens`);
+  }
+
+  enviarImagem(
+    templateId: string,
+    arquivo: File,
+    context?: HttpContext,
+  ): Observable<ImagemDoDesenho> {
+    const corpo = new FormData();
+    corpo.append('arquivo', arquivo);
+    return this.http.post<ImagemDoDesenho>(`${this.url(templateId)}/imagens`, corpo, { context });
+  }
+
+  /** PNG guardado; vai por `HttpClient` (com o token), não por link direto. */
+  imagem(templateId: string, imagemId: string): Observable<Blob> {
+    return this.downloads.obter(`${this.url(templateId)}/imagens/${imagemId}`);
+  }
+
+  apagarImagem(templateId: string, imagemId: string, context?: HttpContext): Observable<void> {
+    return this.http.delete<void>(`${this.url(templateId)}/imagens/${imagemId}`, { context });
   }
 }

@@ -27,5 +27,10 @@ public sealed class RotasTemplates : CoberturaDeRotas
         "GET templates/{id}/desenho/previa",
         "POST templates/{id}/desenho/renderizar",
         "POST templates/{id}/desenho/importar-de/{origemTemplateId}",
+        "POST templates/{id}/desenho/importar-de-arquivo",
+        "GET templates/{id}/desenho/imagens",
+        "POST templates/{id}/desenho/imagens",
+        "GET templates/{id}/desenho/imagens/{imagemId:guid}",
+        "DELETE templates/{id}/desenho/imagens/{imagemId:guid}",
     ];
 }

@@ -3146,6 +3146,75 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                     b.ToTable("template_desenho", (string)null);
                 });
 
+            modelBuilder.Entity("SistemaCorrecao.Templates.Domain.ImagemDeTemplate", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Altura")
+                        .HasColumnType("integer")
+                        .HasColumnName("altura");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<long>("Bytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bytes");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<Guid>("ImagemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("imagem_id");
+
+                    b.Property<int>("Largura")
+                        .HasColumnType("integer")
+                        .HasColumnName("largura");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("public_id");
+
+                    b.Property<bool>("Recuperada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("recuperada");
+
+                    b.Property<long>("TemplateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("template_id");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_template_imagem");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_template_imagem_tenant_id_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_imagem_public_id");
+
+                    b.HasIndex("TemplateId", "ImagemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_imagem_template_id_imagem_id");
+
+                    b.HasIndex("TenantId", "TemplateId")
+                        .HasDatabaseName("ix_template_imagem_tenant_id_template_id");
+
+                    b.ToTable("template_imagem", (string)null);
+                });
+
             modelBuilder.Entity("SistemaCorrecao.Templates.Domain.PosicaoTemplate", b =>
                 {
                     b.Property<long>("Id")
@@ -4656,6 +4725,24 @@ namespace SistemaCorrecao.Infra.Dados.Migracoes
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_template_desenho_template_tenant_id_template_id");
+                });
+
+            modelBuilder.Entity("SistemaCorrecao.Templates.Domain.ImagemDeTemplate", b =>
+                {
+                    b.HasOne("SistemaCorrecao.Tenancy.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_imagem_cliente_tenant_id");
+
+                    b.HasOne("SistemaCorrecao.Templates.Domain.Template", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TemplateId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_imagem_template_tenant_id_template_id");
                 });
 
             modelBuilder.Entity("SistemaCorrecao.Templates.Domain.PosicaoTemplate", b =>

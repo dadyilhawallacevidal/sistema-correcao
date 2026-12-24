@@ -238,4 +238,21 @@ public sealed class ConversorDeLayoutTestes
         var distancia = Math.Sqrt(Math.Pow(esperada.X - obtida.X, 2) + Math.Pow(esperada.Y - obtida.Y, 2));
         Assert.True(distancia <= ConversorDeLayout.Tolerancia, $"{distancia:0.00} pontos em {esperada}");
     }
+
+    [Fact]
+    public void Converter_SemEstrutura_DeveOmitirMolduraELinhaEEmitirAVersao2()
+    {
+        var (original, _) = Geometria(EmbeddedLayoutRepository.Padrao.ListarChaves().Order(StringComparer.Ordinal).First(
+            c => RegrasTemplate.VersoesComPerfil.Contains(EmbeddedLayoutRepository.Padrao.Carregar(c).Versao)));
+
+        var sem = ConversorDeLayout.Converter(original, [], estrutura: false);
+
+        Assert.Equal(2, sem.VersaoEsquema);
+        Assert.DoesNotContain(sem.Elementos, e => e is ElementoLinha or ElementoRetangulo);
+        var estrutura = ConversorDeLayout.EstruturaDeAlinhamento(original, sem.Bolha.Raio);
+        // Os quadros têm listas, que o record compara por referência: compare o JSON.
+        Assert.Equal(
+            EsquemaDoDesenho.Serializar(ConversorDeLayout.Converter(original, [])),
+            EsquemaDoDesenho.Serializar(sem with { Elementos = [.. sem.Elementos, .. estrutura] }));
+    }
 }

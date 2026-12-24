@@ -23,3 +23,9 @@ legend {
   font-size: var(--fs-xs);
   color: var(--text-2);
 }
+.seletor-de-cor {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--fs-sm);
+}

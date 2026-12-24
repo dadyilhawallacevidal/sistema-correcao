@@ -19,5 +19,7 @@
   <ItemGroup>
     <!-- Geradores de PNG/JPEG compartilhados com os testes de unidade. -->
     <Compile Include="..\SistemaCorrecao.Testes.Unidade\Apoio\Imagens.cs" Link="Apoio\Imagens.cs" />
+    <!-- Os desenhos de referência (SC-006 da feature 002). -->
+    <Compile Include="..\SistemaCorrecao.Testes.Unidade\Templates\Desenho\DesenhosDeTeste.cs" Link="Apoio\DesenhosDeTeste.cs" />
   </ItemGroup>
 </Project>

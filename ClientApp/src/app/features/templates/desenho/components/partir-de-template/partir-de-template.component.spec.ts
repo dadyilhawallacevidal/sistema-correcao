@@ -16,6 +16,7 @@ import { IDS_PILOTO } from '../../../../../mock/piloto/base';
 import { DesenhoResponse } from '../../../models/desenho.model';
 import { TemplatesService } from '../../../services/templates.service';
 import { EditorDesenho, documentoVazio } from '../../estado/editor-desenho';
+import { DesenhoService } from '../../services/desenho.service';
 import { PALETA } from '../../utils/elementos';
 import { PartirDeTemplateComponent } from './partir-de-template.component';
 
@@ -47,6 +48,15 @@ describe('PartirDeTemplateComponent', () => {
     await atualizar(fixture);
     expect(importados[0]).toMatchObject({ revisao: 1, importado: true });
     expect(TestBed.inject(DialogoService).atual()).toBeNull();
+  });
+
+  it('asks to recover the content unless the box is cleared', async () => {
+    const importar = vi.spyOn(TestBed.inject(DesenhoService), 'importarDe');
+    const { fixture } = await montar();
+    elemento<HTMLInputElement>(fixture, '[data-teste=recuperar]').click();
+    elemento<HTMLButtonElement>(fixture, 'button[data-origem="34"]').click();
+    await atualizar(fixture);
+    expect(importar.mock.calls[0][2]).toEqual({ revisao: 0, recuperarConteudo: false });
   });
 
   it('confirms before replacing a drawing that has components', async () => {
@@ -85,5 +95,22 @@ describe('PartirDeTemplateComponent', () => {
     elemento<HTMLButtonElement>(fixture, 'button[data-origem="34"]').click();
     await atualizar(fixture);
     expect(textoDe(fixture)).toContain('alterado por outra pessoa');
+  });
+
+  it('explains a timeout of the import', async () => {
+    vi.spyOn(TestBed.inject(DesenhoService), 'importarDe').mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: { title: 'x', codigo: 'importacao-expirou' },
+          }),
+      ),
+    );
+    const { fixture, importados } = await montar();
+    elemento<HTMLButtonElement>(fixture, 'button[data-origem="34"]').click();
+    await atualizar(fixture);
+    expect(textoDe(fixture)).toContain('demorou demais e foi cancelada; nada mudou');
+    expect(importados).toEqual([]);
   });
 });

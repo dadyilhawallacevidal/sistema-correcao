@@ -25,10 +25,16 @@ public static class CodigosDeProblema
     public const string Agrupamento = "agrupamento";
     public const string CaractereCircular = "caractere-circular";
     public const string LogoIndisponivel = "logo-indisponivel";
+    public const string FundoEscuro = "fundo-escuro";
+    public const string ImagemAusente = "imagem-ausente";
+    public const string ImagensExcessivas = "imagens-excessivas";
 }
 
+/// <summary>Largura e altura, em pixels, de uma imagem do repositório do template.</summary>
+public sealed record DimensoesDeImagem(int Largura, int Altura);
+
 /// <summary>
-/// As regras de leitura sobre o desenho (contrato <c>desenho-v1</c>, "Regras"), menos <c>agrupamento</c> (motor) e
+/// As regras de leitura sobre o desenho (contratos <c>desenho-v1</c> e <c>desenho-v2</c>, "Regras"), menos <c>agrupamento</c> (motor) e
 /// <c>logo-indisponivel</c> (cadastro de logos), que vêm das portas.
 /// </summary>
 public static class ValidadorDeDesenho
@@ -44,7 +50,16 @@ public static class ValidadorDeDesenho
     /// </summary>
     public const int BolhasParaConferirGeometria = 6000;
 
+    /// <summary>Percentil 5 do cinza da camada de fundo abaixo disto (0,60): as marcas deixam de se distinguir.</summary>
+    public const int CinzaMinimoDoFundo = 153;
+
+    /// <summary>Soma dos pixels das imagens distintas de um documento.</summary>
+    public const long PixelsDasImagensMaximo = 30_000_000;
+
     private const string CaracteresCirculares = "●○◯⚪⚫◉◎◍⊙⦿⭕❍";
+
+    /// <summary>Caracteres em forma de círculo, que a leitura confunde com bolha.</summary>
+    public static bool TemCaractereCircular(string texto) => texto.AsSpan().IndexOfAny(CaracteresCirculares) >= 0;
 
     private sealed record Bolha(string ElementoId, double X, double Y, bool Flag);
 
@@ -56,13 +71,17 @@ public static class ValidadorDeDesenho
         DocumentoDesenho documento,
         Template template,
         PerfilDeVersao perfil,
-        IReadOnlyDictionary<string, IReadOnlyList<Area>> caixasDeTexto)
+        IReadOnlyDictionary<string, IReadOnlyList<Area>> caixasDeTexto,
+        IReadOnlyDictionary<Guid, DimensoesDeImagem>? imagens = null,
+        int? percentilDoFundo = null)
     {
         List<ProblemaDeDesenho> problemas = [];
         var grades = documento.Elementos.OfType<ElementoGradeDeQuestoes>().ToList();
         Componentes(documento, grades, problemas);
         Quantidades(documento, grades, template, perfil, problemas);
         Caracteres(documento, problemas);
+        Fundo(documento, percentilDoFundo, problemas);
+        Imagens(documento, imagens, problemas);
         if (BolhasDasGrades(documento) <= BolhasParaConferirGeometria)
         {
             Geometria(documento, perfil, caixasDeTexto, problemas);
@@ -189,13 +208,64 @@ public static class ValidadorDeDesenho
                 ElementoQuadroDeFlags q => q.Itens.Select(i => i.Rotulo),
                 _ => [],
             };
-            if (textos.Any(t => t.AsSpan().IndexOfAny(CaracteresCirculares) >= 0))
+            if (textos.Any(TemCaractereCircular))
             {
                 problemas.Add(new ProblemaDeDesenho(
                     CodigosDeProblema.CaractereCircular,
                     "O texto tem um caractere em forma de círculo, que a leitura confunde com bolha.",
                     elemento.Id));
             }
+        }
+    }
+
+    private static void Fundo(DocumentoDesenho documento, int? percentilDoFundo, List<ProblemaDeDesenho> problemas)
+    {
+        var escuro = documento.Pagina.Fundo is { Tipo: TipoDeFundo.Cor, Cor: { } cor }
+            && CorDoDesenho.Luminancia(cor) < CorDoDesenho.LuminanciaMinimaDoFundo;
+        if (escuro || percentilDoFundo < CinzaMinimoDoFundo)
+        {
+            problemas.Add(new ProblemaDeDesenho(
+                CodigosDeProblema.FundoEscuro,
+                "O fundo (com a marca d'água) é escuro demais para a leitura: use cores claras ou menos opacidade."));
+        }
+    }
+
+    /// <summary>Referência sem imagem no template (nulo = nenhuma existe) e o teto de pixels das distintas.</summary>
+    private static void Imagens(
+        DocumentoDesenho documento, IReadOnlyDictionary<Guid, DimensoesDeImagem>? imagens, List<ProblemaDeDesenho> problemas)
+    {
+        var referencias = documento.ImagensReferenciadas();
+        if (referencias.Count == 0)
+        {
+            return;
+        }
+
+        bool Ausente(Guid id) => imagens is null || !imagens.ContainsKey(id);
+        void Faltando(string onde, string? elementoId = null)
+            => problemas.Add(new ProblemaDeDesenho(
+                CodigosDeProblema.ImagemAusente, $"A imagem {onde} não está mais no template.", elementoId));
+
+        if (documento.Pagina.Fundo is { Tipo: TipoDeFundo.Imagem, ImagemId: { } fundo } && Ausente(fundo))
+        {
+            Faltando("de fundo");
+        }
+
+        if (documento.Pagina.MarcaDagua is { } marca && Ausente(marca.ImagemId))
+        {
+            Faltando("da marca d'água");
+        }
+
+        foreach (var elemento in documento.Elementos.OfType<ElementoImagem>().Where(e => Ausente(e.ImagemId)))
+        {
+            Faltando("do componente", elemento.Id);
+        }
+
+        var pixels = referencias.Where(id => !Ausente(id)).Sum(id => (long)imagens![id].Largura * imagens[id].Altura);
+        if (pixels > PixelsDasImagensMaximo)
+        {
+            problemas.Add(new ProblemaDeDesenho(
+                CodigosDeProblema.ImagensExcessivas,
+                "As imagens do cartão somam mais de 30 megapixels: use imagens menores."));
         }
     }
 
@@ -307,6 +377,7 @@ public static class ValidadorDeDesenho
                 ElementoLinha c => new TintaDoElemento(e.Id, new Caixa(c.X, c.Y, c.Largura, c.Altura)),
                 ElementoTexto c => new TintaDoElemento(e.Id, new Caixa(c.X, c.Y, c.Largura, c.Altura)),
                 ElementoLogo c => new TintaDoElemento(e.Id, new Caixa(c.X, c.Y, c.Largura, c.Altura)),
+                ElementoImagem c => new TintaDoElemento(e.Id, new Caixa(c.X, c.Y, c.Largura, c.Altura)),
                 ElementoCampoAluno c => new TintaDoElemento(e.Id, new Caixa(c.X, c.Y, c.Largura, c.Altura)),
                 _ => (TintaDoElemento?)null,
             })

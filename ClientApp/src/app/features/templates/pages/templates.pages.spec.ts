@@ -191,6 +191,22 @@ describe('templates pages', () => {
     expect(botao(tela, 'Publicar').disabled).toBe(false);
   });
 
+  it('offers "Editar no sistema" only for a published file card out of use', async () => {
+    await entrar(GESTOR);
+    const templates = TestBed.inject(TemplatesService);
+    await firstValueFrom(templates.cargaInicial({}));
+    const todos = await firstValueFrom(templates.listarTodos({ tipo: 'Prova' }));
+    const abrir = async (templateId: string) => {
+      const fixture = await renderizar(TemplateDetalheComponent, { id: templateId });
+      await atualizar(fixture);
+      return fixture;
+    };
+    const livre = await abrir(todos.find((t) => t.codigoQr === 33)!.id);
+    expect(botao(livre.nativeElement, 'Editar no sistema')).toBeTruthy();
+    const emUso = await abrir(id);
+    expect(textoDe(emUso)).not.toContain('Editar no sistema');
+  });
+
   it('keeps the upload screen for a template that receives the master by file', async () => {
     await entrar(GESTOR);
     const fixture = await renderizar(TemplateDetalheComponent, { id });
@@ -224,7 +240,7 @@ describe('templates pages', () => {
     await atualizar(fixture);
     const tela = fixture.nativeElement as HTMLElement;
     expect(textoDe(fixture)).toContain('Esta versão não pode ser publicada');
-    expect(textoDe(fixture)).toContain('pouca estrutura para o alinhamento');
+    expect(textoDe(fixture)).toContain('o alinhamento da leitura é fraco');
     expect(botao(tela, 'Publicar').disabled).toBe(true);
     await expect(firstValueFrom(service.publicarLayout(criado.id, 1))).rejects.toMatchObject({
       status: 409,

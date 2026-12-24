@@ -58,6 +58,13 @@ public static class DesenhoLayoutFactory
     public static DesenhoLayout Create(long templateId) => new(templateId);
 }
 
+public static class ImagemDeTemplateFactory
+{
+    public static ImagemDeTemplate Create(
+        long templateId, Guid imagemId, ImagemDoDesenho imagem, bool recuperada = false)
+        => new(templateId, imagemId, imagem.Largura, imagem.Altura, imagem.Conteudo.Length, recuperada);
+}
+
 public static class CalibracaoTemplateFactory
 {
     public static CalibracaoTemplate Create(long templateId, int versao, ValoresCalibracao valores)

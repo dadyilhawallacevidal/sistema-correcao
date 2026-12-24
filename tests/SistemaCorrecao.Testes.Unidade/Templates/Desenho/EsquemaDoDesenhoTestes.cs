@@ -123,7 +123,9 @@ public sealed class EsquemaDoDesenhoTestes
     }
 
     [Theory]
-    [InlineData("versaoEsquema", "2", "documento.versaoEsquema")]
+    [InlineData("versaoEsquema", "3", "documento.versaoEsquema")]
+    [InlineData("versaoEsquema", "0", "documento.versaoEsquema")]
+    [InlineData("versaoEsquema", "null", "documento.versaoEsquema")]
     [InlineData("pagina", """{ "largura": 2000, "altura": 3508 }""", "documento.pagina.largura")]
     [InlineData("bolha", """{ "raio": 45 }""", "documento.bolha.raio")]
     [InlineData("bolha", """{ "raio": 13 }""", "documento.bolha.raio")]
@@ -232,4 +234,235 @@ public sealed class EsquemaDoDesenhoTestes
         string[] esperado = aceito ? [] : ["documento.elementos[0].texto"];
         Assert.Equal(esperado, resultado.Erros.Keys);
     }
+
+    private const string IdDaImagem = "7b1c9c0e-0000-4000-8000-000000000001";
+
+    private static string Documento2(string pagina = "", string elementos = "")
+        => $$"""
+            { "versaoEsquema": 2, "pagina": { "largura": 2480, "altura": 3508 {{pagina}} }, "elementos": [ {{elementos}} ] }
+            """;
+
+    private static string Texto2(string extra = "")
+        => $$"""{ "id": "t", "tipo": "Texto", "x": 1, "y": 1, "largura": 500, "altura": 100, "texto": "a", "tamanhoFonte": 10 {{extra}} }""";
+
+    private static DocumentoDesenho Lido(string json)
+    {
+        var resultado = EsquemaDoDesenho.Ler(Json(json));
+        Assert.Empty(resultado.Erros);
+        return resultado.Documento!;
+    }
+
+    private static void Erro2(string json, string caminho)
+    {
+        var resultado = EsquemaDoDesenho.Ler(Json(json));
+        Assert.Null(resultado.Documento);
+        Assert.Contains(caminho, resultado.Erros.Keys);
+    }
+
+    [Fact]
+    public void Ler_DocumentoNaVersao1_DevePromoverParaA2ComOsPadroes()
+    {
+        var documento = Lido(Exemplo);
+
+        Assert.Equal(2, documento.VersaoEsquema);
+        Assert.Null(documento.Pagina.Fundo);
+        Assert.Null(documento.Pagina.MarcaDagua);
+        var texto = Assert.IsType<ElementoTexto>(Lido(
+            """{ "versaoEsquema": 1, "pagina": { "largura": 2480, "altura": 3508 }, "elementos": [ """ + Texto2() + "] }")
+            .Elementos[0]);
+        Assert.Equal(("DejaVu Sans", false, false, "#000000"), (texto.Familia, texto.Italico, texto.Sublinhado, texto.Cor));
+        Assert.Contains("\"versaoEsquema\":2", EsquemaDoDesenho.Serializar(documento));
+    }
+
+    [Fact]
+    public void Ler_CamposDaVersao2NumDocumento1_DeveHonraLos()
+    {
+        var documento = Lido("""{ "versaoEsquema": 1, "pagina": { "largura": 2480, "altura": 3508 }, "elementos": [ """
+            + Texto2(""", "familia": "Liberation Mono", "italico": true, "sublinhado": true, "cor": "#AABBCC" """) + "] }");
+
+        var texto = Assert.IsType<ElementoTexto>(documento.Elementos[0]);
+        Assert.Equal(("Liberation Mono", true, true, "#aabbcc"), (texto.Familia, texto.Italico, texto.Sublinhado, texto.Cor));
+    }
+
+    [Fact]
+    public void Desserializar_JsonGravadoNaVersao1_DevePromover()
+    {
+        var documento = EsquemaDoDesenho.Desserializar(
+            """{ "versaoEsquema": 1, "pagina": { "largura": 2480, "altura": 3508 }, "elementos": [ """ + Texto2() + "] }");
+
+        Assert.Equal(2, documento.VersaoEsquema);
+        Assert.Equal("DejaVu Sans", Assert.IsType<ElementoTexto>(documento.Elementos[0]).Familia);
+    }
+
+    [Theory]
+    [InlineData("""{ "tipo": "cor", "cor": "#FFF8E0", "opacidade": 0.4, "imagemId": "7b1c9c0e-0000-4000-8000-000000000001" }""",
+        TipoDeFundo.Cor, "#fff8e0", null, null)]
+    [InlineData("""{ "tipo": "imagem", "imagemId": "7b1c9c0e-0000-4000-8000-000000000001", "cor": "#000000" }""",
+        TipoDeFundo.Imagem, null, IdDaImagem, 0.3)]
+    [InlineData("""{ "tipo": "imagem", "imagemId": "7b1c9c0e-0000-4000-8000-000000000001", "opacidade": 0 }""",
+        TipoDeFundo.Imagem, null, IdDaImagem, 0.0)]
+    [InlineData("""{ "tipo": "cor", "cor": "#ffffff", "imagemId": "", "opacidade": "x" }""",
+        TipoDeFundo.Cor, "#ffffff", null, null)]
+    [InlineData("""{ "tipo": "imagem", "imagemId": "7b1c9c0e-0000-4000-8000-000000000001", "cor": 3 }""",
+        TipoDeFundo.Imagem, null, IdDaImagem, 0.3)]
+    public void Ler_Fundo_DeveNormalizarSoOsCamposDoTipo(
+        string fundo, TipoDeFundo tipo, string? cor, string? imagemId, double? opacidade)
+    {
+        var lido = Lido(Documento2(""", "fundo": """ + fundo)).Pagina.Fundo!;
+
+        Assert.Equal(new FundoDaPagina(tipo, cor, imagemId is null ? null : Guid.Parse(imagemId), opacidade), lido);
+    }
+
+    [Theory]
+    [InlineData("""{ "tipo": "nenhum", "cor": "#000000" }""")]
+    [InlineData("""{ "tipo": "nenhum", "imagemId": "", "opacidade": null }""")]
+    [InlineData("null")]
+    public void Ler_SemFundo_NaoGravaFundo(string fundo)
+    {
+        var documento = Lido(Documento2(""", "fundo": """ + fundo));
+
+        Assert.Null(documento.Pagina.Fundo);
+        Assert.DoesNotContain("fundo", EsquemaDoDesenho.Serializar(documento));
+    }
+
+    [Theory]
+    [InlineData("{}", "documento.pagina.fundo.tipo")]
+    [InlineData("""{ "tipo": "gradiente" }""", "documento.pagina.fundo.tipo")]
+    [InlineData("""{ "tipo": "cor" }""", "documento.pagina.fundo.cor")]
+    [InlineData("""{ "tipo": "cor", "cor": "#fff" }""", "documento.pagina.fundo.cor")]
+    [InlineData("""{ "tipo": "cor", "cor": "#ffffff\n" }""", "documento.pagina.fundo.cor")]
+    [InlineData("""{ "tipo": "imagem" }""", "documento.pagina.fundo.imagemId")]
+    [InlineData("""{ "tipo": "imagem", "imagemId": "abc" }""", "documento.pagina.fundo.imagemId")]
+    [InlineData("""{ "tipo": "imagem", "imagemId": "7b1c9c0e-0000-4000-8000-000000000001", "opacidade": 0.51 }""",
+        "documento.pagina.fundo.opacidade")]
+    [InlineData("""{ "tipo": "imagem", "imagemId": "7b1c9c0e-0000-4000-8000-000000000001", "opacidade": 0.125 }""",
+        "documento.pagina.fundo.opacidade")]
+    [InlineData("""{ "tipo": "imagem", "imagemId": "7b1c9c0e-0000-4000-8000-000000000001", "opacidade": "0.2" }""",
+        "documento.pagina.fundo.opacidade")]
+    [InlineData("3", "documento.pagina.fundo")]
+    public void Ler_FundoForaDoEsquema_DeveRecusarPeloCaminho(string fundo, string caminho)
+        => Erro2(Documento2(""", "fundo": """ + fundo), caminho);
+
+    [Fact]
+    public void Ler_MarcaDagua_DeveAplicarOsPadroes()
+    {
+        var documento = Lido(Documento2($$""", "marcaDagua": { "imagemId": "{{IdDaImagem}}" }"""));
+
+        Assert.Equal(new MarcaDagua(Guid.Parse(IdDaImagem), 0.15, 50, 0, null), documento.Pagina.MarcaDagua);
+    }
+
+    [Theory]
+    [InlineData("{}", "imagemId")]
+    [InlineData("\"opacidade\": 0.04", "opacidade")]
+    [InlineData("\"opacidade\": 0.6", "opacidade")]
+    [InlineData("\"escala\": 9", "escala")]
+    [InlineData("\"escala\": 101", "escala")]
+    [InlineData("\"escala\": 50.5", "escala")]
+    [InlineData("\"rotacao\": -91", "rotacao")]
+    [InlineData("\"rotacao\": 91", "rotacao")]
+    [InlineData("\"centro\": { \"x\": 2481, \"y\": 0 }", "centro.x")]
+    [InlineData("\"centro\": { \"x\": 0 }", "centro.y")]
+    [InlineData("\"centro\": 1", "centro")]
+    public void Ler_MarcaDaguaForaDoEsquema_DeveRecusarPeloCaminho(string campo, string caminho)
+    {
+        var corpo = campo == "{}" ? campo : $$"""{ "imagemId": "{{IdDaImagem}}", {{campo}} }""";
+
+        Erro2(Documento2(""", "marcaDagua": """ + corpo), $"documento.pagina.marcaDagua.{caminho}");
+    }
+
+    [Theory]
+    [InlineData("\"familia\": \"Arial\"", "familia")]
+    [InlineData("\"familia\": null", "familia")]
+    [InlineData("\"italico\": 1", "italico")]
+    [InlineData("\"sublinhado\": \"sim\"", "sublinhado")]
+    [InlineData("\"cor\": \"#12345\"", "cor")]
+    [InlineData("\"cor\": \"vermelho\"", "cor")]
+    public void Ler_EstiloDeTextoForaDoEsquema_DeveRecusarPeloCaminho(string extra, string campo)
+    {
+        Erro2(Documento2(elementos: Texto2(", " + extra)), $"documento.elementos[0].{campo}");
+        Erro2(
+            Documento2(elementos: Texto2(", " + extra).Replace("\"Texto\"", "\"CaixaDeTexto\", \"espessura\": 1")),
+            $"documento.elementos[0].{campo}");
+    }
+
+    private static string Imagem(string extra = "", string id = IdDaImagem)
+        => $$"""{ "id": "img1", "tipo": "Imagem", "x": 200, "y": 120, "largura": 400, "altura": 200, "imagemId": "{{id}}" {{extra}} }""";
+
+    [Fact]
+    public void Ler_Imagem_DeveAplicarOsPadroesEVoltarIgual()
+    {
+        var documento = Lido(Documento2(elementos: Imagem()));
+
+        Assert.Equal(
+            new ElementoImagem("img1", 200, 120, 400, 200, Guid.Parse(IdDaImagem), 1, true), documento.Elementos[0]);
+        var json = EsquemaDoDesenho.Serializar(documento);
+        Assert.Contains("\"tipo\":\"Imagem\"", json);
+        Assert.Equal(documento.Elementos[0], EsquemaDoDesenho.Desserializar(json).Elementos[0]);
+    }
+
+    [Theory]
+    [InlineData("\"opacidade\": 0.04", "opacidade")]
+    [InlineData("\"opacidade\": 1.01", "opacidade")]
+    [InlineData("\"manterProporcao\": 0", "manterProporcao")]
+    [InlineData("\"largura\": 0", "largura")]
+    public void Ler_ImagemForaDoEsquema_DeveRecusarPeloCaminho(string extra, string campo)
+    {
+        // A chave repetida é barrada pelo leitor de JSON; troque o valor em vez de acrescentar.
+        var json = JsonNode.Parse(Imagem())!.AsObject();
+        var novo = JsonNode.Parse("{" + extra + "}")!.AsObject();
+        foreach (var (chave, valor) in novo)
+        {
+            json[chave] = valor!.DeepClone();
+        }
+
+        Erro2(Documento2(elementos: json.ToJsonString()), $"documento.elementos[0].{campo}");
+    }
+
+    [Fact]
+    public void Ler_ImagemSemImagemId_DeveRecusar()
+        => Erro2(
+            Documento2(elementos: """{ "id": "i", "tipo": "Imagem", "x": 1, "y": 1, "largura": 1, "altura": 1 }"""),
+            "documento.elementos[0].imagemId");
+
+    [Fact]
+    public void ImagensReferenciadas_DeveReunirFundoMarcaEComponentesSemRepetir()
+    {
+        var outra = "7b1c9c0e-0000-4000-8000-000000000002";
+        var documento = Lido(Documento2(
+            $$""", "fundo": { "tipo": "imagem", "imagemId": "{{IdDaImagem}}" }, "marcaDagua": { "imagemId": "{{outra}}" }""",
+            Imagem() + "," + Imagem(id: outra).Replace("img1", "img2")));
+
+        Assert.Equal([Guid.Parse(IdDaImagem), Guid.Parse(outra)], documento.ImagensReferenciadas());
+        Assert.True(documento.ExigeConferenciaBloqueante());
+        Assert.True(documento.UsaCor());
+    }
+
+    [Theory]
+    [InlineData("#000000", false)]
+    [InlineData("#808080", false)]
+    [InlineData("#800000", true)]
+    public void UsaCor_TextoColorido_DeveValerSoForaDoCinza(string cor, bool esperado)
+    {
+        var documento = Lido(Documento2(elementos: Texto2($$""", "cor": "{{cor}}" """)));
+
+        Assert.Equal(esperado, documento.UsaCor());
+        Assert.False(documento.ExigeConferenciaBloqueante());
+    }
+
+    [Fact]
+    public void ExigeConferenciaBloqueante_SemFundoMarcaNemImagem_DeveSerFalso()
+    {
+        var documento = DesenhosDeTeste.Padrao();
+
+        Assert.False(documento.ExigeConferenciaBloqueante());
+        Assert.False(documento.UsaCor());
+        Assert.True((documento with { Pagina = documento.Pagina with { Fundo = new(TipoDeFundo.Cor, "#ffffff") } }).UsaCor());
+    }
+
+    [Theory]
+    [InlineData("#ffffff", 1.0)]
+    [InlineData("#000000", 0.0)]
+    [InlineData("#ff0000", 0.2126)]
+    public void Luminancia_DeveSeguirAWcag(string cor, double esperada)
+        => Assert.Equal(esperada, CorDoDesenho.Luminancia(cor), 4);
 }
