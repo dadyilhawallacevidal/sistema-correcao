@@ -277,7 +277,11 @@ public static class ConversorDeLayout
         ElementoGradeDeQuestoes grade, int raio, IReadOnlyList<(double X, double Y)> bolhas, Area qr)
         => GeometriaDoDesenho.BolhasDaGrade(grade)
             .Where(b => b.Alternativa == 0)
-            .Any(b => Invade(CaixasDeTinta.Numero(b.X, b.Y, raio), raio, bolhas, qr))
+            .Any(b => Invade(
+                CaixasDeTinta.Numero(b.X, b.Y, raio), raio,
+                // A bolha do próprio número pode estar um ponto aquém da reconstruída: a distância a ela é a do
+                // desenho, e medi-la na original desligaria a numeração da grade inteira.
+                [.. bolhas.Where(o => Distancia(b.X, b.Y, o.X, o.Y) > Tolerancia)], qr))
             ? grade with { Numeracao = false }
             : grade;
 

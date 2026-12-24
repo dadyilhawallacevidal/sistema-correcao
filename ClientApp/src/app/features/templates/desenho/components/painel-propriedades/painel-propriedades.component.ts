@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
 import { AvisoComponent } from '@shared/components/aviso';
 import { DynamicFormComponent } from '@shared/components/dynamic-form';
 import { EditorDesenho } from '../../estado/editor-desenho';
@@ -61,12 +61,21 @@ export class PainelPropriedadesComponent {
     else this.editor.atualizarBolha(form.alteracoes());
   }
 
-  /** Controle de cor do texto selecionado, para o seletor do navegador. */
-  protected readonly cor = computed(() => this.formulario().controls['cor'] ?? null);
+  /** Os controles de cor do formulário, cada um com o seu seletor do navegador. */
+  protected readonly cores = computed(() => {
+    const form = this.formulario();
+    return form.campos
+      .filter((c) => c.nome.startsWith('cor'))
+      .map((c) => ({
+        nome: c.nome,
+        rotulo: c.rotulo.replace(' (#rrggbb)', ''),
+        controle: form.controls[c.nome],
+      }));
+  });
 
   /** O `change` sobe até o `section`, que aplica. */
-  protected escolherCor(evento: Event): void {
-    this.cor()?.setValue((evento.target as HTMLInputElement).value);
+  protected escolherCor(controle: AbstractControl, evento: Event): void {
+    controle.setValue((evento.target as HTMLInputElement).value);
   }
 
   protected incluirItem(): void {

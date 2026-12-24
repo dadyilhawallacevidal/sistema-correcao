@@ -485,6 +485,18 @@ function recuperar(documento: DocumentoDesenho): Convertido {
   };
 }
 
+/** O cartão impresso fictício: bolhas azuis com a letra e a numeração sobre cinza. */
+function comAparenciaDoImpresso(documento: DocumentoDesenho): DocumentoDesenho {
+  const corBolha = '#1f4e9c';
+  const elementos = documento.elementos.map((e): Elemento => {
+    if (e.tipo === 'GradeDeQuestoes') {
+      return { ...e, letraNaBolha: true, fundoNumeracao: 'cinza', corBolha };
+    }
+    return e.tipo === 'QuadroDeFlags' || e.tipo === 'CodigoDeficiencia' ? { ...e, corBolha } : e;
+  });
+  return { ...documento, elementos };
+}
+
 /** Geometria do layout publicado e, se pedido e houver master, o conteúdo. */
 function converterComConteudo(
   origem: TemplateMock,
@@ -492,9 +504,25 @@ function converterComConteudo(
   recuperarConteudo: boolean,
 ): Convertido {
   const geometria = converter(origem, layout);
+  // Versão sem hash (carga inicial): o servidor confere o master pelas bolhas; aqui ele sempre confere.
+  if (recuperarConteudo && origem.temMaster && layout.semHashDoMaster) {
+    const recuperado = recuperar(comAparenciaDoImpresso(geometria));
+    return {
+      ...recuperado,
+      avisos: [
+        {
+          codigo: 'master-conferido',
+          mensagem: 'O master atual foi conferido pelas bolhas do layout.',
+        },
+        ...recuperado.avisos,
+      ],
+    };
+  }
   // Master trocado depois da versão: o conteúdo dele não é o deste layout.
   const trocado = recuperarConteudo && !!layout.masterTrocado;
-  if (recuperarConteudo && origem.temMaster && !trocado) return recuperar(geometria);
+  if (recuperarConteudo && origem.temMaster && !trocado) {
+    return recuperar(comAparenciaDoImpresso(geometria));
+  }
   return {
     documento: comEstrutura(geometria),
     recortes: [],
@@ -503,7 +531,8 @@ function converterComConteudo(
       ? [
           {
             codigo: 'master-diferente',
-            mensagem: 'O master mudou depois da versão: veio só a geometria.',
+            mensagem:
+              'O master atual não corresponde a esta versão. Extraia e publique uma versão a partir do master atual para recuperar o conteúdo.',
           },
         ]
       : recuperarConteudo

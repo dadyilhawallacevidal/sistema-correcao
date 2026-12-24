@@ -444,6 +444,16 @@ describe('drawing mock', () => {
     expect(r.avisos?.map((a) => a.codigo)).toEqual(['master-diferente']);
   });
 
+  it('recovers the content when the master arrived after the initial load', async () => {
+    await firstValueFrom(templates.cargaInicial({}));
+    const todos = await firstValueFrom(templates.listarTodos({ tipo: 'Prova' }));
+    const t = todos.find((x) => x.codigoQr === 37)!.id;
+    await lastValueFrom(templates.enviarMaster(t, pngFalso(2480, 3508)));
+    const r = await firstValueFrom(desenhos.importarDeArquivo(t, { revisao: 0 }));
+    expect(r.avisos?.map((a) => a.codigo)).toEqual(['master-conferido']);
+    expect(r.recuperados).not.toBeNull();
+  });
+
   it('brings only the geometry when asked and refuses templates in use', async () => {
     const t = await deArquivo();
     const r = await firstValueFrom(

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.1 (2026-12-23)
+
+### Adicionado
+
+- A grade de questões tem fundo cinza atrás dos números, cor das bolhas e cor dos números; flags e código de
+  deficiência têm cor das bolhas. Cor clara demais é recusada (`cor-bolha-clara`).
+- "Editar no sistema" e "Partir de um template existente" recuperam do master a letra dentro da bolha, o fundo da
+  numeração e as cores.
+
+### Corrigido
+
+- "Editar no sistema" e "Partir de um template existente" voltam a recuperar o conteúdo quando o master foi enviado
+  depois da versão (carga inicial) ou reenviado: o master é conferido pelas bolhas do layout (`master-conferido`).
+  Só um master de outro cartão fica com `master-diferente`, agora com a orientação do que fazer.
+- A grade não perde mais a numeração (nem o fundo cinza) quando a bolha A de um trecho do layout está um ponto fora
+  do passo, como na última coluna de um cartão de 40 questões com alternativas diferentes.
+
 ## 0.4.0 (2026-12-23)
 
 Estilo de texto, fundo, marca d'água e recuperação do master (`specs/002-editor-estilo-fundo-importacao`).

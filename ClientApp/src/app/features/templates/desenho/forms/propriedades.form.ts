@@ -32,6 +32,8 @@ export interface Definicao {
   limites?: readonly [number, number?];
   opcoes?: Opcao[];
   opcional?: boolean;
+  /** Campo que o documento pode omitir: o valor mostrado, e que não é gravado se não mudar. */
+  padrao?: Valor;
   ajuda?: string;
   maximoDeCaracteres?: number;
 }
@@ -74,6 +76,14 @@ const numero = (nome: string, rotulo: string, limites: readonly [number, number?
   limites,
 });
 const logico = (nome: string, rotulo: string): Definicao => ({ nome, rotulo, tipo: 'logico' });
+const cor = (nome: string, rotulo: string, ajuda?: string): Definicao => ({
+  ajuda,
+  nome,
+  rotulo: `${rotulo} (#rrggbb)`,
+  tipo: 'cor',
+  padrao: '#000000',
+});
+const AJUDA_DA_COR_DA_BOLHA = 'Use uma cor escura: o leitor não enxerga anel claro.';
 const escolha = (nome: string, rotulo: string, opcoes: Opcao[]): Definicao => ({
   nome,
   rotulo,
@@ -105,7 +115,7 @@ export class PropriedadesForm extends FormGroup<Record<string, AbstractControl>>
     super(
       Object.fromEntries(
         definicoes.map((d) => {
-          const bruto = valores[d.nome];
+          const bruto = valores[d.nome] ?? d.padrao;
           const valor =
             typeof bruto === 'number' && d.tipo === 'medida'
               ? pontosParaMm(bruto)
@@ -145,6 +155,7 @@ export class PropriedadesForm extends FormGroup<Record<string, AbstractControl>>
       this.definicoes.map((d) => {
         const valor = this.controls[d.nome].value as Valor;
         const original = this.originais[d.nome];
+        if (original === undefined && valor === d.padrao) return [d.nome, undefined];
         if (d.tipo === 'medida' && typeof valor === 'number') {
           const igual = typeof original === 'number' && pontosParaMm(original) === valor;
           return [d.nome, igual ? original : mmParaPontos(valor)];
@@ -178,6 +189,14 @@ export class GradeForm extends PropriedadesForm {
     super(definicoes, valores);
     this.addValidators(totalNaFaixa);
     this.updateValueAndValidity();
+  }
+
+  /** A caixa de seleção vale o campo `fundoNumeracao` do documento. */
+  override alteracoes(): Record<string, unknown> {
+    const { fundoCinza, ...resto } = super.alteracoes();
+    const atual = this.originais['fundoNumeracao'];
+    const fundo = fundoCinza ? 'cinza' : atual === undefined ? undefined : 'nenhum';
+    return { ...resto, fundoNumeracao: fundo };
   }
 
   /** Mudaram as colunas ou as questões por coluna: o total vai para a faixa nova. */
@@ -387,14 +406,22 @@ function definicoesDe(tipo: TipoElemento): Definicao[] {
         logico('numeracao', 'Número das questões'),
         logico('cabecalhoDeLetras', 'Cabeçalho de letras'),
         logico('letraNaBolha', 'Letra dentro da bolha'),
+        logico('fundoCinza', 'Fundo cinza atrás dos números'),
+        cor('corBolha', 'Cor das bolhas', AJUDA_DA_COR_DA_BOLHA),
+        cor('corNumeracao', 'Cor dos números'),
       ];
     case 'QuadroDeFlags':
-      return [medida('passoY', 'Passo entre linhas'), medida('larguraRotulo', 'Largura do texto')];
+      return [
+        medida('passoY', 'Passo entre linhas'),
+        medida('larguraRotulo', 'Largura do texto'),
+        cor('corBolha', 'Cor das bolhas', AJUDA_DA_COR_DA_BOLHA),
+      ];
     case 'CodigoDeficiencia':
       return [
         medida('passoX', 'Passo horizontal'),
         medida('passoY', 'Passo vertical'),
         logico('rotulos', 'Letra dentro da bolha'),
+        cor('corBolha', 'Cor das bolhas', AJUDA_DA_COR_DA_BOLHA),
       ];
   }
 }
@@ -403,6 +430,7 @@ export function formularioDoElemento(e: Elemento, perfil: PerfilDoDesenho): Prop
   const porBolhas = ['GradeDeQuestoes', 'QuadroDeFlags', 'CodigoDeficiencia'].includes(e.tipo);
   const definicoes = [...POSICAO(porBolhas), ...definicoesDe(e.tipo)];
   const valores = { ...e } as unknown as Record<string, unknown>;
+  if (e.tipo === 'GradeDeQuestoes') valores['fundoCinza'] = e.fundoNumeracao === 'cinza';
   if (e.tipo === 'QuadroDeFlags') {
     return new QuadroDeFlagsForm(definicoes, valores, e.itens, perfil.flags);
   }

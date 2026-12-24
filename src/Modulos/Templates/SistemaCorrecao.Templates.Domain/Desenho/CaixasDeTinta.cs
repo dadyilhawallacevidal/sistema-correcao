@@ -23,7 +23,11 @@ public readonly record struct Caixa(double X, double Y, double Largura, double A
 }
 
 /// <summary>Uma parte impressa de um componente (as bolhas ficam à parte).</summary>
-public readonly record struct TintaDoElemento(string ElementoId, Caixa Caixa);
+/// <param name="FundoDaNumeracao">
+/// A faixa cinza atrás dos números: chega mais perto da bolha que o resto da tinta
+/// (<see cref="CaixasDeTinta.DistanciaDoFundoDaNumeracao"/>), porque o cinza claro não se confunde com marca.
+/// </param>
+public readonly record struct TintaDoElemento(string ElementoId, Caixa Caixa, bool FundoDaNumeracao = false);
 
 /// <summary>
 /// As caixas de tinta do contrato <c>desenho-v1</c>: as fixas da grade, flags e código e as dos demais componentes.
@@ -31,6 +35,26 @@ public readonly record struct TintaDoElemento(string ElementoId, Caixa Caixa);
 /// </summary>
 public static class CaixasDeTinta
 {
+    /// <summary>A borda direita do fundo da numeração fica a tantos raios do centro da primeira bolha.</summary>
+    public const double DistanciaDoFundoDaNumeracao = 1.2;
+
+    /// <summary>
+    /// O fundo cinza da numeração, um retângulo por coluna: da borda esquerda dos números a <c>cx − 1,2R</c>, com meio
+    /// passo de questão acima da primeira linha e abaixo da última.
+    /// </summary>
+    public static IEnumerable<Caixa> FundosDaNumeracao(ElementoGradeDeQuestoes grade, int raio)
+        => GeometriaDoDesenho.BolhasDaGrade(grade)
+            .Where(b => b.Alternativa == 0)
+            .GroupBy(b => b.Coluna)
+            .Select(coluna =>
+            {
+                var (primeira, ultima) = (coluna.Min(b => b.Y), coluna.Max(b => b.Y));
+                var esquerda = Numero(coluna.First().X, primeira, raio).X;
+                var direita = coluna.First().X - (DistanciaDoFundoDaNumeracao * raio);
+                var sobra = 0.5 * grade.PassoQuestao;
+                return new Caixa(esquerda, primeira - sobra, direita - esquerda, ultima - primeira + (2 * sobra));
+            });
+
     /// <summary>Número da questão: 3,2R × 1,2R, borda direita em <c>cx − 1,7R</c>, centrado na vertical.</summary>
     public static Caixa Numero(double cx, double cy, double raio)
         => new(cx - (1.7 * raio) - (3.2 * raio), cy - (0.6 * raio), 3.2 * raio, 1.2 * raio);
@@ -72,7 +96,10 @@ public static class CaixasDeTinta
     {
         var raio = documento.Bolha.Raio;
         return documento.Elementos.SelectMany(elemento => Do(elemento, raio, caixasDeTexto)
-            .Select(caixa => new TintaDoElemento(elemento.Id, caixa)));
+            .Select(caixa => new TintaDoElemento(elemento.Id, caixa))
+            .Concat(elemento is ElementoGradeDeQuestoes { FundoNumeracao: Desenho.FundoDaNumeracao.Cinza } grade
+                ? FundosDaNumeracao(grade, raio).Select(caixa => new TintaDoElemento(grade.Id, caixa, true))
+                : []));
     }
 
     private static IEnumerable<Caixa> Do(

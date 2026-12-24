@@ -44,7 +44,7 @@ public sealed class DesenhoServiceTestes
         _falsos.Acesso, _falsos.Templates, _desenhos, _falsos.Layouts, _falsos.Posicoes, _falsos.Avaliacoes,
         _falsos.Arquivos, _desenhista, _motor, _logos, _falsos.Fila, _falsos.Unidade, _falsos.Imagens,
         new ImportacaoDeDesenho(
-            _falsos.Acesso, _falsos.Imagens, _falsos.Arquivos, _recuperador, _semaforo, _prazos, _travas,
+            _falsos.Acesso, _falsos.Imagens, _falsos.Arquivos, _recuperador, _motor, _semaforo, _prazos, _travas,
             NullLogger<ImportacaoDeDesenho>.Instance));
 
     [Fact]

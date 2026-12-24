@@ -29,6 +29,7 @@ public sealed class ImportacaoDeDesenho(
     IImagemDeTemplateRepositorio imagens,
     IArmazenamentoArquivos armazenamento,
     IRecuperadorDeConteudo recuperador,
+    IMotorDeDesenho motor,
     SemaforoDeImportacao semaforo,
     PrazosDaImportacao prazos,
     TravasPorTemplate travas,
@@ -41,6 +42,25 @@ public sealed class ImportacaoDeDesenho(
 
     /// <summary>A vez de gravar imagens no template: vale de <see cref="PrepararAsync"/> até o fim da gravação.</summary>
     public Task<IDisposable> TravarAsync(Template template, CancellationToken ct) => travas.AguardarAsync(template.Id, ct);
+
+    /// <summary>
+    /// Se as bolhas do layout estão no master (<see cref="ConferenciaPorDeteccao"/>). Falha na detecção conta como não
+    /// conferido; o prazo total e o abandono da requisição, em <paramref name="ct"/>, interrompem a importação.
+    /// </summary>
+    public async Task<bool> ConferirMasterAsync(byte[] master, GeometriaGerada geometria, CancellationToken ct)
+    {
+        try
+        {
+            // A detecção do motor não recebe o token: no prazo, a espera é abandonada.
+            var detectados = await Task.Run(() => motor.DetectarBolhas(master), ct).WaitAsync(ct);
+            return ConferenciaPorDeteccao.Confere(geometria, detectados);
+        }
+        catch (Exception erro) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Falha ao conferir um master pelas bolhas: {Tipo}", erro.GetType().Name);
+            return false;
+        }
+    }
 
     /// <summary>
     /// Nulo quando falha ou passa do prazo da recuperação (a importação segue só com a geometria). O prazo total e o

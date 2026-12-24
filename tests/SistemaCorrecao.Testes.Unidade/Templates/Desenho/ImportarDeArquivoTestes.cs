@@ -58,7 +58,7 @@ public sealed class ImportarDeArquivoTestes
         _falsos.Arquivos, _desenhista, _motor, Substitute.For<ILogosDoCliente>(), _falsos.Fila, _falsos.Unidade,
         _falsos.Imagens,
         new ImportacaoDeDesenho(
-            _falsos.Acesso, _falsos.Imagens, _falsos.Arquivos, _recuperador, _semaforo, _prazos, new TravasPorTemplate(),
+            _falsos.Acesso, _falsos.Imagens, _falsos.Arquivos, _recuperador, _motor, _semaforo, _prazos, new TravasPorTemplate(),
             NullLogger<ImportacaoDeDesenho>.Instance));
 
     private VersaoLayout Versao(string? hashDoMaster = Hash, int codigo = 0)
@@ -133,16 +133,74 @@ public sealed class ImportarDeArquivoTestes
         await _recuperador.DidNotReceiveWithAnyArgs().RecuperarAsync(default!, default!, default!, default, default);
     }
 
-    [Fact]
-    public async Task ImportarDeArquivo_MasterTrocado_DeveAvisarSemRecuperar()
+    /// <summary>Hash nulo (carga inicial) ou diferente, e as bolhas do layout não estão no master.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("outro-hash")]
+    public async Task ImportarDeArquivo_MasterIncompativel_DeveAvisarSemRecuperar(string? hashDaVersao)
     {
-        Publicada(Versao("outro-hash"));
+        Publicada(Versao(hashDaVersao));
 
         var resposta = await Importar();
 
         Assert.Equal(["master-diferente"], Codigos(resposta));
+        Assert.Contains("Extraia e publique", resposta.Avisos[0].Mensagem);
         Assert.Contains("linha", Ids(resposta));
         await _recuperador.DidNotReceiveWithAnyArgs().RecuperarAsync(default!, default!, default!, default, default);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("outro-hash")]
+    public async Task ImportarDeArquivo_MasterConferidoPelasBolhas_DeveRecuperarEAvisar(string? hashDaVersao)
+    {
+        Publicada(Versao(hashDaVersao));
+        _motor.DetectarBolhas(Arg.Any<byte[]>()).Returns([.. Geometria.Circulos()]);
+
+        var resposta = await Importar();
+
+        Assert.Equal(["master-conferido", "ocr-incompleto"], Codigos(resposta));
+        Assert.Equal(new RecuperadosResponse(1, 1, 0, 0, 2), resposta.Recuperados);
+        Assert.Contains("rec-t1", Ids(resposta));
+    }
+
+    [Fact]
+    public async Task ImportarDeArquivo_HashIgual_NaoDeveDetectarBolhas()
+    {
+        var resposta = await Importar();
+
+        Assert.DoesNotContain("master-conferido", Codigos(resposta));
+        _motor.DidNotReceiveWithAnyArgs().DetectarBolhas(default!);
+    }
+
+    [Fact]
+    public async Task ImportarDeArquivo_DeteccaoQueFalha_DeveAvisarMasterDiferente()
+    {
+        Publicada(Versao(null));
+        _motor.DetectarBolhas(Arg.Any<byte[]>()).Throws(new InvalidDataException("ilegível"));
+
+        var resposta = await Importar();
+
+        Assert.Equal(["master-diferente"], Codigos(resposta));
+    }
+
+    [Fact]
+    public async Task ImportarDeArquivo_DeteccaoAlemDoPrazoTotal_DeveInterromperSemGravar()
+    {
+        Publicada(Versao(null));
+        _prazos = _prazos with { Total = TimeSpan.FromMilliseconds(100) };
+        using var liberar = new ManualResetEventSlim();
+        _motor.DetectarBolhas(Arg.Any<byte[]>()).Returns(_ =>
+        {
+            liberar.Wait(TimeSpan.FromSeconds(30));
+            return [];
+        });
+
+        var erro = await Lancado(() => Importar());
+        liberar.Set();
+
+        Assert.Equal((503, "importacao-expirou"), (erro.Status, erro.Codigo));
+        await _falsos.Unidade.DidNotReceiveWithAnyArgs().SalvarAsync(default);
     }
 
     [Theory]

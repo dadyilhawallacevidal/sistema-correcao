@@ -73,7 +73,13 @@ public sealed record AvisoDeImportacao(string Codigo, string Mensagem)
         "master-indisponivel", "O template de origem não tem master: o conteúdo não foi recuperado.");
 
     public static AvisoDeImportacao MasterDiferente { get; } = new(
-        "master-diferente", "O master atual não é o desta versão: o conteúdo não foi recuperado.");
+        "master-diferente",
+        "O master atual não corresponde a esta versão. Extraia e publique uma versão a partir do master atual para "
+        + "recuperar o conteúdo.");
+
+    /// <summary>Informativo: o hash não respondeu, mas as bolhas do layout estão no master.</summary>
+    public static AvisoDeImportacao MasterConferido { get; } = new(
+        "master-conferido", "O master atual foi conferido pelas bolhas do layout.");
 
     public static AvisoDeImportacao PerfilAlterado { get; } = new(
         "perfil-alterado", "As flags ou o código de deficiência do cadastro mudaram desde esta versão: confira o desenho.");
@@ -92,6 +98,13 @@ public sealed record PrazosDaImportacao(TimeSpan Total, TimeSpan Recuperacao, Ti
         new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(50), TimeSpan.FromSeconds(45));
 }
 
+/// <summary>A aparência lida no master para um componente de bolhas; o que não se aplica a ele fica no padrão.</summary>
+public sealed record EstiloRecuperado(
+    string CorBolha,
+    bool LetraNaBolha = false,
+    bool FundoCinza = false,
+    string CorNumeracao = CorDoDesenho.Preto);
+
 public sealed record ConteudoRecuperado(
     IReadOnlyList<ElementoDoDesenho> Elementos,
     IReadOnlyList<RecorteRecuperado> Recortes,
@@ -100,6 +113,10 @@ public sealed record ConteudoRecuperado(
 {
     /// <summary>Rótulos lidos do master, pelo nome da flag; a flag ausente fica com o rótulo padrão.</summary>
     public IReadOnlyDictionary<string, string> Rotulos { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>A aparência das grades, quadros e código, pelo id do elemento convertido.</summary>
+    public IReadOnlyDictionary<string, EstiloRecuperado> Estilos { get; init; } =
+        new Dictionary<string, EstiloRecuperado>();
 }
 
 /// <summary>Recupera textos, imagens, linhas e retângulos de um master enviado como arquivo (melhor esforço).</summary>

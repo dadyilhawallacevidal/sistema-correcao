@@ -7,6 +7,7 @@ import {
   Caixa,
   bolhasDoElemento,
   caixaDaLinha,
+  fundosDaNumeracao,
   linhasDoTexto,
   letrasDoCabecalho,
   luminancia,
@@ -89,6 +90,9 @@ export function desenharDesenho(
       case 'GradeDeQuestoes':
       case 'QuadroDeFlags':
       case 'CodigoDeficiencia':
+        if (e.tipo === 'GradeDeQuestoes') {
+          fundosDaNumeracao(e, raio).forEach((c) => caixa(c, 200));
+        }
         for (const b of bolhasDoElemento(e, perfil)) {
           tela.anel(m(b.x), m(b.y), m(raio), Math.max(1, m(espessura)), destacar ? 0 : 40);
         }

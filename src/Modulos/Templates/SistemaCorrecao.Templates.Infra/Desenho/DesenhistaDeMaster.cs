@@ -33,6 +33,10 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
     {
         var escala = (float)largura / documento.Pagina.Largura;
         var altura = (int)MathF.Round(documento.Pagina.Altura * escala);
+        List<AvisoDeLayout> avisos = [];
+        // Cada logo e cada imagem são decodificados uma vez, por mais componentes que os usem.
+        using var figuras = new Figuras(logos);
+        using var imagensDecodificadas = Decodificadas.De(documento, imagens ?? ImagensDoDesenho.Nenhuma, escala);
         // Sem cor, o master continua exatamente o da 0.3.0.
         var cores = documento.UsaCor() ? SKColorType.Rgba8888 : SKColorType.Gray8;
         using var bitmap = new SKBitmap(new SKImageInfo(largura, altura, cores, SKAlphaType.Opaque));
@@ -40,10 +44,6 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         tela.Clear(SKColors.White);
         tela.Scale(escala);
 
-        List<AvisoDeLayout> avisos = [];
-        // Cada logo e cada imagem são decodificados uma vez, por mais componentes que os usem.
-        using var figuras = new Figuras(logos);
-        using var imagensDecodificadas = Decodificadas.De(documento, imagens ?? ImagensDoDesenho.Nenhuma, escala);
         Camada(tela, documento, imagensDecodificadas);
         Limpeza(tela, documento, perfil);
         foreach (var elemento in documento.Elementos)
@@ -243,7 +243,7 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
             case ElementoCodigoDeficiencia codigo:
                 foreach (var b in GeometriaDoDesenho.BolhasDoCodigo(codigo, perfil))
                 {
-                    Anel(tela, b.X, b.Y, bolha);
+                    Anel(tela, b.X, b.Y, bolha, Cor(codigo.CorBolha));
                     if (codigo.Rotulos)
                     {
                         LetraNaBolha(tela, b.Letra, b.X, b.Y, bolha.Raio);
@@ -257,6 +257,15 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
     private static void Grade(SKCanvas tela, ElementoGradeDeQuestoes grade, BolhaDoDesenho bolha)
     {
         var raio = bolha.Raio;
+        var (corBolha, corNumeracao) = (Cor(grade.CorBolha), Cor(grade.CorNumeracao));
+        if (grade.FundoNumeracao == FundoDaNumeracao.Cinza)
+        {
+            foreach (var fundo in CaixasDeTinta.FundosDaNumeracao(grade, raio))
+            {
+                Preencher(tela, fundo, Cor(CorDoDesenho.CinzaDaNumeracao));
+            }
+        }
+
         foreach (var b in GeometriaDoDesenho.BolhasDaGrade(grade))
         {
             var letra = (char)('A' + b.Alternativa);
@@ -268,7 +277,7 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
                     CaixasDeTinta.Numero(b.X, b.Y, raio),
                     AlinhamentoDoTexto.Direita,
                     1.2f * raio,
-                    SKColors.Black);
+                    corNumeracao);
             }
 
             if (grade.CabecalhoDeLetras && b.Linha == 0)
@@ -282,7 +291,7 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
                     SKColors.Black);
             }
 
-            Anel(tela, b.X, b.Y, bolha);
+            Anel(tela, b.X, b.Y, bolha, corBolha);
             if (grade.LetraNaBolha)
             {
                 LetraNaBolha(tela, letra, b.X, b.Y, raio);
@@ -294,7 +303,7 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
     {
         foreach (var b in GeometriaDoDesenho.BolhasDoQuadro(quadro))
         {
-            Anel(tela, b.X, b.Y, bolha);
+            Anel(tela, b.X, b.Y, bolha, Cor(quadro.CorBolha));
             if (!string.IsNullOrWhiteSpace(b.Item.Rotulo))
             {
                 NaCaixa(
@@ -308,11 +317,11 @@ public sealed class DesenhistaDeMaster : IDesenhistaDeMaster
         }
     }
 
-    private static void Anel(SKCanvas tela, int x, int y, BolhaDoDesenho bolha)
+    private static void Anel(SKCanvas tela, int x, int y, BolhaDoDesenho bolha, SKColor cor)
     {
         using var traco = new SKPaint
         {
-            Color = SKColors.Black,
+            Color = cor,
             IsAntialias = true,
             Style = SKPaintStyle.Stroke,
             StrokeWidth = bolha.Espessura,

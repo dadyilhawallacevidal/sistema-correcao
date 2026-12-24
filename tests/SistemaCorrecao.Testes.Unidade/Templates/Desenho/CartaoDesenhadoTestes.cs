@@ -131,6 +131,33 @@ public sealed class CartaoDesenhadoTestes
             });
     }
 
+    /// <summary>A grade de um cartão de gráfica (0.4.1): bolha azul com letra e a numeração sobre faixa cinza.</summary>
+    [Fact]
+    public void Le_a_grade_com_bolha_azul_letra_e_fundo_na_numeracao_sem_revisao()
+    {
+        var documento = Documento(
+            [
+                new ElementoGradeDeQuestoes(
+                    "g", 500, 1400, 2, 10, 1, 4, 90, 100, 900, LetraNaBolha: true,
+                    FundoNumeracao: FundoDaNumeracao.Cinza, CorBolha: "#1f4e9c", CorNumeracao: "#b01020"),
+                DesenhosDeTeste.Flags(x: 300, y: 900) with { CorBolha = "#1f4e9c" },
+            ]);
+        var cartao = CartaoSintetico.Renderizar(documento, Template(20));
+        var marcas = Preenchimento.Variado(cartao.Geometria);
+
+        Assert.Empty(cartao.Avisos);
+        Assert.All(
+            // O scanner em preto e branco real devolve o cinza em retícula. Fora Deslocadas[0]: nele o cartão em
+            // branco vai para revisão sob retícula também sem cor nem fundo (limite do alinhamento do motor).
+            new[] { Digitalizacao.Reta, Deslocadas[1], Deslocadas[2], Deslocadas[3] }
+                .Select(d => d with { Reticula = true }),
+            d =>
+            {
+                CartaoSintetico.LerEConferir(cartao, documento, marcas, d, semRevisao: true);
+                CartaoSintetico.LerEConferir(cartao, documento, Preenchimento.Nenhum, d, semRevisao: true);
+            });
+    }
+
     [Fact]
     public void Le_o_codigo_de_deficiencia_com_rotulos_em_branco_e_preenchido()
     {

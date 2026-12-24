@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using OpenCvSharp;
 using SistemaCorrecao.Infra.Dados;
 using SistemaCorrecao.Templates.Application.Services;
 using SistemaCorrecao.Templates.Domain;
@@ -52,12 +53,12 @@ public sealed class ImportarDeArquivoTestes(ApiFixture api) : TesteDeDesenho(api
     }
 
     [Fact]
-    public async Task Master_trocado_depois_da_extracao_traz_so_a_geometria()
+    public async Task Master_de_outro_cartao_enviado_depois_da_extracao_traz_so_a_geometria()
     {
         await using var fabrica = Fabrica();
         var http = fabrica.Como(M.A1.Admin.Http);
         var id = await CriarComLayoutAsync(http);
-        await http.Enviar("PUT", $"/templates/{id}/master", Png(MasterMarcado())).Json(200);
+        await http.Enviar("PUT", $"/templates/{id}/master", Png(MasterDeslocado())).Json(200);
 
         var resposta = await http.Enviar("POST", $"/templates/{id}/desenho/importar-de-arquivo", Pedido()).Json(200);
 
@@ -65,6 +66,39 @@ public sealed class ImportarDeArquivoTestes(ApiFixture api) : TesteDeDesenho(api
         Assert.Equal(JsonValueKind.Null, resposta.Em("recuperados").ValueKind);
         Assert.DoesNotContain("Imagem", Tipos(resposta));
         Assert.Contains("Linha", Tipos(resposta));
+    }
+
+    /// <summary>
+    /// O caso do piloto: a carga inicial publica a versão sem <c>MasterHash</c> e o master chega depois.
+    /// </summary>
+    [Fact]
+    public async Task Carga_inicial_com_master_enviado_depois_recupera_o_conteudo()
+    {
+        await using var fabrica = Fabrica();
+        var http = fabrica.Como(await M.AdminEmpresaEmAsync(M.X, M.A1.Id));
+        await http.Enviar("POST", "/templates/carga-inicial", new { conjunto = "semed-manaus" }).Json(200);
+        var id = (await http.Enviar("GET", "/templates?tamanho=100").Json(200)).Em("itens").EnumerateArray()
+            .Single(t => t.Em("codigoQr").GetInt32() == 32).Texto("id");
+        await http.Enviar("PUT", $"/templates/{id}/master", Png(MasterMarcado())).Json(200);
+
+        var resposta = await http.Enviar("POST", $"/templates/{id}/desenho/importar-de-arquivo", Pedido()).Json(200);
+
+        Assert.Contains("master-conferido", Codigos(resposta, "avisos"));
+        Assert.DoesNotContain("master-diferente", Codigos(resposta, "avisos"));
+        Assert.True(resposta.Em("recuperados.imagens").GetInt32() >= 1, resposta.GetRawText());
+        Assert.Contains("Imagem", Tipos(resposta));
+    }
+
+    /// <summary>O cartão 32 empurrado 60 pontos para a direita: nenhuma bolha fica onde o layout as espera.</summary>
+    private static byte[] MasterDeslocado()
+    {
+        using var imagem = Cv2.ImDecode(Master, ImreadModes.Grayscale);
+        using var deslocada = new Mat(imagem.Size(), imagem.Type(), Scalar.White);
+        using var origem = new Mat(imagem, new Rect(0, 0, imagem.Width - 60, imagem.Height));
+        using var destino = new Mat(deslocada, new Rect(60, 0, imagem.Width - 60, imagem.Height));
+        origem.CopyTo(destino);
+        Cv2.ImEncode(".png", deslocada, out var png);
+        return png;
     }
 
     [Fact]

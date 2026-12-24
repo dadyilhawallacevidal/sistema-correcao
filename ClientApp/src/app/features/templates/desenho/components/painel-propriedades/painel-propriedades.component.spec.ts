@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { atualizar, botao, elemento, renderizar, textoDe } from '../../../../../../testing/apoio';
-import { ElementoQuadroDeFlags, ElementoTexto } from '../../../models/desenho.model';
+import {
+  ElementoGradeDeQuestoes,
+  ElementoQuadroDeFlags,
+  ElementoTexto,
+} from '../../../models/desenho.model';
 import { EditorDesenho, documentoVazio } from '../../estado/editor-desenho';
 import { PALETA } from '../../utils/elementos';
 import { mmParaPontos } from '../../utils/geometria';
@@ -123,5 +127,19 @@ describe('PainelPropriedadesComponent', () => {
     digitar(seletor, '#336699');
     await atualizar(fixture);
     expect(editor.documento().elementos[0]).toMatchObject({ italico: true, cor: '#336699' });
+  });
+
+  it('turns the gray numbering background on and colors the bubbles of a grid', async () => {
+    editor.inserir(item('grade'));
+    const fixture = await montar();
+    elemento<HTMLInputElement>(fixture, '#campo-fundoCinza').click();
+    await atualizar(fixture);
+    digitar(elemento<HTMLInputElement>(fixture, '[data-teste=corBolha]'), '#1f4e9c');
+    await atualizar(fixture);
+    expect(editor.documento().elementos[0]).toMatchObject({
+      fundoNumeracao: 'cinza',
+      corBolha: '#1f4e9c',
+    });
+    expect((editor.documento().elementos[0] as ElementoGradeDeQuestoes).corNumeracao).toBeUndefined();
   });
 });

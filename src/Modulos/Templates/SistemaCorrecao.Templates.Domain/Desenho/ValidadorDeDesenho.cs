@@ -28,6 +28,7 @@ public static class CodigosDeProblema
     public const string FundoEscuro = "fundo-escuro";
     public const string ImagemAusente = "imagem-ausente";
     public const string ImagensExcessivas = "imagens-excessivas";
+    public const string CorDaBolhaClara = "cor-bolha-clara";
 }
 
 /// <summary>Largura e altura, em pixels, de uma imagem do repositório do template.</summary>
@@ -81,6 +82,7 @@ public static class ValidadorDeDesenho
         Quantidades(documento, grades, template, perfil, problemas);
         Caracteres(documento, problemas);
         Fundo(documento, percentilDoFundo, problemas);
+        CoresDasBolhas(documento, problemas);
         Imagens(documento, imagens, problemas);
         if (BolhasDasGrades(documento) <= BolhasParaConferirGeometria)
         {
@@ -230,6 +232,15 @@ public static class ValidadorDeDesenho
         }
     }
 
+    private static void CoresDasBolhas(DocumentoDesenho documento, List<ProblemaDeDesenho> problemas)
+        => problemas.AddRange(documento.Elementos
+            .Where(e => DocumentoDesenho.CorDaBolha(e) is { } cor
+                && CorDoDesenho.Luminancia(cor) > CorDoDesenho.LuminanciaMaximaDaBolha)
+            .Select(e => new ProblemaDeDesenho(
+                CodigosDeProblema.CorDaBolhaClara,
+                "A cor das bolhas é clara demais: o leitor não enxerga o anel. Use uma cor mais escura.",
+                e.Id)));
+
     /// <summary>Referência sem imagem no template (nulo = nenhuma existe) e o teto de pixels das distintas.</summary>
     private static void Imagens(
         DocumentoDesenho documento, IReadOnlyDictionary<Guid, DimensoesDeImagem>? imagens, List<ProblemaDeDesenho> problemas)
@@ -323,11 +334,13 @@ public static class ValidadorDeDesenho
         }
 
         var folga = (FolgaAteATinta * raio) - Epsilon;
+        var folgaDoFundo = (CaixasDeTinta.DistanciaDoFundoDaNumeracao * raio) - Epsilon;
         foreach (var tinta in tintas.Concat(campos))
         {
+            var minimaDaTinta = tinta.FundoDaNumeracao ? folgaDoFundo : folga;
             foreach (var bolha in bolhas)
             {
-                if (tinta.Caixa.DistanciaAte(bolha.X, bolha.Y) < folga)
+                if (tinta.Caixa.DistanciaAte(bolha.X, bolha.Y) < minimaDaTinta)
                 {
                     Problema(
                         CodigosDeProblema.FolgaDaBolha,

@@ -23,6 +23,22 @@ describe('AvisosEditorComponent', () => {
     expect(textoDe(fixture)).toContain('Os textos vieram como imagens.');
   });
 
+  it('shows a master checked by its bubbles as information, not as a warning', async () => {
+    const fixture = await renderizar(AvisosEditorComponent, {
+      templateId: 'a',
+      importacao: {
+        recuperados: null,
+        avisos: [
+          { codigo: 'master-conferido', mensagem: 'O master atual foi conferido.' },
+          { codigo: 'ocr-incompleto', mensagem: 'Texto veio como imagem.' },
+        ],
+      },
+    });
+    const alertas = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.alert')];
+    expect(alertas.map((a) => a.className)).toEqual(['alert alert-info', 'alert alert-warning']);
+    expect(alertas[0].textContent).toContain('O master atual foi conferido.');
+  });
+
   it('says why a generated version cannot be published', async () => {
     const versaoGerada = {
       versao: 3,

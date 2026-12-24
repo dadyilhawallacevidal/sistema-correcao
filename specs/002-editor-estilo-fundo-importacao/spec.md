@@ -137,7 +137,7 @@ Ao partir de um template que só tem arquivo, o usuário recebe também os texto
 - Texto recuperado acima de 2000 caracteres (ou 20.000 no total) é truncado; componente fora do esquema é descartado, com aviso `conteudo-descartado`.
 - Imagem da origem ausente ao copiar um desenho: o componente (ou fundo, ou marca) é removido, com aviso `imagem-ausente`.
 - Desfazer e refazer no editor recolocando uma imagem já apagada no servidor: aparece o problema `imagem-ausente`.
-- Layout de carga inicial anterior ao envio do master tem `MasterHash` diferente: importa só a geometria (para recuperar o conteúdo, extrair e publicar de novo).
+- Layout de carga inicial anterior ao envio do master não tem `MasterHash`: o master atual é conferido pelas bolhas (Revisão 3).
 - Número de letras de código da geometria que o cadastro não aceita: importação recusada com `codigo-deficiencia-invalido`, sem mudar nada.
 - Master só com bolhas: recuperação vazia; entram a moldura e a linha de alinhamento.
 - Master fotografado ou torto: a recuperação é de melhor esforço sobre o master normalizado; o usuário corrige no editor.
@@ -272,6 +272,34 @@ Re-revisão aprovada com ressalvas.
 | R5 | Testes com marca d'água a 0,24; guia avisa que o fundo deve ser claro (US3.3, T014, T015, T041) |
 | R6 | CHK012 aponta T008 |
 
+## Revisão 3 (0.4.1)
+
+Defeito no piloto: o "Cartão 32" teve o master enviado depois da carga inicial. A versão publicada não tem
+`MasterHash`, e a importação avisava `master-diferente` e trazia só a geometria.
+
+A regra do item 5 da Revisão 1 (e a resposta "de qual master sai o conteúdo") passa a ser:
+
+- `layout.MasterHash` igual ao do template: recupera, sem detecção.
+- Nulo ou diferente: o motor detecta as bolhas do master atual. Com pelo menos 98% das bolhas do layout (questões,
+  flags e código) a até 0,5 raio de um anel detectado, recupera e avisa `master-conferido` (informativo).
+- Senão: só a geometria, com `master-diferente` e a orientação de extrair e publicar uma versão do master atual.
+
+A detecção vale para as duas rotas de importação, só com "recuperar conteúdo", e conta no prazo total de 60 s.
+Falha na detecção conta como não conferido. Os anéis do master sem bolha no layout não podem passar de 10% do total
+de bolhas dele: um master de 44 ou 50 questões contém as bolhas do layout de 32 e não pode conferir. Limitação:
+layouts quase iguais (37 e 38 questões) conferem entre si.
+
+**Fidelidade da grade.** O cartão recuperado saía sem a aparência do impresso. A grade ganha `fundoNumeracao`,
+`corBolha` e `corNumeracao` (flags e código, `corBolha`), a recuperação passa a preencher esses campos e
+`letraNaBolha`, e o editor os expõe. Os campos, a folga de 1,2R do fundo, o problema `cor-bolha-clara` e a
+referência de alinhamento (o próprio master) estão em `contracts/desenho-v2.md`, "0.4.1".
+
+- A leitura de um desenho com bolha azul, letra e fundo cinza fecha sem revisão no cartão sintético digitalizado
+  em retícula. No cartão pequeno de teste, em branco e no canto extremo do alcance de busca (100 pontos com 0,5°),
+  o alinhamento falha com ou sem os campos novos.
+- Limitações: uma cor de número por grade; números e faixa saem nas posições do sistema, não nas do impresso; cor
+  clara abaixo do limite de luminância pode não ser detectada pela conferência, que então bloqueia a publicação.
+
 ## Desvios e decisões
 
 - `GET /fontes/{arquivo}.ttf` fica **fora de `/api/v1`** por ser arquivo estático do mesmo host, como o SPA.
@@ -279,3 +307,5 @@ Re-revisão aprovada com ressalvas.
 - FR-033, precisão: o texto quase branco só deixa de contar como **estrutura de alinhamento**
   (`alinhamento-fraco`). Ele continua sujeito à folga das bolhas (`folga-da-bolha`), porque pintado sobre a bolha
   ou o anel também apaga o que a leitura precisa ver.
+- Prazo da importação e detecção de bolhas (0.4.1): o motor não aceita cancelamento. No estouro dos 60 s a
+  importação responde no prazo, mas a detecção já iniciada segue em segundo plano até terminar, sem gravar nada.

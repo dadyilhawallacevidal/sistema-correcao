@@ -119,6 +119,13 @@ public static partial class EsquemaDoDesenho
     {
         ElementoTexto t => t with { Cor = t.Cor.ToLowerInvariant() },
         ElementoCaixaDeTexto c => c with { Cor = c.Cor.ToLowerInvariant() },
+        ElementoGradeDeQuestoes g => g with
+        {
+            CorBolha = g.CorBolha.ToLowerInvariant(),
+            CorNumeracao = g.CorNumeracao.ToLowerInvariant(),
+        },
+        ElementoQuadroDeFlags q => q with { CorBolha = q.CorBolha.ToLowerInvariant() },
+        ElementoCodigoDeficiencia c => c with { CorBolha = c.CorBolha.ToLowerInvariant() },
         _ => elemento,
     };
 
@@ -355,6 +362,7 @@ public static partial class EsquemaDoDesenho
                     Inteiro(elemento, caminho, "passoX", 0, MedidaMaxima);
                     Inteiro(elemento, caminho, "passoY", 0, MedidaMaxima);
                     Logico(elemento, caminho, "rotulos");
+                    Cor(elemento, caminho, "corBolha", obrigatorio: false);
                     break;
                 case { }:
                     Erros[$"{caminho}.tipo"] = "Tipo de componente desconhecido.";
@@ -374,6 +382,9 @@ public static partial class EsquemaDoDesenho
             Logico(grade, caminho, "numeracao");
             Logico(grade, caminho, "letraNaBolha");
             Logico(grade, caminho, "cabecalhoDeLetras");
+            Opcao(grade, caminho, "fundoNumeracao", ["nenhum", "cinza"], obrigatorio: false);
+            Cor(grade, caminho, "corBolha", obrigatorio: false);
+            Cor(grade, caminho, "corNumeracao", obrigatorio: false);
 
             if (grade.TryGetProperty("quantidade", out var valor) && valor.ValueKind != JsonValueKind.Null
                 && Inteiro(grade, caminho, "quantidade", 1, 1000) is { } quantidade
@@ -388,6 +399,7 @@ public static partial class EsquemaDoDesenho
         {
             Inteiro(quadro, caminho, "passoY", 0, MedidaMaxima);
             InteiroOpcional(quadro, caminho, "larguraRotulo", 1, MedidaMaxima);
+            Cor(quadro, caminho, "corBolha", obrigatorio: false);
             var chave = $"{caminho}.itens";
             if (!Propriedade(quadro, caminho, "itens", out var itens) || !Lista(itens, chave))
             {

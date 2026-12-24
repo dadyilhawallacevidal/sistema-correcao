@@ -30,20 +30,36 @@ public sealed record DocumentoDesenho(
         return [.. doFundo.Concat(daMarca).Concat(Elementos.OfType<ElementoImagem>().Select(i => i.ImagemId)).Distinct()];
     }
 
-    /// <summary>O master sai colorido: texto de cor fora do cinza, fundo, marca d'água ou <c>Imagem</c>.</summary>
+    /// <summary>O master sai colorido: texto, bolha ou numeração de cor fora do cinza, fundo, marca d'água ou <c>Imagem</c>.</summary>
     public bool UsaCor()
         => ExigeConferenciaBloqueante()
             || Elementos.Any(e => e switch
             {
                 ElementoTexto t => !CorDoDesenho.EhCinza(t.Cor),
                 ElementoCaixaDeTexto c => !CorDoDesenho.EhCinza(c.Cor),
+                ElementoGradeDeQuestoes g => !CorDoDesenho.EhCinza(g.CorBolha) || !CorDoDesenho.EhCinza(g.CorNumeracao),
+                ElementoQuadroDeFlags q => !CorDoDesenho.EhCinza(q.CorBolha),
+                ElementoCodigoDeficiencia c => !CorDoDesenho.EhCinza(c.CorBolha),
                 _ => false,
             });
 
-    /// <summary>Com fundo, marca d'água ou <c>Imagem</c>, a conferência pelo motor bloqueia a publicação.</summary>
+    /// <summary>
+    /// Com fundo, marca d'água, <c>Imagem</c> ou bolha de outra cor que não a preta, a conferência pelo motor bloqueia a
+    /// publicação.
+    /// </summary>
     public bool ExigeConferenciaBloqueante()
         => Pagina.Fundo is { Tipo: not TipoDeFundo.Nenhum } || Pagina.MarcaDagua is not null
-            || Elementos.OfType<ElementoImagem>().Any();
+            || Elementos.OfType<ElementoImagem>().Any()
+            || Elementos.Any(e => CorDaBolha(e) is { } cor && cor != CorDoDesenho.Preto);
+
+    /// <summary>A cor dos anéis do componente; nulo quando ele não tem bolhas.</summary>
+    public static string? CorDaBolha(ElementoDoDesenho elemento) => elemento switch
+    {
+        ElementoGradeDeQuestoes g => g.CorBolha,
+        ElementoQuadroDeFlags q => q.CorBolha,
+        ElementoCodigoDeficiencia c => c.CorBolha,
+        _ => null,
+    };
 }
 
 /// <param name="Fundo">Nulo = sem fundo (o mesmo que o tipo <c>nenhum</c>, que não é gravado).</param>
@@ -108,6 +124,12 @@ public static class CorDoDesenho
 
     /// <summary>Fundo em cor precisa de luminância relativa a partir daqui (os limiares do motor são absolutos).</summary>
     public const double LuminanciaMinimaDoFundo = 0.85;
+
+    /// <summary>O anel precisa ficar escuro no cinza que o motor lê.</summary>
+    public const double LuminanciaMaximaDaBolha = 0.35;
+
+    /// <summary>O cinza do fundo da numeração.</summary>
+    public const string CinzaDaNumeracao = "#c8c8c8";
 
     public static (byte R, byte G, byte B) Canais(string cor)
         => (Canal(cor, 1), Canal(cor, 3), Canal(cor, 5));
