@@ -492,6 +492,20 @@ function converterComConteudo(
   recuperarConteudo: boolean,
 ): Convertido {
   const geometria = converter(origem, layout);
+  // Versão sem hash (carga inicial): o servidor confere o master pelas bolhas; aqui ele sempre confere.
+  if (recuperarConteudo && origem.temMaster && layout.semHashDoMaster) {
+    const recuperado = recuperar(geometria);
+    return {
+      ...recuperado,
+      avisos: [
+        {
+          codigo: 'master-conferido',
+          mensagem: 'O master atual foi conferido pelas bolhas do layout.',
+        },
+        ...recuperado.avisos,
+      ],
+    };
+  }
   // Master trocado depois da versão: o conteúdo dele não é o deste layout.
   const trocado = recuperarConteudo && !!layout.masterTrocado;
   if (recuperarConteudo && origem.temMaster && !trocado) return recuperar(geometria);
@@ -503,7 +517,8 @@ function converterComConteudo(
       ? [
           {
             codigo: 'master-diferente',
-            mensagem: 'O master mudou depois da versão: veio só a geometria.',
+            mensagem:
+              'O master atual não corresponde a esta versão. Extraia e publique uma versão a partir do master atual para recuperar o conteúdo.',
           },
         ]
       : recuperarConteudo

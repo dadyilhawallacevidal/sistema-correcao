@@ -14,7 +14,7 @@
     </app-aviso>
   }
   @for (a of i.avisos; track $index) {
-    <app-aviso tipo="warning">{{ a.mensagem }}</app-aviso>
+    <app-aviso [tipo]="informativo(a) ? 'info' : 'warning'">{{ a.mensagem }}</app-aviso>
   }
 }
 @if (motivoDeLeitura()) {

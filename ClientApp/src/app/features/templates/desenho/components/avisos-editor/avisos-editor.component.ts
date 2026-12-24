@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { AvisoComponent } from '@shared/components/aviso';
 import { LayoutDetalhe } from '../../../models/templates.model';
 import { ResumoDaImportacao } from '../../../services/importacao-recente';
-import { bloqueia } from '../../../utils/avisos';
+import { bloqueia, informativo } from '../../../utils/avisos';
 import { EditorDesenho } from '../../estado/editor-desenho';
 
 /**
@@ -31,5 +31,6 @@ export class AvisosEditorComponent {
   readonly verVersao = output<LayoutDetalhe>();
 
   protected readonly editor = inject(EditorDesenho);
+  protected readonly informativo = informativo;
   protected readonly bloqueios = computed(() => this.versaoGerada()?.avisos.filter(bloqueia) ?? []);
 }

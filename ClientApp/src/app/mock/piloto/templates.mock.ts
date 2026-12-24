@@ -72,6 +72,8 @@ export type LayoutMock = LayoutDetalhe & {
   desenho?: FotoDoDesenho;
   /** O master do template mudou depois desta versão (o servidor compara o `MasterHash`). */
   masterTrocado?: boolean;
+  /** Carga inicial sem master: a versão nasce sem `MasterHash` e o master enviado depois é conferido pelas bolhas. */
+  semHashDoMaster?: boolean;
 };
 
 export interface EstadoTemplates {
@@ -724,6 +726,7 @@ function cargaInicial(p: Pedido) {
         origem: 'CargaInicial',
         motivo: 'Carga inicial',
         publicadoEm: agora(),
+        semHashDoMaster: !temMaster,
       }),
     );
     resposta.criados++;
