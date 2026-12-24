@@ -51,10 +51,21 @@ public sealed class ImagensService(
         using (await travas.AguardarAsync(template.Id, ct))
         {
             await ExigirVagaAsync(template, ct);
-            await ImagensDoDesenhoHelper.GravarAsync(
-                armazenamento, cliente, template.PublicId, imagem.ImagemId, tratada.Conteudo, ct);
-            imagens.Adicionar(imagem);
-            await unidadeDeTrabalho.SalvarAsync(ct);
+            try
+            {
+                await ImagensDoDesenhoHelper.GravarAsync(
+                    armazenamento, cliente, template.PublicId, imagem.ImagemId, tratada.Conteudo, ct);
+                imagens.Adicionar(imagem);
+                // Última chance de desistir: cancelado no meio do commit, o arquivo de uma linha gravada sairia.
+                ct.ThrowIfCancellationRequested();
+                await unidadeDeTrabalho.SalvarAsync(CancellationToken.None);
+            }
+            catch
+            {
+                await ImagensDoDesenhoHelper.ApagarSemFalharAsync(
+                    armazenamento, logger, cliente, template.PublicId, [imagem.ImagemId]);
+                throw;
+            }
         }
 
         await acesso.AuditarAsync(TiposAuditoria.Alteracao, $"template {template.CodigoQr}: imagem enviada", ct);
@@ -88,9 +99,6 @@ public sealed class ImagensService(
             await unidadeDeTrabalho.SalvarAsync(ct);
         }
 
-        var cliente = await acesso.ClienteAsync(ct);
-        imagens.Remover(imagem);
-        await unidadeDeTrabalho.SalvarAsync(ct);
         // O arquivo só depois do commit: uma linha sem arquivo seria uma imagem quebrada.
         await ImagensDoDesenhoHelper.ApagarSemFalharAsync(armazenamento, logger, cliente, template.PublicId, [imagemId]);
         await acesso.AuditarAsync(TiposAuditoria.Alteracao, $"template {template.CodigoQr}: imagem apagada", ct);

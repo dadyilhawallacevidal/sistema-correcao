@@ -45,7 +45,8 @@ public sealed class ImagensServiceTestes
         Assert.Equal(
             $"clientes/{Falsos.Cliente}/templates/{_template.PublicId}/desenho/imagens/{linha.ImagemId:N}.png", gravado.Key);
         Assert.Equal(gravado.Value.Length, resposta.Bytes);
-        await _falsos.Unidade.Received(1).SalvarAsync(Ct);
+        // O commit não é cancelável: a desistência no meio deixaria a linha sem o arquivo.
+        await _falsos.Unidade.Received(1).SalvarAsync(Arg.Is<CancellationToken>(t => !t.CanBeCanceled));
         await _falsos.Auditoria.Received(1).RegistrarAsync(
             Arg.Is<EventoAuditoria>(e => e.Tipo == TiposAuditoria.Alteracao && e.Detalhe == "template 7: imagem enviada"), Ct);
     }
@@ -198,6 +199,21 @@ public sealed class ImagensServiceTestes
         Assert.Equal("estado-invalido", erro.Codigo);
         Assert.Single(_falsos.Imagens.Linhas);
         Assert.Empty(_falsos.Arquivos.Apagados);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Enviar_ComOCommitFalhandoOuCancelado_DeveApagarOArquivoGravado(bool cancelado)
+    {
+        Exception falha = cancelado ? new OperationCanceledException() : new InvalidOperationException("banco fora");
+        _falsos.Unidade.SalvarAsync(default).ThrowsAsyncForAnyArgs(falha);
+
+        var erro = await Record.ExceptionAsync(() => Enviar(ApoioDeImagens.Png(4, 4)));
+
+        Assert.Same(falha.GetType(), erro!.GetType());
+        Assert.Empty(_falsos.Arquivos.Gravados);
+        Assert.Single(_falsos.Arquivos.Apagados);
     }
 
     /// <summary>A vaga que existia antes de tratar a imagem pode sumir: a contagem que vale é a de dentro da trava.</summary>
