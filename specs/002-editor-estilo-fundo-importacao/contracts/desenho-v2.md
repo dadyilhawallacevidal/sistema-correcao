@@ -83,3 +83,28 @@ Ao fim do passo 3, antes da limpeza, mede-se a camada de fundo: cada pixel da p�
 `fundo-escuro` (cor de fundo abaixo de 0,85 **ou** camada composta escura), `imagem-ausente` e
 `imagens-excessivas` (imagens distintas referenciadas somando mais de 30.000.000 pixels). Luminância relativa: `0,2126·R + 0,7152·G + 0,0722·B` com
 os canais linearizados (sRGB, WCAG).
+
+## 0.4.1: fidelidade da grade
+
+O esquema continua 2; os campos são opcionais e o padrão é o desenho de antes.
+
+| Componente | Campo | Valores | Padrão |
+|---|---|---|---|
+| `GradeDeQuestoes` | `fundoNumeracao` | `nenhum`, `cinza` | `nenhum` |
+| `GradeDeQuestoes` | `corBolha`, `corNumeracao` | `#rrggbb` | `#000000` |
+| `QuadroDeFlags`, `CodigoDeficiencia` | `corBolha` | `#rrggbb` | `#000000` |
+
+- **Fundo da numeração**: um retângulo `#c8c8c8` por coluna, pintado antes dos números e das bolhas; da borda
+  esquerda da numeração (`cx − 4,9R`) até `cx − 1,2R`, da primeira à última linha da coluna com meio
+  `passoQuestao` de folga acima e abaixo. Conta como tinta, com folga mínima de 1,2R do centro das bolhas (as demais
+  tintas seguem com 1,6R).
+- **Cor das bolhas**: vale para os anéis. A letra dentro da bolha continua cinza-clara. Luminância relativa acima de
+  0,6 gera o problema bloqueante `cor-bolha-clara`. Cor diferente de `#000000` torna bloqueante a conferência da
+  versão, como o fundo e a imagem.
+- **Master colorido**: cor de bolha ou de número fora do cinza gera o master colorido.
+- **Referência de alinhamento**: com bolha colorida ou fundo na numeração, ela sai de uma segunda pintura, com os
+  anéis em preto e o fundo da numeração em `#f4f4f4`. O master impresso não muda.
+- **Importação**: a recuperação preenche os campos a partir do master. `letraNaBolha` vale com tinta no miolo das
+  bolhas (mediana de pixels escuros acima de 4% do disco de 0,6R); `fundoNumeracao`, com o bloco cinza estreito ao
+  lado da coluna; `corBolha` e `corNumeracao`, pela cor dominante dos anéis e dos números da primeira coluna
+  (quase cinza vale `#000000`). Uma só `corNumeracao` por grade: colunas de cores alternadas saem com a da primeira.

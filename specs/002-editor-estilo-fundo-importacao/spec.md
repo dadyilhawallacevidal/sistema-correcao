@@ -288,6 +288,15 @@ A detecção vale para as duas rotas de importação, só com "recuperar conteú
 Falha na detecção conta como não conferido. A conferência olha só se as bolhas do layout estão no master: um master
 com as mesmas e outras a mais é aceito.
 
+**Fidelidade da grade.** O cartão recuperado saía sem a aparência do impresso. A grade ganha `fundoNumeracao`,
+`corBolha` e `corNumeracao` (flags e código, `corBolha`), a recuperação passa a preencher esses campos e
+`letraNaBolha`, e o editor os expõe. Os campos, a folga de 1,2R do fundo, o problema `cor-bolha-clara` e a
+referência de alinhamento estão em `contracts/desenho-v2.md`, "0.4.1".
+
+- A leitura de um desenho com bolha azul, letra e fundo cinza fecha sem revisão no cartão sintético.
+- Limitações: uma cor de número por grade; números e faixa saem nas posições do sistema, não nas do impresso; cor
+  clara abaixo do limite de luminância pode não ser detectada pela conferência, que então bloqueia a publicação.
+
 ## Desvios e decisões
 
 - `GET /fontes/{arquivo}.ttf` fica **fora de `/api/v1`** por ser arquivo estático do mesmo host, como o SPA.

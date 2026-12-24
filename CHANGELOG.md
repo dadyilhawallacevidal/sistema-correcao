@@ -2,6 +2,13 @@
 
 ## 0.4.1 (2026-12-23)
 
+### Adicionado
+
+- A grade de questões tem fundo cinza atrás dos números, cor das bolhas e cor dos números; flags e código de
+  deficiência têm cor das bolhas. Cor clara demais é recusada (`cor-bolha-clara`).
+- "Editar no sistema" e "Partir de um template existente" recuperam do master a letra dentro da bolha, o fundo da
+  numeração e as cores.
+
 ### Corrigido
 
 - "Editar no sistema" e "Partir de um template existente" voltam a recuperar o conteúdo quando o master foi enviado

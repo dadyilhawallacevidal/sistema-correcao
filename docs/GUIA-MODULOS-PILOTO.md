@@ -209,7 +209,10 @@ Desvios aceitos no piloto, achados na revisão do backend.
 - **Qual master.** O conteúdo sai do master atual quando o hash é o da versão. Se a versão não tem hash (carga
   inicial) ou o master foi reenviado, ele é conferido pelas bolhas (0.4.1): 98% das do layout a até meio raio de um
   anel detectado dão `master-conferido`; menos que isso, `master-diferente` e só a geometria.
-- **Conferência bloqueante.** Versão desenhada com fundo, marca d'água ou imagem é lida pelo motor antes de poder
+- **Aparência da grade (0.4.1).** `fundoNumeracao`, `corBolha` e `corNumeracao` são opcionais; a recuperação os tira
+  do master (`EstilosDoMaster`). A referência de alinhamento de um desenho com eles usa anéis pretos e o fundo quase
+  branco (`MasterDesenhado.Referencia`): o scanner em preto e branco apaga o cinza e o de tons de cinza o mantém.
+- **Conferência bloqueante.** Versão desenhada com bolha colorida, fundo, marca d'água ou imagem é lida pelo motor antes de poder
   publicar; bolha que não é detectada ou que parece marcada bloqueia (409 `conferencia-reprovada`).
 - **Limpeza branca.** O desenhista apaga o fundo e a marca d'água numa área em volta de cada bolha, antes de imprimir
   os anéis.
