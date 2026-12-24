@@ -138,7 +138,8 @@ public sealed class DesenhoService(
         IDisposable? vez = null;
         try
         {
-            if (await desenhos.ObterAsync(origem.Id, ct) is { } copiado)
+            total.CancelAfter(importacao.Prazos.Total);
+            if (await desenhos.ObterAsync(origem.Id, total.Token) is { } copiado)
             {
                 montada = await CopiarAsync(template, origem, copiado, total.Token);
             }
@@ -146,7 +147,6 @@ public sealed class DesenhoService(
             {
                 var recuperar = request.RecuperarConteudo != false;
                 vez = recuperar ? importacao.Reservar() : null;
-                total.CancelAfter(importacao.Prazos.Total);
                 if (await layouts.PublicadaAsync(origem.Id, total.Token) is not { ArquivoLayout: not null } publicada)
                 {
                     throw Erro.EstadoInvalido("O template de origem não tem desenho nem layout publicado.");

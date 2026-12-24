@@ -480,6 +480,28 @@ public sealed class DesenhoServiceTestes
         await _falsos.Unidade.ReceivedWithAnyArgs(1).SalvarAsync(default);
     }
 
+    [Fact]
+    public async Task Importar_copiando_um_desenho_tambem_tem_o_prazo_total()
+    {
+        _prazos = _prazos with { Total = TimeSpan.FromMilliseconds(100) };
+        var origem = _falsos.Com(DesenhosDeTeste.Template(), 6);
+        _desenhos.ObterAsync(6, default).ReturnsForAnyArgs(async c =>
+        {
+            if (c.Arg<long>() == 6)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(30), c.Arg<CancellationToken>());
+            }
+
+            return null;
+        });
+
+        var erro = await Assert.ThrowsAsync<ErroAplicacaoException>(
+            () => Servico.ImportarAsync(_template.PublicId, origem.PublicId, new(0), Ct));
+
+        Assert.Equal((503, "importacao-expirou"), (erro.Status, erro.Codigo));
+        await _falsos.Unidade.DidNotReceiveWithAnyArgs().SalvarAsync(default);
+    }
+
     [Theory]
     [InlineData("hash", true, null)]
     [InlineData("outro", true, "master-diferente")]
