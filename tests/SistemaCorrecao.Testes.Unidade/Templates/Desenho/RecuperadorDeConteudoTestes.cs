@@ -117,6 +117,10 @@ public sealed class RecuperadorDeConteudoTestes
     [Theory]
     [InlineData("Estudante\nfaltoso", 95, "Estudante faltoso")]
     [InlineData("Estudante faltoso", 50, null)]
+    // Corta nos 60 caracteres do esquema, sem sobrar o espaço do ponto de corte.
+    [InlineData(
+        "Estudante com deficiência que não realizou a prova aplicada pela escola", 95,
+        "Estudante com deficiência que não realizou a prova aplicada")]
     public async Task Recuperar_RotuloDaFlagNoMaster_DeveVirarRotuloENaoTexto(string lido, double confianca, string? rotulo)
     {
         var master = MasterEnviadoSintetico.Criar(conteudo: false);

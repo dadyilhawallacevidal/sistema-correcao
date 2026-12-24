@@ -92,7 +92,8 @@ public sealed class SegmentadorDeMasterTestes
             MasterEnviadoSintetico.Criar(conteudo: false).Geometria, Ct);
 
         Assert.NotEmpty(segmentos.Regioes);
-        Assert.All(segmentos.Regioes, r => Assert.InRange(r.Altura, 1, 600));
+        // O teto da união (400 px), mais nada: um traço sozinho tem 300 px.
+        Assert.All(segmentos.Regioes, r => Assert.InRange(r.Altura, 1, 400));
     }
 
     [Theory]
