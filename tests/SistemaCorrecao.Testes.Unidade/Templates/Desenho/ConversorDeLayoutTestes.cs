@@ -174,6 +174,22 @@ public sealed class ConversorDeLayoutTestes
     }
 
     /// <summary>Colunas coladas: o número invadiria a folga da coluna anterior e não é impresso.</summary>
+    /// <summary>Visto num layout real: a alternativa A de um trecho da coluna fica um ponto à esquerda.</summary>
+    [Fact]
+    public void A_bolha_um_ponto_aquem_da_reconstruida_nao_tira_a_numeracao()
+    {
+        var questoes = Enumerable.Range(0, 6)
+            .Select(l => new QuestaoGerada(l + 1,
+                [.. new[] { -1.0, 83, 167 }.Select(x => new Circulo(1989 + x, 2414 + (l * 85), 22.75))]))
+            .ToList();
+        var geometria = new GeometriaGerada(22.75, questoes, [], [], new Area(100, 100, 540, 540));
+
+        var documento = ConversorDeLayout.Converter(geometria, []);
+
+        var grade = Assert.Single(documento.Elementos.OfType<ElementoGradeDeQuestoes>());
+        Assert.True(grade.Numeracao);
+    }
+
     [Fact]
     public void Sem_espaco_nao_ha_numero_nem_rotulo_sobre_bolha()
     {

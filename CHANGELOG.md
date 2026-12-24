@@ -14,6 +14,8 @@
 - "Editar no sistema" e "Partir de um template existente" voltam a recuperar o conteúdo quando o master foi enviado
   depois da versão (carga inicial) ou reenviado: o master é conferido pelas bolhas do layout (`master-conferido`).
   Só um master de outro cartão fica com `master-diferente`, agora com a orientação do que fazer.
+- A grade não perde mais a numeração (nem o fundo cinza) quando a bolha A de um trecho do layout está um ponto fora
+  do passo, como na última coluna de um cartão de 40 questões com alternativas diferentes.
 
 ## 0.4.0 (2026-12-23)
 
