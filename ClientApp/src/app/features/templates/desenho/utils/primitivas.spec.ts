@@ -37,6 +37,36 @@ describe('primitivas', () => {
     }
   });
 
+  it('draws the gray numbering background and the colors of a grid', () => {
+    const e = {
+      ...novo('grade'),
+      fundoNumeracao: 'cinza' as const,
+      corBolha: '#1f4e9c',
+      corNumeracao: '#b01020',
+    };
+    const p = primitivas(e, bolha, perfil);
+    const [fundo, ...outros] = p.retangulos;
+    expect(outros).toHaveLength(0);
+    expect(fundo.classe).toBe('fundo-numeracao');
+    // Termina a 1,2 raio do centro da primeira bolha, com meio passo acima da primeira linha.
+    expect(fundo.x + fundo.largura).toBeCloseTo(e.x - 1.2 * bolha.raio);
+    expect(fundo.y).toBe(e.y - 42.5);
+    expect(fundo.altura).toBe(4 * 85);
+    expect(p.circulos.every((c) => c.cor === '#1f4e9c')).toBe(true);
+    expect(p.textos.filter((t) => t.cor === '#b01020').map((t) => t.texto)).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+    ]);
+  });
+
+  it('keeps black bubbles and no background by default', () => {
+    const p = primitivas(novo('grade'), bolha, perfil);
+    expect(p.retangulos).toHaveLength(0);
+    expect(p.circulos.some((c) => c.cor)).toBe(false);
+  });
+
   it('writes the user text in its family, style and color', () => {
     const e = {
       ...novo('texto'),

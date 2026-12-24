@@ -485,6 +485,18 @@ function recuperar(documento: DocumentoDesenho): Convertido {
   };
 }
 
+/** O cartão impresso fictício: bolhas azuis com a letra e a numeração sobre cinza. */
+function comAparenciaDoImpresso(documento: DocumentoDesenho): DocumentoDesenho {
+  const corBolha = '#1f4e9c';
+  const elementos = documento.elementos.map((e): Elemento => {
+    if (e.tipo === 'GradeDeQuestoes') {
+      return { ...e, letraNaBolha: true, fundoNumeracao: 'cinza', corBolha };
+    }
+    return e.tipo === 'QuadroDeFlags' || e.tipo === 'CodigoDeficiencia' ? { ...e, corBolha } : e;
+  });
+  return { ...documento, elementos };
+}
+
 /** Geometria do layout publicado e, se pedido e houver master, o conteúdo. */
 function converterComConteudo(
   origem: TemplateMock,
@@ -494,7 +506,7 @@ function converterComConteudo(
   const geometria = converter(origem, layout);
   // Versão sem hash (carga inicial): o servidor confere o master pelas bolhas; aqui ele sempre confere.
   if (recuperarConteudo && origem.temMaster && layout.semHashDoMaster) {
-    const recuperado = recuperar(geometria);
+    const recuperado = recuperar(comAparenciaDoImpresso(geometria));
     return {
       ...recuperado,
       avisos: [
@@ -508,7 +520,9 @@ function converterComConteudo(
   }
   // Master trocado depois da versão: o conteúdo dele não é o deste layout.
   const trocado = recuperarConteudo && !!layout.masterTrocado;
-  if (recuperarConteudo && origem.temMaster && !trocado) return recuperar(geometria);
+  if (recuperarConteudo && origem.temMaster && !trocado) {
+    return recuperar(comAparenciaDoImpresso(geometria));
+  }
   return {
     documento: comEstrutura(geometria),
     recortes: [],

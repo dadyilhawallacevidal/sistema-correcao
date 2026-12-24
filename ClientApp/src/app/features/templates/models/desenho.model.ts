@@ -120,6 +120,10 @@ export interface ElementoGradeDeQuestoes extends ElementoBase {
   numeracao: boolean;
   letraNaBolha: boolean;
   cabecalhoDeLetras: boolean;
+  /** Ausentes valem `nenhum` e `#000000` (0.4.1). */
+  fundoNumeracao?: 'nenhum' | 'cinza';
+  corBolha?: string;
+  corNumeracao?: string;
 }
 
 export interface ItemDeFlag {
@@ -134,6 +138,7 @@ export interface ElementoQuadroDeFlags extends ElementoBase {
   passoY: number;
   larguraRotulo: number;
   itens: ItemDeFlag[];
+  corBolha?: string;
 }
 
 export interface ElementoCodigoDeficiencia extends ElementoBase {
@@ -141,6 +146,7 @@ export interface ElementoCodigoDeficiencia extends ElementoBase {
   passoX: number;
   passoY: number;
   rotulos: boolean;
+  corBolha?: string;
 }
 
 export interface ElementoImagem extends ElementoBase {

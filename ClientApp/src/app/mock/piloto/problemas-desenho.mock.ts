@@ -337,13 +337,21 @@ export function problemasDoDesenho(
       }
     }
   }
+  for (const e of elementos) {
+    const cor = 'corBolha' in e ? e.corBolha : undefined;
+    if (cor && luminancia(cor) > 0.6) {
+      apontar('cor-bolha-clara', 'A cor das bolhas é clara demais para a leitura: use uma cor mais escura.', e.id);
+    }
+  }
   const tintas = elementos.flatMap((e) => caixasDeTinta(e, bolha));
   const areas: (Caixa & { elementoId: string })[] = [
     ...tintas,
     ...de('CampoAluno').map((e) => ({ ...e, elementoId: e.id })),
   ];
   for (const area of areas) {
-    if (bolhas.some((b) => distanciaAteCaixa(b.x, b.y, area) < 1.6 * r)) {
+    // O fundo da numeração pode chegar mais perto: é chapado e termina em 1,2 raio.
+    const folga = 'tipo' in area && area.tipo === 'fundo-numeracao' ? 1.2 * r - 0.001 : 1.6 * r;
+    if (bolhas.some((b) => distanciaAteCaixa(b.x, b.y, area) < folga)) {
       apontar('folga-da-bolha', `${nome(area.elementoId)} está perto demais de uma bolha.`, area.elementoId);
     }
   }

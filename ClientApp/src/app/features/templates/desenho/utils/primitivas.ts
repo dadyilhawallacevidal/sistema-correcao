@@ -10,6 +10,7 @@ import {
   Caixa,
   bolhasDoElemento,
   caixaDaLinha,
+  fundosDaNumeracao,
   larguraEstimada,
   letrasDoCabecalho,
   linhasDoTexto,
@@ -19,7 +20,7 @@ import {
   RotuloImpresso,
 } from './geometria';
 
-export type ClasseDeTinta = 'traco' | 'cinza' | 'regiao' | 'logo';
+export type ClasseDeTinta = 'traco' | 'cinza' | 'fundo-numeracao' | 'regiao' | 'logo';
 
 export interface Retangulo extends Caixa {
   classe: ClasseDeTinta;
@@ -30,6 +31,8 @@ export interface Circulo {
   y: number;
   raio: number;
   espessura: number;
+  /** Sem valor: a tinta preta da página. */
+  cor?: string;
 }
 
 export interface Escrita {
@@ -47,6 +50,10 @@ export interface Escrita {
   sublinhado?: boolean;
   cor?: string;
 }
+
+/** O preto é a tinta padrão da página; só outra cor é aplicada por cima. */
+const corPropria = (cor: string | undefined): string | undefined =>
+  cor && cor !== '#000000' ? cor : undefined;
 
 /** `font-family` da fonte servida pelo backend, com a instalada como reserva. */
 export const familiaCss = (familia: FamiliaDeFonte): string => `'SC ${familia}', '${familia}'`;
@@ -170,7 +177,14 @@ export function primitivas(e: Elemento, bolha: Bolha, perfil: PerfilDoDesenho): 
     default: {
       const { raio, espessura } = bolha;
       const bolhas = bolhasDoElemento(e, perfil);
-      p.circulos.push(...bolhas.map((b) => ({ x: b.x, y: b.y, raio, espessura })));
+      const cor = corPropria(
+        e.tipo === 'GradeDeQuestoes' || e.tipo === 'QuadroDeFlags' || e.tipo === 'CodigoDeficiencia'
+          ? e.corBolha
+          : undefined,
+      );
+      p.circulos.push(
+        ...bolhas.map((b) => ({ x: b.x, y: b.y, raio, espessura, ...(cor && { cor }) })),
+      );
       const comLetra =
         (e.tipo === 'GradeDeQuestoes' && e.letraNaBolha) ||
         (e.tipo === 'CodigoDeficiencia' && e.rotulos);
@@ -190,7 +204,16 @@ export function primitivas(e: Elemento, bolha: Bolha, perfil: PerfilDoDesenho): 
         );
       }
       if (e.tipo === 'GradeDeQuestoes') {
-        p.textos.push(...numerosDaGrade(e, raio).map(impresso));
+        const corDoNumero = corPropria(e.corNumeracao);
+        p.retangulos.push(
+          ...fundosDaNumeracao(e, raio).map((c) => retangulo(c, 'fundo-numeracao')),
+        );
+        p.textos.push(
+          ...numerosDaGrade(e, raio).map((r) => ({
+            ...impresso(r),
+            ...(corDoNumero && { cor: corDoNumero }),
+          })),
+        );
         p.textos.push(...letrasDoCabecalho(e, raio).map(impresso));
       }
       if (e.tipo === 'QuadroDeFlags') p.textos.push(...rotulosDeFlags(e, raio).map(impresso));

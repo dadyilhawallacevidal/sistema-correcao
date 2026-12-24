@@ -16,15 +16,15 @@
     </app-aviso>
   }
   <app-dynamic-form [formulario]="formulario()" [campos]="formulario().campos" [colunas]="1" />
-  @if (cor(); as c) {
+  @for (c of cores(); track c.nome) {
     <label class="seletor-de-cor">
-      Escolher a cor
+      Escolher: {{ c.rotulo.toLowerCase() }}
       <input
         type="color"
-        data-teste="cor"
-        [value]="c.valid ? c.value : '#000000'"
+        [attr.data-teste]="c.nome"
+        [value]="c.controle.valid ? c.controle.value : '#000000'"
         [disabled]="editor.somenteLeitura()"
-        (change)="escolherCor($event)"
+        (change)="escolherCor(c.controle, $event)"
       />
     </label>
   }

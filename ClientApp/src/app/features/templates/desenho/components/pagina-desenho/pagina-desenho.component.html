@@ -130,6 +130,7 @@
               [attr.cy]="c.y"
               [attr.r]="c.raio - c.espessura / 2"
               [attr.stroke-width]="c.espessura"
+              [style.stroke]="c.cor"
             />
           }
           @for (t of d.textos; track $index) {

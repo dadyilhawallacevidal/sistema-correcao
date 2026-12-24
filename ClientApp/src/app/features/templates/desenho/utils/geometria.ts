@@ -159,6 +159,29 @@ export function numerosDaGrade(g: ElementoGradeDeQuestoes, raio: number): Rotulo
   });
 }
 
+/** Cinza do fundo da numeração. */
+export const CINZA_DA_NUMERACAO = '#c8c8c8';
+/** O fundo da numeração termina a 1,2 raio do centro da primeira bolha. */
+export const DISTANCIA_DO_FUNDO = 1.2;
+
+/** Um retângulo por coluna, da borda esquerda dos números, com meio passo acima e abaixo. */
+export function fundosDaNumeracao(g: ElementoGradeDeQuestoes, raio: number): Caixa[] {
+  if (g.fundoNumeracao !== 'cinza') return [];
+  const total = totalDeQuestoes(g);
+  const porColuna = Math.max(1, g.questoesPorColuna);
+  return Array.from({ length: Math.ceil(total / porColuna) }, (_, c) => {
+    const cx = g.x + c * g.passoColuna;
+    const linhas = Math.min(porColuna, total - c * porColuna);
+    const x = cx - 1.7 * raio - 3.2 * raio;
+    return {
+      x,
+      y: g.y - 0.5 * g.passoQuestao,
+      largura: cx - DISTANCIA_DO_FUNDO * raio - x,
+      altura: linhas * g.passoQuestao,
+    };
+  });
+}
+
 /** Letras acima da primeira linha de cada coluna: 1,6R × 1,2R, borda inferior em `cy − 1,7R`. */
 export function letrasDoCabecalho(g: ElementoGradeDeQuestoes, raio: number): RotuloImpresso[] {
   if (!g.cabecalhoDeLetras) return [];
@@ -354,6 +377,7 @@ export interface Tinta extends Caixa {
     | 'imagem'
     | 'glifos'
     | 'numero'
+    | 'fundo-numeracao'
     | 'letra-cabecalho'
     | 'rotulo';
 }
@@ -409,6 +433,7 @@ export function caixasDeTinta(e: Elemento, bolha: Bolha): Tinta[] {
     case 'GradeDeQuestoes':
       return [
         ...numerosDaGrade(e, bolha.raio).map((r) => marcar('numero', r.caixa)),
+        ...fundosDaNumeracao(e, bolha.raio).map((c) => marcar('fundo-numeracao', c)),
         ...letrasDoCabecalho(e, bolha.raio).map((r) => marcar('letra-cabecalho', r.caixa)),
       ];
     case 'QuadroDeFlags':
