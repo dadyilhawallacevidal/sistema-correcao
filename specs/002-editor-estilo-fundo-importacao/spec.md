@@ -137,7 +137,7 @@ Ao partir de um template que só tem arquivo, o usuário recebe também os texto
 - Texto recuperado acima de 2000 caracteres (ou 20.000 no total) é truncado; componente fora do esquema é descartado, com aviso `conteudo-descartado`.
 - Imagem da origem ausente ao copiar um desenho: o componente (ou fundo, ou marca) é removido, com aviso `imagem-ausente`.
 - Desfazer e refazer no editor recolocando uma imagem já apagada no servidor: aparece o problema `imagem-ausente`.
-- Layout de carga inicial anterior ao envio do master tem `MasterHash` diferente: importa só a geometria (para recuperar o conteúdo, extrair e publicar de novo).
+- Layout de carga inicial anterior ao envio do master não tem `MasterHash`: o master atual é conferido pelas bolhas (Revisão 3).
 - Número de letras de código da geometria que o cadastro não aceita: importação recusada com `codigo-deficiencia-invalido`, sem mudar nada.
 - Master só com bolhas: recuperação vazia; entram a moldura e a linha de alinhamento.
 - Master fotografado ou torto: a recuperação é de melhor esforço sobre o master normalizado; o usuário corrige no editor.
@@ -271,6 +271,22 @@ Re-revisão aprovada com ressalvas.
 | R4 | `familias-de-fonte.json` nasce no L3 em `ClientApp/src/assets/`; o teste .NET fica no L4 (T039) |
 | R5 | Testes com marca d'água a 0,24; guia avisa que o fundo deve ser claro (US3.3, T014, T015, T041) |
 | R6 | CHK012 aponta T008 |
+
+## Revisão 3 (0.4.1)
+
+Defeito no piloto: o "Cartão 32" teve o master enviado depois da carga inicial. A versão publicada não tem
+`MasterHash`, e a importação avisava `master-diferente` e trazia só a geometria.
+
+A regra do item 5 da Revisão 1 (e a resposta "de qual master sai o conteúdo") passa a ser:
+
+- `layout.MasterHash` igual ao do template: recupera, sem detecção.
+- Nulo ou diferente: o motor detecta as bolhas do master atual. Com pelo menos 98% das bolhas do layout (questões,
+  flags e código) a até 0,5 raio de um anel detectado, recupera e avisa `master-conferido` (informativo).
+- Senão: só a geometria, com `master-diferente` e a orientação de extrair e publicar uma versão do master atual.
+
+A detecção vale para as duas rotas de importação, só com "recuperar conteúdo", e conta no prazo total de 60 s.
+Falha na detecção conta como não conferido. A conferência olha só se as bolhas do layout estão no master: um master
+com as mesmas e outras a mais é aceito.
 
 ## Desvios e decisões
 

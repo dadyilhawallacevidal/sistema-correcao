@@ -206,6 +206,9 @@ Desvios aceitos no piloto, achados na revisão do backend.
 - **Importação.** Síncrona: 60 s no total, 50 s para a recuperação e 45 s para o OCR. Uma recuperação por vez no
   servidor (503 `importacao-em-andamento`); estouro do total é 503 `importacao-expirou` e nada muda. Teto de 150
   regiões, 200 componentes, 2000 caracteres por texto e 20.000 no documento.
+- **Qual master.** O conteúdo sai do master atual quando o hash é o da versão. Se a versão não tem hash (carga
+  inicial) ou o master foi reenviado, ele é conferido pelas bolhas (0.4.1): 98% das do layout a até meio raio de um
+  anel detectado dão `master-conferido`; menos que isso, `master-diferente` e só a geometria.
 - **Conferência bloqueante.** Versão desenhada com fundo, marca d'água ou imagem é lida pelo motor antes de poder
   publicar; bolha que não é detectada ou que parece marcada bloqueia (409 `conferencia-reprovada`).
 - **Limpeza branca.** O desenhista apaga o fundo e a marca d'água numa área em volta de cada bolha, antes de imprimir

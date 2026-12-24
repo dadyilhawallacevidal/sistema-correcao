@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1 (2026-12-23)
+
+### Corrigido
+
+- "Editar no sistema" e "Partir de um template existente" voltam a recuperar o conteúdo quando o master foi enviado
+  depois da versão (carga inicial) ou reenviado: o master é conferido pelas bolhas do layout (`master-conferido`).
+  Só um master de outro cartão fica com `master-diferente`, agora com a orientação do que fazer.
+
 ## 0.4.0 (2026-12-23)
 
 Estilo de texto, fundo, marca d'água e recuperação do master (`specs/002-editor-estilo-fundo-importacao`).
