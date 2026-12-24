@@ -143,6 +143,57 @@ public sealed class SegmentadorDeMasterTestes
             retangulo.Area.ToString());
     }
 
+    /// <summary>Na faixa da numeração só sai o que tem tamanho de número.</summary>
+    [Fact]
+    public void Segmentar_NaFaixaDaNumeracao_LinhasFigurasETextosMaioresDevemFicar()
+    {
+        var origem = MasterEnviadoSintetico.Criar(conteudo: false);
+        var grade = origem.Convertido.Elementos.OfType<ElementoGradeDeQuestoes>().Single();
+        var x = grade.X - (2 * grade.PassoAlternativa);
+        using var imagem = Cv2.ImDecode(origem.Png, ImreadModes.Color);
+        // Um número solto, que sai.
+        Cv2.PutText(imagem, "12", new Point(x + 90, grade.Y + 10), HersheyFonts.HersheySimplex, 0.9, Scalar.All(0), 2);
+        // O que fica: linha que atravessa a faixa, traço vertical, figura e texto grande.
+        var linha = new Rect(x - 150, grade.Y + 150, 250, 4);
+        var traco = new Rect(x + 40, grade.Y + 250, 4, 200);
+        var figura = new Rect(x, grade.Y + 500, 70, 70);
+        Cv2.Rectangle(imagem, linha, Scalar.All(0), -1);
+        Cv2.Rectangle(imagem, traco, Scalar.All(0), -1);
+        Cv2.Circle(imagem, new Point(figura.X + 35, figura.Y + 35), 35, Scalar.All(0), -1);
+        Cv2.PutText(imagem, "AB", new Point(x, grade.Y + 700), HersheyFonts.HersheySimplex, 2.5, Scalar.All(0), 6);
+        Cv2.ImEncode(".png", imagem, out var png);
+
+        using var segmentos = SegmentadorDeMaster.Segmentar(png, origem.Convertido, origem.Geometria, Ct);
+
+        Assert.Equal(2, segmentos.Linhas.Count);
+        Assert.Contains(segmentos.Linhas, l => Cobre(l.Area, new Area(linha.X, linha.Y, linha.Width, linha.Height)));
+        Assert.Contains(segmentos.Linhas, l => Cobre(l.Area, new Area(traco.X, traco.Y, traco.Width, traco.Height)));
+        Assert.Equal(2, segmentos.Regioes.Count);
+        Assert.Contains(segmentos.Regioes, r => Cruza(r, new Area(figura.X, figura.Y, figura.Width, figura.Height)));
+        Assert.Contains(segmentos.Regioes, r => Cruza(r, new Area(x, grade.Y + 645, 60, 50)));
+    }
+
+    /// <summary>Visto em masters reais: a faixa cinza dos números encosta nas linhas da tabela.</summary>
+    [Fact]
+    public void Segmentar_FaixaDosNumerosEncostadaNumaLinha_DeveSairSoAFaixa()
+    {
+        var origem = MasterEnviadoSintetico.Criar(conteudo: false);
+        var grade = origem.Convertido.Elementos.OfType<ElementoGradeDeQuestoes>().Single();
+        var x = grade.X - (2 * grade.PassoAlternativa);
+        var altura = grade.QuestoesPorColuna * grade.PassoQuestao;
+        using var imagem = Cv2.ImDecode(origem.Png, ImreadModes.Color);
+        Cv2.Rectangle(imagem, new Rect(x, grade.Y - 40, 70, altura), new Scalar(179, 179, 179), -1);
+        var linha = new Rect(x - 6, grade.Y - 40, 6, altura);
+        Cv2.Rectangle(imagem, linha, Scalar.All(0), -1);
+        Cv2.ImEncode(".png", imagem, out var png);
+
+        using var segmentos = SegmentadorDeMaster.Segmentar(png, origem.Convertido, origem.Geometria, Ct);
+
+        Assert.Empty(segmentos.Regioes);
+        var achada = Assert.Single(segmentos.Linhas);
+        Assert.True(Cobre(achada.Area, new Area(linha.X, linha.Y, linha.Width, linha.Height)), achada.ToString());
+    }
+
     [Fact]
     public void Segmentar_FaixaCinzaComSerrilhado_NaoViraRiscos()
     {

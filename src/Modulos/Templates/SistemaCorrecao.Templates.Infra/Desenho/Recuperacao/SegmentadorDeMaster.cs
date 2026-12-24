@@ -114,6 +114,7 @@ public static class SegmentadorDeMaster
     private const int LadoDoRuido = 12;
     private const int LarguraMinimaDoBloco = 100;
     private const double TintaMinimaDoBloco = 0.6;
+    private const double TomMinimoDoBloco = 110;
     private const int VaoMaximoDoRotulo = 16;
 
     /// <summary>
@@ -173,8 +174,6 @@ public static class SegmentadorDeMaster
     {
         var raio = (double)documento.Bolha.Raio;
         Dictionary<string, Area> rotulos = [];
-        // Medidos antes de apagar qualquer coisa: a máscara da numeração é larga e passaria por cima da moldura.
-        var molduras = TracosVerticais(cinza, ct);
         foreach (var bolha in geometria.Circulos())
         {
             Cv2.Circle(
@@ -188,7 +187,7 @@ public static class SegmentadorDeMaster
             switch (elemento)
             {
                 case ElementoGradeDeQuestoes grade:
-                    MascararGrade(cinza, molduras, grade, raio);
+                    MascararGrade(cinza, grade, raio, ct);
                     break;
                 case ElementoQuadroDeFlags quadro:
                     foreach (var bolha in GeometriaDoDesenho.BolhasDoQuadro(quadro)
@@ -243,7 +242,7 @@ public static class SegmentadorDeMaster
     }
 
     /// <summary>A faixa dos números à esquerda de cada coluna e a das letras acima dela, quando o desenho as imprime.</summary>
-    private static void MascararGrade(Mat cinza, IReadOnlyList<Rect> molduras, ElementoGradeDeQuestoes grade, double raio)
+    private static void MascararGrade(Mat cinza, ElementoGradeDeQuestoes grade, double raio, CancellationToken ct)
     {
         foreach (var coluna in GeometriaDoDesenho.BolhasDaGrade(grade).GroupBy(b => b.Coluna))
         {
@@ -255,9 +254,9 @@ public static class SegmentadorDeMaster
                 // da primeira e da última linha.
                 var largura = Math.Max(2.5 * grade.PassoAlternativa, 9 * raio);
                 var sobra = Math.Max(raio, 0.75 * grade.PassoQuestao);
-                ApagarMenos(
+                ApagarNumeracao(
                     cinza, new Caixa(esquerda - largura, primeira - sobra, largura, ultima - primeira + (2 * sobra)),
-                    molduras);
+                    raio, ct);
             }
 
             if (grade.CabecalhoDeLetras)
@@ -269,34 +268,31 @@ public static class SegmentadorDeMaster
         }
     }
 
-    /// <summary>Os traços verticais compridos e finos (lados de moldura e linhas).</summary>
-    private static List<Rect> TracosVerticais(Mat cinza, CancellationToken ct)
-    {
-        using var tinta = Binarizar(cinza);
-        using var alto = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(1, ComprimentoDaAbertura));
-        using var compridos = new Mat();
-        Cv2.MorphologyEx(tinta, compridos, MorphTypes.Open, alto);
-        return [.. Componentes(compridos, ct).Where(c => c.Width <= TracoMaximoDeMoldura)];
-    }
-
     /// <summary>
-    /// Apaga a caixa, menos os traços que a atravessam de ponta a ponta: são de uma moldura em volta da grade. Os que
-    /// começam ou acabam dentro dela são restos da faixa dos números.
+    /// Apaga da faixa só o que é numeração: o bloco cinza estreito em que os números vêm e componentes do tamanho de
+    /// um número. Linhas, molduras, figuras e textos maiores ficam.
     /// </summary>
-    private static void ApagarMenos(Mat imagem, Caixa caixa, IReadOnlyList<Rect> tracos)
+    private static void ApagarNumeracao(Mat cinza, Caixa faixa, double raio, CancellationToken ct)
     {
-        var atravessam = tracos.Where(t => t.Top < caixa.Y && t.Bottom > caixa.Base).ToList();
-        var guardados = atravessam.ConvertAll(t =>
+        // Um número impresso tem cerca de um raio e meio de altura, e quatro dígitos, quatro raios e pouco de largura.
+        var (alturaMaxima, larguraMaxima) = (1.8 * raio, 5 * raio);
+        bool NaFaixa(Rect c) => c.X >= faixa.X && c.Right <= faixa.Direita + 2 && c.Width <= larguraMaxima
+            && c.Y + (c.Height / 2.0) >= faixa.Y && c.Y + (c.Height / 2.0) <= faixa.Base;
+
+        // O bloco sai pelo tom, à parte do preto: encostado numa moldura, ele e ela seriam um componente só.
+        using var tons = new Mat();
+        Cv2.InRange(cinza, new Scalar(TomMinimoDoBloco), new Scalar(LimiarMaximo), tons);
+        using var nucleo = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(LadoDoRuido, LadoDoRuido));
+        Cv2.MorphologyEx(tons, tons, MorphTypes.Open, nucleo);
+        foreach (var c in Componentes(tons, ct).Where(NaFaixa))
         {
-            using var recorte = new Mat(imagem, t);
-            return recorte.Clone();
-        });
-        Apagar(imagem, caixa, folga: 0);
-        for (var i = 0; i < atravessam.Count; i++)
+            Apagar(cinza, new Caixa(c.X, c.Y, c.Width, c.Height), 3);
+        }
+
+        using var tinta = Binarizar(cinza);
+        foreach (var c in Componentes(tinta, ct).Where(c => c.Height <= alturaMaxima && NaFaixa(c)))
         {
-            using var destino = new Mat(imagem, atravessam[i]);
-            guardados[i].CopyTo(destino);
-            guardados[i].Dispose();
+            Apagar(cinza, new Caixa(c.X, c.Y, c.Width, c.Height), 2);
         }
     }
 

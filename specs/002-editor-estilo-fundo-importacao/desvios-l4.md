@@ -21,9 +21,9 @@
   altura (`SegmentadorDeMaster.cs`, com teste que falha sem a correção). Os masters sintéticos não pegavam isso.
 
 - **Numeração duplicada.** Nos masters reais o número fica a mais de um passo e meio da bolha, numa faixa cinza. A
-  máscara agora cobre 2,5 passos (ou 9 raios) à esquerda e sobra 0,75 passo de questão acima e abaixo. Como
-  essa largura alcança uma moldura rente à grade, traços verticais finos (até 16 px) que atravessam a máscara de
-  ponta a ponta são preservados.
+  faixa examinada tem 2,5 passos (ou 9 raios) à esquerda e sobra 0,75 passo de questão acima e abaixo; dentro dela
+  saem só o bloco cinza estreito (até 5 raios de largura, achado pelo tom, à parte do preto) e os componentes com até
+  1,8 raio de altura e 5 de largura. Linhas, molduras, figuras e textos maiores ficam.
 - **Faixas cinzas viravam riscos.** A detecção de linhas fatiava o bloco preenchido em colunas. Bloco mais grosso que
   um traço e com 60% de tinta ou mais sai antes, como `Imagem`, sem OCR. O piso do limiar subiu de 180 para 190,
   porque o cinza dos cartões (179) ficava encostado nele.
@@ -42,7 +42,8 @@
 
 - **Texto dentro de bloco preenchido** vem como parte da imagem, sem edição.
 - **Vão largo no meio de um rótulo** (mais de 16 px) corta o rótulo ali, e o resto vira um `Texto` solto.
-- **Moldura que começa ou acaba ao lado da grade**, dentro da largura da numeração, perde o trecho mascarado.
+- **Faixa da numeração:** letra solta, sinal ou bloco cinza estreito que não seja número, ali dentro, também se
+  perde.
 - **Região do QR:** o texto e a moldura vizinhos podem sair sobrepostos no cartão 1.1.
 - **Extração do master enviado** conta letras redondas como bolha isolada: nos cartões reais 1.1, o "O" de um título
   vira uma terceira flag e a extração falha com o padrão de 2. Comportamento do motor, anterior a esta feature. Com 3

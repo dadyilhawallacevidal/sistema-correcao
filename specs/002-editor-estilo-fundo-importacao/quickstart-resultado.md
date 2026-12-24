@@ -40,12 +40,12 @@ o título; não é uma configuração utilizável.
 
 | Cartão | Versão | Importar | Textos / imagens / linhas / retângulos / ignorados | Avisos | Problemas e conferência |
 |---|---|---|---|---|---|
-| master real 1 | 1.1 (3 flags) | 6,0 s | 23 / 3 / 10 / 11 / 1 | nenhum | nenhum; publicou |
-| master real 2 | 1.1 (3 flags) | 4,6 s | 24 / 7 / 27 / 13 / 1 | nenhum | nenhum; publicou |
-| master real 3 | 1.1 (3 flags) | 4,6 s | 21 / 5 / 25 / 11 / 1 | nenhum | nenhum; publicou |
-| master real 4 | 1.2 | 3,5 s | 15 / 6 / 23 / 9 / 0 | nenhum | nenhum; publicou |
-| master real 5 | 1.2 | 4,9 s | 24 / 9 / 23 / 11 / 0 | nenhum | nenhum; publicou |
-| master real 6 | 1.2 | 4,2 s | 18 / 9 / 21 / 11 / 0 | nenhum | nenhum; publicou |
+| master real 1 | 1.1 (3 flags) | 5,8 s | 23 / 3 / 11 / 11 / 1 | nenhum | nenhum; publicou |
+| master real 2 | 1.1 (3 flags) | 7,3 s | 24 / 7 / 28 / 13 / 1 | nenhum | nenhum; publicou |
+| master real 3 | 1.1 (3 flags) | 3,9 s | 21 / 5 / 26 / 11 / 1 | nenhum | nenhum; publicou |
+| master real 4 | 1.2 | 4,7 s | 15 / 6 / 24 / 9 / 0 | nenhum | nenhum; publicou |
+| master real 5 | 1.2 | 5,1 s | 24 / 9 / 23 / 11 / 0 | nenhum | nenhum; publicou |
+| master real 6 | 1.2 | 4,4 s | 18 / 9 / 21 / 11 / 0 | nenhum | nenhum; publicou |
 
 Os rótulos das flags vieram do cartão nos seis. "Sem problemas" não quer dizer fiel: ver as limitações em
 `desvios-l4.md`. A prévia da API desenha por cima do cartão o nome de cada flag e o número de cada questão; para
